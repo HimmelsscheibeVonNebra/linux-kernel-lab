@@ -242,6 +242,18 @@
         <li><a href="examples/class13-02/thlimit.html" title="계수 세마포어(처음 값 K)로 한 번에 K개 스레드만 임계 구역에 들어가게 합니다. 안에 있는 수와 최댓값은 뮤텍스로 지킵니다.">thlimit</a></li>
       </ul>
     </section>
+    <section>
+      <h2><a href="examples/class14-01/index.html">14주차 1차시 — 소켓: 유닉스 도메인에서 TCP까지</a></h2>
+      <p class="muted">13주차에 메시지 큐로 만든 대문자 서버를 소켓으로 다시 만듭니다. 소켓 한 쌍(socketpair), 유닉스 도메인 스트림 소켓의 서버(socket · bind · listen · accept)와 클라이언트(connect), 소켓 종류에 따른 메시지 경계, 같은 서버를 IP 주소와 포트로 옮긴 TCP 서버–클라이언트를 다루는 예제입니다.</p>
+      <ul class="chips">
+        <li><a href="examples/class14-01/sockpair.html" title="socketpair로 연결된 소켓 두 개를 만들고 fork합니다. 부모가 sv[0]에 ping을 쓰면 자식이 sv[1]에서 읽고 같은 sv[1]로 pong을 돌려줍니다. 파이프 두 개가 하던 일을 소켓 한 쌍이 합니다.">sockpair</a></li>
+        <li><a href="examples/class14-01/userver.html" title="유닉스 도메인 스트림 소켓 서버입니다. 현재 디렉터리의 w14.sock에 bind하고 listen한 뒤, accept로 연결을 하나씩 받아 받은 바이트를 대문자로 돌려줍니다. 시작할 때 지난 실행이 남긴 소켓 파일을 지웁니다.">userver</a></li>
+        <li><a href="examples/class14-01/uclient.html" title="유닉스 도메인 클라이언트입니다. w14.sock으로 connect하고, 표준 입력의 줄을 하나씩 보낸 뒤 보낸 길이만큼 답을 받아 출력합니다. 스트림에는 경계가 없어서 '답이 다 왔는지'를 길이로 판단합니다.">uclient</a></li>
+        <li><a href="examples/class14-01/bounds.html" title="stream · dgram · seqpacket 가운데 하나로 소켓 쌍을 만들고, 자식이 &quot;one&quot; &quot;two&quot; &quot;three&quot;를 write 세 번으로 보낸 뒤 부모가 정한 크기로 몇 번에 나눠 받는지 출력합니다. 스트림에는 메시지 경계가 없다는 것을 숫자로 확인합니다.">bounds</a></li>
+        <li><a href="examples/class14-01/tcpserver.html" title="userver와 같은 서버를 TCP로 옮겼습니다. AF_INET 소켓을 SO_REUSEADDR로 열고, 포트 9000(htons)과 INADDR_ANY에 bind합니다. accept에서 상대의 IP 주소와 포트를 받아 기록합니다. 연결된 뒤의 코드(serve_upper)는 userver와 같습니다.">tcpserver</a></li>
+        <li><a href="examples/class14-01/tcpclient.html" title="uclient와 같은 클라이언트를 TCP로 옮겼습니다. inet_pton으로 IPv4 주소를 4바이트로 바꾸고, 포트는 htons로 네트워크 바이트 순서로 넣어 connect합니다.">tcpclient</a></li>
+      </ul>
+    </section>
   </main>
 </body>
 </html>

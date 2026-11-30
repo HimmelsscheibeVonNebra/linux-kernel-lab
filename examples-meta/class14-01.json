@@ -1,0 +1,93 @@
+{
+  "class": "class14-01",
+  "title": "소켓: 유닉스 도메인에서 TCP까지",
+  "summary": "13주차에 메시지 큐로 만든 대문자 서버를 소켓으로 다시 만듭니다. 소켓 한 쌍(socketpair), 유닉스 도메인 스트림 소켓의 서버(socket · bind · listen · accept)와 클라이언트(connect), 소켓 종류에 따른 메시지 경계, 같은 서버를 IP 주소와 포트로 옮긴 TCP 서버–클라이언트를 다루는 예제입니다.",
+  "examples": [
+    {
+      "name": "sockpair",
+      "source": "sockpair.c",
+      "summary": "socketpair로 연결된 소켓 두 개를 만들고 fork합니다. 부모가 sv[0]에 ping을 쓰면 자식이 sv[1]에서 읽고 같은 sv[1]로 pong을 돌려줍니다. 파이프 두 개가 하던 일을 소켓 한 쌍이 합니다.",
+      "steps": [
+        { "cmd": "./sockpair", "note": "fd 3과 4가 모두 socket:[번호]로 보인다(커널 안 소켓의 inode 번호). 자식이 ping을, 부모가 pong을 받는다." },
+        { "cmd": "strace -f -o tr.txt -e trace=read,write ./sockpair >/dev/null; grep -v ELF tr.txt | grep '([34],\\|resumed'; rm -f tr.txt", "note": "줄 맨 앞의 숫자가 PID다. 부모는 fd 3에 ping을 쓰고 같은 fd 3에서 pong을 읽고, 자식은 fd 4 하나로 읽고 쓴다. 파이프였다면 읽는 fd와 쓰는 fd가 따로 있어야 했다." }
+      ],
+      "manual": false,
+      "expect": "받음: pong",
+      "notes": "27행의 fflush(stdout)를 지우고 ./sockpair | cat 으로 실행해 보세요. fork 전 stdio 버퍼가 자식에게 복사되어 [부모] 줄이 두 번 찍힙니다."
+    },
+    {
+      "name": "userver",
+      "source": "userver.c",
+      "summary": "유닉스 도메인 스트림 소켓 서버입니다. 현재 디렉터리의 w14.sock에 bind하고 listen한 뒤, accept로 연결을 하나씩 받아 받은 바이트를 대문자로 돌려줍니다. 시작할 때 지난 실행이 남긴 소켓 파일을 지웁니다.",
+      "steps": [
+        { "cmd": "./userver & sleep 1", "note": "서버가 '[서버 PID] w14.sock 에서 기다림'을 출력하고 accept에서 잔다." },
+        { "cmd": "echo hello | ./uclient", "note": "서버 기록 '연결 1: fd 4', '받음 6바이트'(hello와 줄바꿈)와 클라이언트가 받은 HELLO, 그리고 '연결 1: 6바이트, 닫음'." },
+        { "cmd": "ls -l w14.sock; netstat -xl", "note": "맨 앞 글자 s가 소켓 파일이다. 크기는 0 — 데이터는 파일이 아니라 커널 안에서 오간다. netstat은 LISTENING 상태의 w14.sock과 I-Node 번호를 보여 준다." },
+        { "cmd": "ls -l /proc/$(pidof userver)/fd | grep sock", "note": "서버의 fd 3이 socket:[번호]를 가리킨다. netstat의 I-Node와 같은 번호다." },
+        { "cmd": "kill $(pidof userver); sleep 1; ls -l w14.sock; echo hi | ./uclient", "note": "서버가 죽어도 소켓 파일은 남는다. 이름은 있는데 듣는 프로세스가 없으니 connect: Connection refused." }
+      ],
+      "manual": false,
+      "expect": "HELLO",
+      "notes": "실제 Ubuntu에서는 netstat 대신 ss -xlp로 봅니다(이 환경의 BusyBox에는 ss가 없습니다). 터미널이 하나라 서버를 백그라운드(&)로 띄우므로 서버 기록과 클라이언트 출력이 섞여 보입니다."
+    },
+    {
+      "name": "uclient",
+      "source": "uclient.c",
+      "summary": "유닉스 도메인 클라이언트입니다. w14.sock으로 connect하고, 표준 입력의 줄을 하나씩 보낸 뒤 보낸 길이만큼 답을 받아 출력합니다. 스트림에는 경계가 없어서 '답이 다 왔는지'를 길이로 판단합니다.",
+      "steps": [
+        { "cmd": "rm -f w14.sock; echo hi | ./uclient", "note": "서버도 소켓 파일도 없으면 connect: No such file or directory." },
+        { "cmd": "./userver & sleep 1", "note": "서버를 띄운다. 시작할 때 남은 파일을 지우고 새로 bind한다." },
+        { "cmd": "printf 'one\\ntwo\\nthree\\n' | ./uclient", "note": "connect는 한 번, 그 연결로 세 줄이 차례로 오간다. 서버는 4 · 4 · 6바이트를 세 번 받는다." },
+        { "cmd": "(echo first; sleep 2; echo second) | ./uclient & sleep 0.5; time sh -c 'echo other | ./uclient'", "note": "반복 서버는 한 번에 한 연결만 맡는다. 둘째 클라이언트의 connect는 바로 성공하지만(커널이 줄에 세운다) OTHER는 첫째가 끝난 뒤에야 온다. real이 약 1.5초." },
+        { "cmd": "(echo a; sleep 1; echo b) | ./uclient & sleep 0.5; kill $(pidof userver); wait $!; echo \"exit=$?\"", "note": "연결 중에 서버가 사라지면 클라이언트는 A만 받고, 다음 write에서 SIGPIPE로 끝난다. 종료 상태 141 = 128 + 13(SIGPIPE), 12주차 파이프와 같다." }
+      ],
+      "manual": false,
+      "expect": "THREE",
+      "notes": "넷째 단계는 약 2초 걸립니다. 서버(userver)는 SIGPIPE를 무시하도록 짜여 있어 클라이언트가 먼저 떠나도 죽지 않지만, 클라이언트는 무시하지 않아 141로 끝납니다."
+    },
+    {
+      "name": "bounds",
+      "source": "bounds.c",
+      "summary": "stream · dgram · seqpacket 가운데 하나로 소켓 쌍을 만들고, 자식이 \"one\" \"two\" \"three\"를 write 세 번으로 보낸 뒤 부모가 정한 크기로 몇 번에 나눠 받는지 출력합니다. 스트림에는 메시지 경계가 없다는 것을 숫자로 확인합니다.",
+      "steps": [
+        { "cmd": "./bounds stream", "note": "세 번 보낸 11바이트가 read 한 번에 \"onetwothree\"로 온다. 경계가 사라졌다. 다음 read는 0(EOF)." },
+        { "cmd": "./bounds dgram", "note": "보낸 그대로 3 · 3 · 5바이트씩 세 번. 연결이 없어서 상대가 끝나도 EOF가 오지 않는다(EAGAIN)." },
+        { "cmd": "./bounds seqpacket", "note": "경계도 지키고 끝(EOF)도 알려 준다." },
+        { "cmd": "./bounds stream 4; ./bounds dgram 4", "note": "버퍼 4바이트: 스트림은 onet · woth · ree로 보낸 경계와 상관없이 쪼개지지만 잃지는 않는다(4+4+3=11). 데이터그램은 three가 thre로 잘리고 e는 버려진다." }
+      ],
+      "manual": false,
+      "expect": "read(64) → 11  \"onetwothree\"",
+      "notes": "결과가 매번 같도록 부모는 자식이 다 보내고 끝난 뒤(waitpid)에 읽습니다. 동시에 읽으면 스트림의 조각은 타이밍에 따라 달라집니다."
+    },
+    {
+      "name": "tcpserver",
+      "source": "tcpserver.c",
+      "summary": "userver와 같은 서버를 TCP로 옮겼습니다. AF_INET 소켓을 SO_REUSEADDR로 열고, 포트 9000(htons)과 INADDR_ANY에 bind합니다. accept에서 상대의 IP 주소와 포트를 받아 기록합니다. 연결된 뒤의 코드(serve_upper)는 userver와 같습니다.",
+      "steps": [
+        { "cmd": "./tcpserver & sleep 1", "note": "'[서버 PID] 포트 9000 에서 기다림'." },
+        { "cmd": "echo hello tcp | ./tcpclient", "note": "서버 기록 '연결 1: 127.0.0.1:임시포트, fd 4'. 클라이언트는 bind하지 않았는데 포트가 있다 — connect할 때 커널이 붙인 임시 포트다." },
+        { "cmd": "netstat -tln; netstat -tn", "note": "LISTEN 0.0.0.0:9000(모든 주소에서 받는다). 방금 끝난 연결은 먼저 닫은 쪽(클라이언트)에 TIME_WAIT로 약 60초 남는다." },
+        { "cmd": "./tcpserver; echo \"exit=$?\"", "note": "같은 포트에 둘째 서버: bind: Address already in use. SO_REUSEADDR도 듣는 소켓 둘은 허락하지 않는다." },
+        { "cmd": "kill $(pidof tcpserver)", "note": "서버를 끝낸다. 포트는 파일이 아니라서 남는 것이 없다." }
+      ],
+      "manual": false,
+      "expect": "HELLO TCP",
+      "notes": "실제 Ubuntu에서는 ss -tlnp · ss -tan으로 같은 내용을 봅니다. 이 환경에는 네트워크 장치가 없고 루프백(127.0.0.1)만 있어서 다른 컴퓨터에서 접속하는 실험은 실제 Linux에서 합니다."
+    },
+    {
+      "name": "tcpclient",
+      "source": "tcpclient.c",
+      "summary": "uclient와 같은 클라이언트를 TCP로 옮겼습니다. inet_pton으로 IPv4 주소를 4바이트로 바꾸고, 포트는 htons로 네트워크 바이트 순서로 넣어 connect합니다.",
+      "steps": [
+        { "cmd": "./tcpserver & sleep 1", "note": "서버를 띄운다." },
+        { "cmd": "printf 'one\\ntwo\\n' | ./tcpclient 127.0.0.1 9000", "note": "1부의 uclient와 똑같이 동작한다. 바뀐 것은 주소뿐이다." },
+        { "cmd": "echo hi | strace -e trace=connect ./tcpclient", "note": "strace가 sin_port=htons(9000), sin_addr=inet_addr(\"127.0.0.1\")로 풀어서 보여 준다. 구조체 크기는 16바이트(유닉스 도메인은 110)." },
+        { "cmd": "echo hi | ./tcpclient 127.0.0.1 9001; echo hi | ./tcpclient 10.0.0", "note": "기다리는 서버가 없는 포트는 Connection refused, IPv4 형식이 아닌 주소는 inet_pton이 거절한다." },
+        { "cmd": "kill $(pidof tcpserver)", "note": "서버를 끝낸다." }
+      ],
+      "manual": false,
+      "expect": "TWO",
+      "notes": "tcpclient는 tcpserver가 떠 있어야 동작하므로 첫 단계에서 서버를 함께 띄웁니다."
+    }
+  ]
+}
