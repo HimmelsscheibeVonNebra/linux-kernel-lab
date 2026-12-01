@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>echosrv — TCP 서버와 채팅: 여러 사람을 동시에 · Linux Lab</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="../../vendor/xterm/xterm.css">
+  <script src="../../vendor/xterm/xterm.js"></script>
+  <script src="../../build/libv86.js"></script>
+</head>
+<body data-root="../../" data-lab-dir="class14-02">
+  <nav class="crumbs"><a href="../../index.html">Linux Lab</a><span class="sep">/</span><a href="index.html">14주차 2차시</a><span class="sep">/</span><span>echosrv</span></nav>
+  <header>
+    <h1>echosrv</h1>
+    <p>줄 단위 TCP 메아리 서버입니다. 포트 9100에서 연결을 받아, 받은 줄마다 &quot;#번호 줄&quot;을 돌려줍니다. 줄은 net.h의 lb_readline이 연결마다 둔 상자에 바이트를 모았다가 줄바꿈까지 꺼냅니다. 연결 하나를 끝까지 처리해야 다음 연결을 받는 반복 서버입니다.</p>
+  </header>
+  <main>
+    <section class="machine">
+      <div class="toolbar">
+        <button id="reset" type="button">재부팅</button>
+        <label class="upload">파일 올리기<input id="upload" type="file" multiple hidden></label>
+        <span id="status" role="status">준비 중…</span>
+      </div>
+      <div class="terminal-wrap"><div id="terminal"></div></div>
+      <p class="hint"><code>/home/student/class14-02</code>에서 <code>student</code> 사용자로 시작합니다. 컴파일된 실행 파일과 소스가 이미 들어 있고, 소스를 고쳐 <code>make</code>나 <code>gcc</code>로 다시 빌드할 수 있습니다 (처음 컴파일할 때 컴파일러를 내려받느라 잠시 걸립니다). 편집기는 <code>vi</code>입니다. 새로고침하거나 재부팅하면 처음 상태로 돌아갑니다.</p>
+    </section>
+    <aside class="guide">
+      <h2>실행 순서</h2>
+      <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./echosrv &amp; sleep 1" title="터미널에서 실행" aria-label="실행: ./echosrv &amp; sleep 1">▶</button><code>./echosrv &amp; sleep 1</code></div>
+          <p>'[서버 PID] 포트 9100 (반복 서버)'를 출력하고 accept에서 잔다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="printf 'one\ntwo\nthree\n' | ./echocli" title="터미널에서 실행" aria-label="실행: printf 'one\ntwo\nthree\n' | ./echocli">▶</button><code>printf 'one\ntwo\nthree\n' | ./echocli</code></div>
+          <p>답이 #1 one · #2 two · #3 three. 서버 기록 '줄 3개, read 4번' — echocli는 한 줄 보내고 답을 받은 뒤 다음 줄을 보내므로 줄마다 read 한 번, 그리고 끝(EOF)을 알린 read 한 번.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="(echo first; sleep 2; echo second) | ./echocli &amp; sleep 0.5; time sh -c 'echo other | ./echocli'; wait $!" title="터미널에서 실행" aria-label="실행: (echo first; sleep 2; echo second) | ./echocli &amp; sleep 0.5; time sh -c 'echo other | ./echocli'; wait $!">▶</button><code>(echo first; sleep 2; echo second) | ./echocli &amp; sleep 0.5; time sh -c 'echo other | ./echocli'; wait $!</code></div>
+          <p>반복 서버의 한계: 첫 연결이 2초 동안 붙어 있으니 둘째 클라이언트(other)는 connect는 되지만 답을 첫 연결이 끝난 뒤에야 받는다. real이 약 1.5초.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="netstat -tn" title="터미널에서 실행" aria-label="실행: netstat -tn">▶</button><code>netstat -tn</code></div>
+          <p>방금 끝난 연결들이 TIME_WAIT로 남아 있다. 먼저 닫은 쪽(여기서는 클라이언트의 임시 포트)에 남는다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="kill $(pidof echosrv)" title="터미널에서 실행" aria-label="실행: kill $(pidof echosrv)">▶</button><code>kill $(pidof echosrv)</code></div>
+          <p>서버를 끝낸다.</p>
+        </li>
+      </ol>
+      <p class="callout">강의에서는 nc로 세 줄을 write 한 번에 보내 '줄 3개, read 2번'을 보았습니다. 이 환경에는 nc가 없어서 echocli로 한 줄씩 보냅니다. 줄 수와 read 횟수가 다를 수 있다는 것이 요점입니다. 다음 thsrv 예제에서 같은 실험을 스레드 서버로 다시 합니다.</p>
+    </aside>
+  </main>
+  <section class="sources">
+    <h2>소스</h2>
+    <details class="source" open>
+      <summary>echosrv.c <span class="muted">29줄</span></summary>
+      <pre class="code"><code><span class="ln">/* echosrv.c — 줄 단위 TCP 메아리 서버 (반복 서버: 한 번에 한 연결)</span>
+<span class="ln"> *   ./echosrv [PORT]          (기본 PORT 9100 · 끝내기: Ctrl-C)</span>
+<span class="ln"> */</span>
+<span class="ln">#include &lt;arpa/inet.h&gt;</span>
+<span class="ln">#include &lt;signal.h&gt;</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &quot;echo.h&quot;</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    int port = argc &gt; 1 ? atoi(argv[1]) : 9100;</span>
+<span class="ln">    signal(SIGPIPE, SIG_IGN);</span>
+<span class="ln">    int lfd = tcp_listen(port);                     /* socket · bind · listen */</span>
+<span class="ln">    if (lfd == -1) { perror(&quot;tcp_listen&quot;); return 1; }</span>
+<span class="ln">    fprintf(stderr, &quot;[서버 %d] 포트 %d (반복 서버)\n&quot;, (int)getpid(), port);</span>
+<span class="ln"> </span>
+<span class="ln">    for (int id = 1; ; id++) {</span>
+<span class="ln">        struct sockaddr_in peer;</span>
+<span class="ln">        socklen_t len = sizeof peer;</span>
+<span class="ln">        int cfd = accept(lfd, (struct sockaddr *)&amp;peer, &amp;len);</span>
+<span class="ln">        if (cfd == -1) { perror(&quot;accept&quot;); continue; }</span>
+<span class="ln">        char ip[INET_ADDRSTRLEN];</span>
+<span class="ln">        inet_ntop(AF_INET, &amp;peer.sin_addr, ip, sizeof ip);</span>
+<span class="ln">        fprintf(stderr, &quot;[서버] 연결 %d: %s:%d\n&quot;, id, ip, ntohs(peer.sin_port));</span>
+<span class="ln">        serve_echo(cfd, id);                /* 이 연결이 끝나야 돌아온다 */</span>
+<span class="ln">        close(cfd);</span>
+<span class="ln">    }</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    <details class="source">
+      <summary>echo.h <span class="muted">21줄</span></summary>
+      <pre class="code"><code><span class="ln">/* echo.h — 줄 단위 메아리: 받은 줄마다 &quot;#번호 줄&quot;을 돌려준다 (echosrv · thsrv)</span>
+<span class="ln"> * 번호는 연결마다 1부터 센다. 버퍼와 번호는 이 함수의 지역 변수라서,</span>
+<span class="ln"> * 스레드마다 따로 생긴다(2부).</span>
+<span class="ln"> */</span>
+<span class="ln">#ifndef ECHO_H</span>
+<span class="ln">#define ECHO_H</span>
+<span class="ln">#include &quot;net.h&quot;</span>
+<span class="ln"> </span>
+<span class="ln">static inline void serve_echo(int cfd, int id)</span>
+<span class="ln">{</span>
+<span class="ln">    struct linebuf lb = { .fd = cfd };              /* 이 연결의 버퍼 */</span>
+<span class="ln">    int count = 0;                                  /* 이 연결의 줄 번호 */</span>
+<span class="ln">    char line[512], reply[600];</span>
+<span class="ln">    while (lb_readline(&amp;lb, line, sizeof line) == 1) {</span>
+<span class="ln">        int n = snprintf(reply, sizeof reply, &quot;#%d %s\n&quot;, ++count, line);</span>
+<span class="ln">        if (write_all(cfd, reply, (size_t)n) == -1) break;</span>
+<span class="ln">    }</span>
+<span class="ln">    fprintf(stderr, &quot;[서버] 연결 %d: 줄 %d개, read %ld번, 닫음\n&quot;,</span>
+<span class="ln">            id, count, lb.reads);</span>
+<span class="ln">}</span>
+<span class="ln">#endif</span></code></pre>
+    </details>
+  </section>
+  <nav class="pager">
+    <span></span>
+    <a href="echocli.html">echocli →</a>
+  </nav>
+  <script src="../../js/lab.js"></script>
+</body>
+</html>
