@@ -1,0 +1,2849 @@
+<!DOCTYPE html>
+<html lang="ko" data-lang="ko" data-langs="ko" data-lang-key="linux-kernel-lab-lang" data-title-en="12주차 · 파이프 — pipe · dup2 · FIFO · Linux Lab" data-title-ko="12주차 · 파이프 — pipe · dup2 · FIFO · Linux Lab">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>12주차 · 파이프 — pipe · dup2 · FIFO · Linux Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23306998'/%3E%3Ctext x='5' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%23ffd43b'%3E%3E_%3C/text%3E%3C/svg%3E">
+  <script src="../js/lang.js"></script>
+  <link rel="stylesheet" href="../css/style.css">
+<style>:root{--logo-bg: #1f2a36; --logo-fg: #ffc53d; --accent: #34527b; --accent-strong: #263e5c; --accent-soft: #e6edf5; --accent-text: #ffffff; --mark: #ffc53d;}@media (prefers-color-scheme: dark){:root{--accent: #8fb0dc; --accent-strong: #b0cbea; --accent-soft: #1c2735; --accent-text: #0d1520;}}</style>
+  <link rel="stylesheet" href="../vendor/xterm/xterm.css">
+  <script src="../vendor/xterm/xterm.js"></script>
+  <script src="../build/libv86.js"></script>
+  <script src="../js/vm.js"></script>
+</head>
+<body data-root="../" data-site="{&quot;sourceRoot&quot;:&quot;src&quot;,&quot;langs&quot;:[&quot;ko&quot;]}" data-vm="{&quot;memoryMb&quot;:256,&quot;vgaMemoryMb&quot;:2,&quot;display&quot;:&quot;serial&quot;,&quot;kernel&quot;:&quot;images/bzImage&quot;,&quot;initrd&quot;:&quot;images/rootfs.cpio.gz&quot;,&quot;cmdline&quot;:&quot;console=ttyS0 rdinit=/init&quot;,&quot;dirArg&quot;:&quot;loglevel=4 lab.dir={dir}&quot;,&quot;home&quot;:&quot;/home/student&quot;,&quot;cd&quot;:&quot;cd ~/{dir}&quot;,&quot;filesystem&quot;:{&quot;basefs&quot;:&quot;images/9p/fs.json&quot;,&quot;baseurl&quot;:&quot;images/9p/base/&quot;},&quot;liveSource&quot;:false,&quot;ready&quot;:&quot;Lab -- &quot;,&quot;prompt&quot;:&quot;(?:student@lab|kernel-lab):[^\\n]*[$#] $&quot;,&quot;bootSeconds&quot;:&quot;10–30&quot;,&quot;term&quot;:{&quot;cols&quot;:100,&quot;rows&quot;:30},&quot;termBar&quot;:&quot;Linux 6.12.40-kernellab · i686 · v86&quot;,&quot;dir&quot;:&quot;class12-01&quot;}">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html"><span class="logo" aria-hidden="true">&gt;_</span><span>Linux Lab</span></a>
+      <details class="toc">
+        <summary><span class="toc-num">11</span>12주차 · 파이프 — pipe · dup2 · FIFO<span class="toc-caret" aria-hidden="true">▾</span></summary>
+        <ol class="toc-menu">
+          <li><a href="../kernel-modules/index.html"><span class="toc-num">01</span>커널 모듈 실습 — insmod · proc · sys · dev</a></li>
+          <li><a href="../start/index.html"><span class="toc-num">02</span>2주차 · 프로그램을 실행하고 관찰하기</a></li>
+          <li><a href="../file-io/index.html"><span class="toc-num">03</span>3주차 · 파일 입출력 — open · read · write · lseek</a></li>
+          <li><a href="../filesystem/index.html"><span class="toc-num">04</span>4주차 · 리눅스 파일 시스템 — 디렉터리와 파일 속성</a></li>
+          <li><a href="../system/index.html"><span class="toc-num">05</span>5주차 · 시스템 정보 · 자원 한계 · 시간</a></li>
+          <li><a href="../process-id/index.html"><span class="toc-num">06</span>6주차 · 프로세스의 정체성 — 인자 · 환경 · 작업 디렉터리</a></li>
+          <li><a href="../process/index.html"><span class="toc-num">07</span>7주차 · 프로세스의 내부 — 주소 공간 · 상태 · 자원</a></li>
+          <li><a href="../signals/index.html"><span class="toc-num">08</span>9주차 · 시그널 — 처리 · 블록 · 전달</a></li>
+          <li><a href="../fork-exec/index.html"><span class="toc-num">09</span>10주차 · 프로세스 생성과 실행 — fork · exec · wait</a></li>
+          <li><a href="../mmap/index.html"><span class="toc-num">10</span>11주차 · 메모리 매핑 — mmap</a></li>
+          <li><a href="../pipes/index.html" aria-current="page"><span class="toc-num">11</span>12주차 · 파이프 — pipe · dup2 · FIFO</a></li>
+          <li><a href="../ipc/index.html"><span class="toc-num">12</span>13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화</a></li>
+          <li><a href="../sockets/index.html"><span class="toc-num">13</span>14주차 · 소켓 — 유닉스 도메인에서 TCP까지</a></li>
+
+        </ol>
+      </details>
+      <details class="toc src-toc" id="srctoc">
+        <summary>커널 소스<span class="toc-caret" aria-hidden="true">▾</span></summary>
+        <div class="toc-menu src-menu">
+          <input id="src-search" type="search" placeholder="심볼·파일 검색 (예: do_fork, fork.c)" autocomplete="off" spellcheck="false" aria-label="소스 검색">
+          <ol id="src-menu"></ol>
+        </div>
+      </details>
+      <nav class="chapnav" aria-label="장 바로가기">
+        <a href="../kernel-modules/index.html" title="커널 모듈 실습 — insmod · proc · sys · dev">커널 모듈</a>
+        <a href="../start/index.html" title="2주차 · 프로그램을 실행하고 관찰하기">시작</a>
+        <a href="../file-io/index.html" title="3주차 · 파일 입출력 — open · read · write · lseek">파일 I/O</a>
+        <a href="../filesystem/index.html" title="4주차 · 리눅스 파일 시스템 — 디렉터리와 파일 속성">파일 시스템</a>
+        <a href="../system/index.html" title="5주차 · 시스템 정보 · 자원 한계 · 시간">시스템</a>
+        <a href="../process-id/index.html" title="6주차 · 프로세스의 정체성 — 인자 · 환경 · 작업 디렉터리">프로세스 ID</a>
+        <a href="../process/index.html" title="7주차 · 프로세스의 내부 — 주소 공간 · 상태 · 자원">프로세스</a>
+        <a href="../signals/index.html" title="9주차 · 시그널 — 처리 · 블록 · 전달">시그널</a>
+        <a href="../fork-exec/index.html" title="10주차 · 프로세스 생성과 실행 — fork · exec · wait">fork·exec</a>
+        <a href="../mmap/index.html" title="11주차 · 메모리 매핑 — mmap">mmap</a>
+        <a href="../pipes/index.html" aria-current="page" title="12주차 · 파이프 — pipe · dup2 · FIFO">파이프</a>
+        <a href="../ipc/index.html" title="13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화">IPC</a>
+        <a href="../sockets/index.html" title="14주차 · 소켓 — 유닉스 도메인에서 TCP까지">소켓</a>
+      </nav>
+
+    </div>
+  </div>
+  <div class="page">
+  <header class="page-head">
+    <div class="page-head-top">
+      <span class="eyebrow">11장 · 2부분 · 예제 8개</span>
+      <nav class="pager" aria-label="Previous and next chapter / 이전·다음 장"><a class="prev" href="../mmap/index.html" title="11주차 · 메모리 매핑 — mmap">← 10 mmap</a><a class="next" href="../ipc/index.html" title="13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화">12 IPC →</a></nav>
+    </div>
+    <h1>12주차 · 파이프 — pipe · dup2 · FIFO</h1>
+        <ul class="sessions">
+      <li><a href="#notes-class12-01"><strong>파이프 (pipe · dup2 · popen · FIFO)</strong><span class="sess-sum">pipe로 만든 익명 파이프의 읽기·쓰기 끝과 EOF, SIGPIPE/EPIPE, 용량을 확인하고, 셸의 CMD1 | CMD2 를 pipe · fork · dup2 · exec로 직접 만들며, popen과 FIFO(이름 있는 파이프)를 써 보는 예제입니다.</span></a>
+        <p class="sess-links"><a href="#analysis-class12-01">소스 분석 ↓</a><a href="#notes-class12-01">강의 내용 ↓</a></p></li>
+      <li><a href="#notes-class12-02"><strong>양방향 파이프 · 파이프라인 · FIFO 서버</strong><span class="sess-sum">파이프 두 개로 묻고 답하는 양방향 통신과 그때 생기는 교착, 여러 단계 파이프라인을 반복문으로 만드는 방법, FIFO로 여러 클라이언트를 받는 서버를 다루는 예제입니다.</span></a>
+        <p class="sess-links"><a href="#analysis-class12-02">소스 분석 ↓</a><a href="#notes-class12-02">강의 내용 ↓</a></p></li>
+    </ul>
+  </header>
+  <main>
+    <section class="machine">
+      <div class="toolbar">
+        <button id="reset" type="button">재부팅</button>
+        <label class="upload">파일 올리기<input id="upload" type="file" multiple hidden></label>
+        <form id="download-form" class="download">
+          <input id="download-name" type="text" placeholder="/mnt/host/file name" aria-label="File to download (in /mnt/host)" spellcheck="false" autocomplete="off">
+          <button type="submit">받기</button>
+        </form>
+        <span id="status" role="status">준비 중…</span>
+      </div>
+      <div class="term-window">
+        <div class="term-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span>Linux 6.12.40-kernellab · i686 · v86</span></div>
+        <div class="terminal-wrap"><div id="terminal"></div></div>
+      </div>
+      <div class="hint">예제는 <code>~/&lt;수업&gt;/</code>에 소스와 실행 파일로 들어 있고, 고치면 <code>gcc</code>·<code>make</code>로 다시 빌드할 수 있습니다(처음 컴파일할 때 컴파일러를 내려받아 잠시 걸립니다). 편집기는 <code>vi</code>이고, 시스템 콜은 <code>strace</code>로 직접 확인할 수 있습니다. 파일 올리기·받기는 <code>/mnt/host</code>를 거칩니다. 새로고침하거나 재부팅하면 처음 상태로 돌아갑니다.</div>
+      <div class="hint">예제 코드는 모두 가상 머신의 홈 디렉터리에 있습니다. 이 페이지의 예제는 모두 한 가상 머신에서 실행합니다. 다른 예제를 고르면 같은 머신에서 그 디렉터리로 이동하며, 고친 파일은 그대로 남습니다 (처음 상태로 돌리려면 재부팅).</div>
+    </section>
+    <aside class="guide">
+      <nav class="ex-picker" aria-label="Examples / 예제">
+        <h2>예제</h2>
+      <div class="ex-group">
+        <h3>파이프 (pipe · dup2 · popen · FIFO)</h3>
+        <div class="ex-buttons">
+          <button type="button" data-pick="pipe_basic" aria-pressed="true">pipe_basic</button>
+          <button type="button" data-pick="pipemsg" aria-pressed="false">pipemsg</button>
+          <button type="button" data-pick="pipe2" aria-pressed="false">pipe2</button>
+          <button type="button" data-pick="pipeio" aria-pressed="false">pipeio</button>
+        </div>
+      </div>
+      <div class="ex-group">
+        <h3>양방향 파이프 · 파이프라인 · FIFO 서버</h3>
+        <div class="ex-buttons">
+          <button type="button" data-pick="pipe_two" aria-pressed="false">pipe_two</button>
+          <button type="button" data-pick="pipetalk" aria-pressed="false">pipetalk</button>
+          <button type="button" data-pick="pipeline" aria-pressed="false">pipeline</button>
+          <button type="button" data-pick="fifosrv" aria-pressed="false">fifosrv</button>
+        </div>
+      </div>
+      </nav>
+      <section class="ex-panel" data-ex="pipe_basic" data-dir="class12-01">
+        <h2>pipe_basic <span class="muted">~/class12-01</span></h2>
+        <p>한 프로세스 안에서 pipe()로 파이프를 만들고 쓰기 끝에 쓴 뒤, 쓰기 끝을 닫고 읽기 끝에서 EOF까지 읽습니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipe_basic" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipe_basic">▶</button><code>./pipe_basic</code></div>
+          <p>fd[0] = 3, fd[1] = 4 (0·1·2 다음의 빈 번호)와 파이프를 거쳐 돌아온 hello pipe가 출력된다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="strace -e trace=pipe,pipe2,read,write,close ./pipe_basic 2&gt;&amp;1 | tail -10" title="Run in the terminal / 터미널에서 실행" aria-label="Run: strace -e trace=pipe,pipe2,read,write,close ./pipe_basic 2&gt;&amp;1 | tail -10">▶</button><code>strace -e trace=pipe,pipe2,read,write,close ./pipe_basic 2&gt;&amp;1 | tail -10</code></div>
+          <p>pipe → write(4, &quot;hello pipe\n&quot;, 11) → close(4) → read(3) = 11 → read(3) = 0(EOF) 순서를 확인한다. 쓰기 끝을 닫았기 때문에 둘째 read가 0을 돌려준다.</p>
+        </li>
+      </ol>
+      </section>
+      <section class="ex-panel" data-ex="pipemsg" data-dir="class12-01" hidden>
+        <h2>pipemsg <span class="muted">~/class12-01</span></h2>
+        <p>부모가 파이프로 두 줄을 보내고 자식이 읽습니다. 쓰지 않는 끝점 닫기와 EOF의 관계(ok/leak), 읽는 쪽이 없을 때의 SIGPIPE와 EPIPE, 파이프 용량(cap)을 모드별로 확인합니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipemsg ok" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipemsg ok">▶</button><code>./pipemsg ok</code></div>
+          <p>자식이 15바이트씩 두 번 읽고, 부모가 쓰기 끝을 닫자 read 0 → EOF를 보고 종료 코드 0으로 끝난다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="timeout 2 ./pipemsg leak; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: timeout 2 ./pipemsg leak; echo &quot;exit=$?&quot;">▶</button><code>timeout 2 ./pipemsg leak; echo &quot;exit=$?&quot;</code></div>
+          <p>자식이 자기 쓰기 끝을 닫지 않아 EOF가 오지 않는다. 부모도 waitpid에서 멈추므로 2초 뒤 timeout이 부모를 끝낸다 (EOF 줄이 나오지 않는다).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="ps -o pid,ppid,stat,comm | grep pipemsg; kill $(ps -o pid,comm | awk &apos;$2 == &quot;pipemsg&quot; {print $1}&apos;)" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ps -o pid,ppid,stat,comm | grep pipemsg; kill $(ps -o pid,comm | awk &apos;$2 == &quot;pipemsg&quot; {print $1}&apos;)">▶</button><code>ps -o pid,ppid,stat,comm | grep pipemsg; kill $(ps -o pid,comm | awk '$2 == &quot;pipemsg&quot; {print $1}')</code></div>
+          <p>부모가 죽은 뒤에도 자식 pipemsg는 read에서 잠든 채 남아 있다. 확인한 뒤 kill로 정리한다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipemsg sigpipe; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipemsg sigpipe; echo &quot;exit=$?&quot;">▶</button><code>./pipemsg sigpipe; echo &quot;exit=$?&quot;</code></div>
+          <p>읽기 끝이 없는 파이프에 쓰면 SIGPIPE로 죽는다. exit=141 (128 + 13).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipemsg epipe; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipemsg epipe; echo &quot;exit=$?&quot;">▶</button><code>./pipemsg epipe; echo &quot;exit=$?&quot;</code></div>
+          <p>SIGPIPE를 무시하면 write가 -1을 돌려주고 errno는 EPIPE(Broken pipe, 32)가 된다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipemsg cap" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipemsg cap">▶</button><code>./pipemsg cap</code></div>
+          <p>아무도 읽지 않을 때 65536바이트까지 들어가고 그다음 write는 EAGAIN이다. PIPE_BUF = 4096, F_GETPIPE_SZ = 65536.</p>
+        </li>
+      </ol>
+      <p class="callout">leak 모드는 스스로 끝나지 않으므로 timeout과 kill로 정리합니다. BusyBox timeout은 부모 프로세스에만 SIGTERM을 보내므로(exit=143) 남은 자식은 셋째 단계에서 직접 지웁니다.</p>
+      </section>
+      <section class="ex-panel" data-ex="pipe2" data-dir="class12-01" hidden>
+        <h2>pipe2 <span class="muted">~/class12-01</span></h2>
+        <p>셸의 CMD1 | CMD2 &gt; FILE 을 pipe · fork · dup2 · execvp로 직접 만듭니다. -o FILE은 CMD2의 표준 출력을 파일로 돌리고, -k는 부모가 쓰기 끝을 닫지 않아 EOF가 오지 않는 상황을 재현합니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipe2 ls -- wc -l" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipe2 ls -- wc -l">▶</button><code>./pipe2 ls -- wc -l</code></div>
+          <p>ls | wc -l 과 같은 결과가 나온다. stderr에 두 자식의 종료 코드가 따로 보고된다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipe2 -o out.txt ls -- grep pipe; cat out.txt; rm -f out.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipe2 -o out.txt ls -- grep pipe; cat out.txt; rm -f out.txt">▶</button><code>./pipe2 -o out.txt ls -- grep pipe; cat out.txt; rm -f out.txt</code></div>
+          <p>ls | grep pipe &gt; out.txt 와 같다. 화면에는 종료 보고만 나오고 결과는 out.txt에 들어간다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipe2 yes -- head -2" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipe2 yes -- head -2">▶</button><code>./pipe2 yes -- head -2</code></div>
+          <p>head가 두 줄만 읽고 끝나면 yes는 읽는 쪽이 없는 파이프에 쓰다가 시그널 13(SIGPIPE)으로 죽는다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipe2 ls -- grep zzz; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipe2 ls -- grep zzz; echo &quot;exit=$?&quot;">▶</button><code>./pipe2 ls -- grep zzz; echo &quot;exit=$?&quot;</code></div>
+          <p>셸처럼 마지막 명령(grep)의 종료 코드 1이 pipe2의 종료 코드가 된다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="timeout 2 ./pipe2 -k ls -- wc -l; echo &quot;exit=$?&quot;; sleep 1" title="Run in the terminal / 터미널에서 실행" aria-label="Run: timeout 2 ./pipe2 -k ls -- wc -l; echo &quot;exit=$?&quot;; sleep 1">▶</button><code>timeout 2 ./pipe2 -k ls -- wc -l; echo &quot;exit=$?&quot;; sleep 1</code></div>
+          <p>-k: 부모가 쓰기 끝을 쥐고 있어 wc가 EOF를 받지 못하고 멈춘다. 2초 뒤 부모가 죽어 쓰기 끝이 닫히면 그제야 wc가 줄 수를 출력한다.</p>
+        </li>
+      </ol>
+      <p class="callout">ls · wc · grep · yes · head는 BusyBox 애플릿이며 execvp가 PATH에서 찾아 실행합니다.</p>
+      </section>
+      <section class="ex-panel" data-ex="pipeio" data-dir="class12-01" hidden>
+        <h2>pipeio <span class="muted">~/class12-01</span></h2>
+        <p>파이프를 쓰는 다른 두 방법을 보여 줍니다. popen은 셸 명령의 출력을 FILE*로 읽고 pclose로 종료 코드를 받으며, recv/send는 mkfifo로 만든 FIFO를 통해 서로 무관한 두 프로세스가 통신합니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipeio popen &quot;ls | sort | head -5&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipeio popen &quot;ls | sort | head -5&quot;">▶</button><code>./pipeio popen &quot;ls | sort | head -5&quot;</code></div>
+          <p>명령의 출력에 줄 번호를 붙여 내고, 줄 수와 명령의 종료 코드 0을 보고한다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipeio popen &quot;exit 3&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipeio popen &quot;exit 3&quot;">▶</button><code>./pipeio popen &quot;exit 3&quot;</code></div>
+          <p>pclose가 돌려준 상태에서 명령의 종료 코드 3을 꺼낸다 (줄 수 0).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipeio recv chan &amp; sleep 1; ls -l chan; ./pipeio send chan &quot;hello fifo&quot;; wait" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipeio recv chan &amp; sleep 1; ls -l chan; ./pipeio send chan &quot;hello fifo&quot;; wait">▶</button><code>./pipeio recv chan &amp; sleep 1; ls -l chan; ./pipeio send chan &quot;hello fifo&quot;; wait</code></div>
+          <p>recv가 FIFO를 만들고 open에서 쓰는 쪽을 기다린다 (ls -l 맨 앞 글자가 p). send가 한 줄을 쓰고 닫으면 recv는 11바이트를 읽고 EOF를 본 뒤 FIFO를 지운다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="ls chan 2&gt;&amp;1; ./pipeio send nope x; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ls chan 2&gt;&amp;1; ./pipeio send nope x; echo &quot;exit=$?&quot;">▶</button><code>ls chan 2&gt;&amp;1; ./pipeio send nope x; echo &quot;exit=$?&quot;</code></div>
+          <p>recv가 unlink했으므로 chan은 없다. 없는 FIFO에 send하면 open이 ENOENT로 실패한다 (exit=1).</p>
+        </li>
+      </ol>
+      </section>
+      <section class="ex-panel" data-ex="pipe_two" data-dir="class12-02" hidden>
+        <h2>pipe_two <span class="muted">~/class12-02</span></h2>
+        <p>방향마다 파이프를 하나씩(req, rep) 만들어 부모가 ping을 보내고 자식이 pong으로 답합니다. 각자 쓰지 않는 끝점을 닫는 규칙을 보여 줍니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipe_two" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipe_two">▶</button><code>./pipe_two</code></div>
+          <p>req = 3,4  rep = 5,6 으로 끝점 넷이 만들어지고, 자식이 질문 5바이트(ping)를 받고 부모가 답 5바이트(pong)를 받는다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="strace -f -e trace=pipe,pipe2,read,write ./pipe_two 2&gt;&amp;1 | tail -15" title="Run in the terminal / 터미널에서 실행" aria-label="Run: strace -f -e trace=pipe,pipe2,read,write ./pipe_two 2&gt;&amp;1 | tail -15">▶</button><code>strace -f -e trace=pipe,pipe2,read,write ./pipe_two 2&gt;&amp;1 | tail -15</code></div>
+          <p>부모의 write(4, &quot;ping\n&quot;) → 자식의 read(3) → 자식의 write(6, &quot;pong\n&quot;) → 부모의 read(5) 순서를 프로세스(pid)별로 확인한다.</p>
+        </li>
+      </ol>
+      </section>
+      <section class="ex-panel" data-ex="pipetalk" data-dir="class12-02" hidden>
+        <h2>pipetalk <span class="muted">~/class12-02</span></h2>
+        <p>파이프 두 개로 부모와 자식이 묻고 답하는 규약(ask)과, 서로 기다리다 멈추는 교착 세 가지를 재현합니다: 둘 다 먼저 읽기(both), 답이 stdio 버퍼에 갇힘(mute), 두 파이프가 모두 가득 참(flood). fix는 쓰는 일을 다른 프로세스에 맡겨 flood를 해결합니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipetalk ask" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipetalk ask">▶</button><code>./pipetalk ask</code></div>
+          <p>질문 셋(1 2, 30 40, 500 600)에 답 3, 70, 1100이 차례로 오고, 부모가 닫으면 자식이 EOF를 받고 종료 코드 0으로 끝난다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="timeout 2 ./pipetalk both; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: timeout 2 ./pipetalk both; echo &quot;exit=$?&quot;">▶</button><code>timeout 2 ./pipetalk both; echo &quot;exit=$?&quot;</code></div>
+          <p>부모와 자식이 둘 다 먼저 read를 해서 영원히 기다린다. 2초 뒤 timeout이 끝낸다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="timeout 2 ./pipetalk mute; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: timeout 2 ./pipetalk mute; echo &quot;exit=$?&quot;">▶</button><code>timeout 2 ./pipetalk mute; echo &quot;exit=$?&quot;</code></div>
+          <p>자식이 fflush를 하지 않아 답이 stdio 버퍼에만 있고 파이프로 나가지 않는다. 첫 질문 뒤에 멈춘다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipetalk flood 20000" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipetalk flood 20000">▶</button><code>./pipetalk flood 20000</code></div>
+          <p>양이 적으면(파이프 용량 65536바이트 이하) 다 쓰고 나서 읽어도 문제없이 20000바이트를 돌려받는다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="timeout 3 ./pipetalk flood 1000000; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: timeout 3 ./pipetalk flood 1000000; echo &quot;exit=$?&quot;">▶</button><code>timeout 3 ./pipetalk flood 1000000; echo &quot;exit=$?&quot;</code></div>
+          <p>[보냄] 131072바이트에서 멈춘다. 두 파이프(65536 × 2)가 모두 가득 차 부모와 자식이 서로 write에서 잠든 교착이다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipetalk fix 1000000" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipetalk fix 1000000">▶</button><code>./pipetalk fix 1000000</code></div>
+          <p>쓰는 일을 둘째 자식에게 맡기고 부모는 동시에 읽으므로 1000000바이트를 모두 돌려받는다.</p>
+        </li>
+      </ol>
+      <p class="callout">both · mute · flood 1000000 은 스스로 끝나지 않는 것이 정상이라 timeout으로 끝냅니다 (BusyBox에서는 exit=143). 부모가 죽으면 자식은 EOF나 SIGPIPE를 받아 함께 끝나므로 남는 프로세스는 없습니다.</p>
+      </section>
+      <section class="ex-panel" data-ex="pipeline" data-dir="class12-02" hidden>
+        <h2>pipeline <span class="muted">~/class12-02</span></h2>
+        <p>셸의 CMD1 | CMD2 | ... | CMDN 을 반복문 하나로 만듭니다. 부모는 '앞 파이프의 읽기 끝' 하나만 들고 다니며 단계마다 pipe · fork · dup2 · execvp를 하고, 모두 띄운 뒤 waitpid로 거둡니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipeline ls -- sort -r -- head -3" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipeline ls -- sort -r -- head -3">▶</button><code>./pipeline ls -- sort -r -- head -3</code></div>
+          <p>ls | sort -r | head -3 과 같은 결과가 나오고, stderr에 단계별 종료 코드가 보고된다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipeline -v ls -- cat -- wc -l" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipeline -v ls -- cat -- wc -l">▶</button><code>./pipeline -v ls -- cat -- wc -l</code></div>
+          <p>-v: 단계마다 부모의 장부(입력 fd, 출력 fd, 새 파이프)를 보여 준다. 첫 단계는 입력 -1, 마지막 단계는 출력 -1이다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipeline yes -- head -2 -- wc -l" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipeline yes -- head -2 -- wc -l">▶</button><code>./pipeline yes -- head -2 -- wc -l</code></div>
+          <p>결과는 2. head가 끝나면 yes는 시그널 13(SIGPIPE)으로 죽는다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipeline false -- cat -- true; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipeline false -- cat -- true; echo &quot;exit=$?&quot;">▶</button><code>./pipeline false -- cat -- true; echo &quot;exit=$?&quot;</code></div>
+          <p>앞 단계가 실패해도(false: 종료 코드 1) 전체 종료 코드는 마지막 단계의 것(0)이다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="time ./pipeline sleep 1 -- sleep 1 -- sleep 1" title="Run in the terminal / 터미널에서 실행" aria-label="Run: time ./pipeline sleep 1 -- sleep 1 -- sleep 1">▶</button><code>time ./pipeline sleep 1 -- sleep 1 -- sleep 1</code></div>
+          <p>세 단계가 동시에 돌기 때문에 전체가 3초가 아니라 약 1초 걸린다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./pipeline -k ls -- timeout 2 cat -- timeout 2 wc -l; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./pipeline -k ls -- timeout 2 cat -- timeout 2 wc -l; echo &quot;exit=$?&quot;">▶</button><code>./pipeline -k ls -- timeout 2 cat -- timeout 2 wc -l; echo &quot;exit=$?&quot;</code></div>
+          <p>-k: 부모가 쓰기 끝을 닫지 않아(뒤 단계의 자식에게도 복사된다) cat과 wc가 EOF를 받지 못한다. ls만 바로 끝나고, 나머지는 2초 뒤 timeout이 보낸 시그널 15로 끝난다.</p>
+        </li>
+      </ol>
+      <p class="callout">-k 실험에서 cat과 wc는 자기 자신이 앞 파이프의 쓰기 끝을 물려받아 쥐고 있어서 부모를 죽여도 끝나지 않습니다. 그래서 각 단계에 timeout 2를 씌워 스스로 끝나게 했습니다 (보고에는 명령 이름이 timeout으로 나옵니다).</p>
+      </section>
+      <section class="ex-panel" data-ex="fifosrv" data-dir="class12-02" hidden>
+        <h2>fifosrv <span class="muted">~/class12-02</span></h2>
+        <p>FIFO 하나로 여러 클라이언트의 요청을 받는 덧셈 서버입니다. 요청(고정 길이 구조체)은 모두 서버 FIFO로 오고, 답은 클라이언트가 PID를 붙여 만든 전용 FIFO로 돌려보냅니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./fifosrv serve calc &amp; sleep 1; ls -l calc" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./fifosrv serve calc &amp; sleep 1; ls -l calc">▶</button><code>./fifosrv serve calc &amp; sleep 1; ls -l calc</code></div>
+          <p>서버가 FIFO calc를 만들고 첫 클라이언트를 기다린다 (ls -l 맨 앞 글자가 p).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./fifosrv ask calc 3 4" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./fifosrv ask calc 3 4">▶</button><code>./fifosrv ask calc 3 4</code></div>
+          <p>클라이언트가 calc.PID 응답 FIFO를 만들고 요청을 보낸 뒤 답 7을 받는다. 서버 쪽 기록도 함께 출력된다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./fifosrv ask calc 10 -25" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./fifosrv ask calc 10 -25">▶</button><code>./fifosrv ask calc 10 -25</code></div>
+          <p>클라이언트가 떠난 뒤에도 서버는 계속 일한다 (서버가 쓰기 끝을 하나 쥐고 있어 EOF가 오지 않는다). 답은 -15.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./fifosrv burst calc 10" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./fifosrv burst calc 10">▶</button><code>./fifosrv burst calc 10</code></div>
+          <p>자식 10개가 동시에 묻는다. 요청이 PIPE_BUF 이하라 섞이지 않고, 응답 FIFO가 클라이언트마다 달라 10개 모두 맞는 답을 받는다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="ls calc*" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ls calc*">▶</button><code>ls calc*</code></div>
+          <p>클라이언트의 응답 FIFO(calc.PID)는 모두 지워지고 서버 FIFO calc만 남아 있다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./fifosrv stop calc; wait" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./fifosrv stop calc; wait">▶</button><code>./fifosrv stop calc; wait</code></div>
+          <p>pid가 0인 요청을 보내 서버를 끝낸다. 서버는 요청 12개를 처리했다고 보고하고 FIFO를 지운다.</p>
+        </li>
+      </ol>
+      </section>
+
+    </aside>
+  </main>
+  <section class="sources">
+    <h2>소스</h2>
+    <div class="ex-sources" data-ex="pipe_basic">
+    <details class="source" open data-path="/home/student/class12-01/pipe_basic.c">
+      <summary>pipe_basic.c <span class="muted src-lines" data-lines="29">29줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* pipe_basic.c — 한 프로세스 안에서 파이프에 쓰고 다시 읽는다. */</span>
+<span class="ln">#include &lt;stdio.h&gt;                  /* printf, perror, fwrite */</span>
+<span class="ln">#include &lt;string.h&gt;                 /* strlen */</span>
+<span class="ln">#include &lt;unistd.h&gt;                 /* pipe, read, write, close */</span>
+<span class="ln"> </span>
+<span class="ln">int main(void)</span>
+<span class="ln">{</span>
+<span class="ln">    int fd[2];                  /* fd[0]: 읽기 끝, fd[1]: 쓰기 끝 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (pipe(fd) == -1) {       /* 성공 0, 실패 -1 */</span>
+<span class="ln">        perror(&quot;pipe&quot;);             /* 예: fd가 모자라면 EMFILE */</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln">    printf(&quot;fd[0] = %d, fd[1] = %d\n&quot;, fd[0], fd[1]);  /* 보통 3과 4: 0·1·2 다음의 빈 번호 */</span>
+<span class="ln"> </span>
+<span class="ln">    const char *msg = &quot;hello pipe\n&quot;;  /* 줄바꿈까지 11바이트 */</span>
+<span class="ln">    if (write(fd[1], msg, strlen(msg)) == -1) {   /* 커널 버퍼에 들어간다 */</span>
+<span class="ln">        perror(&quot;write&quot;);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln">    close(fd[1]);               /* 쓰기 끝이 모두 닫혀야 EOF가 생긴다 */</span>
+<span class="ln"> </span>
+<span class="ln">    char buf[64];                   /* read가 채울 자리. NUL로 끝나지 않는다 */</span>
+<span class="ln">    ssize_t n;                      /* read의 반환값: 받은 바이트 수, 0, -1 */</span>
+<span class="ln">    while ((n = read(fd[0], buf, sizeof buf)) &gt; 0)    /* 0이면 EOF */</span>
+<span class="ln">        fwrite(buf, 1, (size_t)n, stdout);  /* 받은 n바이트만 그대로 낸다 */</span>
+<span class="ln">    close(fd[0]);                   /* 양 끝이 모두 닫히면 파이프도 사라진다 */</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="pipemsg" hidden>
+    <details class="source" open data-path="/home/student/class12-01/pipemsg.c">
+      <summary>pipemsg.c <span class="muted src-lines" data-lines="125">125줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* pipemsg.c — 부모가 파이프로 보내고 자식이 읽는다.</span>
+<span class="ln"> * 끝점 닫기와 EOF, 읽는 쪽이 없을 때의 SIGPIPE·EPIPE, 용량을 확인한다.</span>
+<span class="ln"> * 사용법: ./pipemsg ok | leak | sigpipe | epipe | cap</span>
+<span class="ln"> */</span>
+<span class="ln">#define _GNU_SOURCE                 /* F_GETPIPE_SZ를 쓰려고 (Linux 전용) */</span>
+<span class="ln">#include &lt;errno.h&gt;                  /* errno, EPIPE, EAGAIN */</span>
+<span class="ln">#include &lt;fcntl.h&gt;                  /* fcntl, O_NONBLOCK, F_GETPIPE_SZ */</span>
+<span class="ln">#include &lt;limits.h&gt;                 /* PIPE_BUF */</span>
+<span class="ln">#include &lt;signal.h&gt;                 /* signal, SIGPIPE, SIG_IGN */</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &lt;string.h&gt;</span>
+<span class="ln">#include &lt;sys/wait.h&gt;               /* waitpid, WEXITSTATUS */</span>
+<span class="ln">#include &lt;unistd.h&gt;                 /* pipe, fork, read, write, close, usleep */</span>
+<span class="ln"> </span>
+<span class="ln">static void die(const char *what)   /* 실패한 호출 이름과 errno 메시지를 내고 끝낸다 */</span>
+<span class="ln">{</span>
+<span class="ln">    perror(what);</span>
+<span class="ln">    exit(1);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* 자식: 읽기 끝에서 EOF까지 읽는다. leak이면 쓰기 끝을 닫지 않는다. */</span>
+<span class="ln">static void child_reader(int fd[2], int leak)</span>
+<span class="ln">{</span>
+<span class="ln">    char buf[64];                   /* NUL로 끝나지 않는다: 길이 n과 함께 쓴다 */</span>
+<span class="ln">    ssize_t n;                      /* read의 반환값 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (!leak)                      /* leak 모드는 다음 줄만 건너뛴다 */</span>
+<span class="ln">        close(fd[1]);           /* 내가 쓰지 않는 쓰기 끝을 닫는다 */</span>
+<span class="ln">    while ((n = read(fd[0], buf, sizeof buf)) &gt; 0)  /* 비면 잠들고, 쓰기 끝이 0개면 0 */</span>
+<span class="ln">        printf(&quot;[자식] read %zd바이트: %.*s&quot;, n, (int)n, buf);  /* %.*s: n바이트만 */</span>
+<span class="ln">    if (n == -1)                    /* -1은 오류, 0은 EOF */</span>
+<span class="ln">        die(&quot;read&quot;);</span>
+<span class="ln">    printf(&quot;[자식] read 0 → EOF, 종료\n&quot;);</span>
+<span class="ln">    exit(0);                        /* 부모의 코드로 돌아가지 않는다 */</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* ok · leak: 부모가 두 번 쓰고 쓰기 끝을 닫은 뒤 자식을 기다린다. */</span>
+<span class="ln">static int run_msg(int leak)</span>
+<span class="ln">{</span>
+<span class="ln">    int fd[2];                      /* fd[0]: 읽기 끝, fd[1]: 쓰기 끝 */</span>
+<span class="ln">    const char *msg[] = { &quot;첫 번째 줄\n&quot;, &quot;두 번째 줄\n&quot; };  /* 각 15바이트 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (pipe(fd) == -1)             /* fork보다 먼저: 자식이 물려받아야 한다 */</span>
+<span class="ln">        die(&quot;pipe&quot;);</span>
+<span class="ln">    pid_t pid = fork();         /* 끝점 두 개가 자식에게 복사된다 */</span>
+<span class="ln">    if (pid == -1)</span>
+<span class="ln">        die(&quot;fork&quot;);</span>
+<span class="ln">    if (pid == 0)                   /* 자식은 여기로 들어가 돌아오지 않는다 */</span>
+<span class="ln">        child_reader(fd, leak);</span>
+<span class="ln"> </span>
+<span class="ln">    close(fd[0]);               /* 부모는 읽지 않는다 */</span>
+<span class="ln">    for (int i = 0; i &lt; 2; i++) {   /* 두 줄을 0.2초 간격으로 보낸다 */</span>
+<span class="ln">        if (write(fd[1], msg[i], strlen(msg[i])) == -1)</span>
+<span class="ln">            die(&quot;write&quot;);</span>
+<span class="ln">        usleep(200 * 1000);         /* 안 쉬면 두 줄이 read 한 번에 올 수 있다 */</span>
+<span class="ln">    }</span>
+<span class="ln">    close(fd[1]);               /* 부모의 쓰기 끝을 닫는다 */</span>
+<span class="ln">    printf(&quot;[부모] 쓰기 끝을 닫고 자식을 기다린다\n&quot;);</span>
+<span class="ln"> </span>
+<span class="ln">    int st;                         /* 자식의 종료 상태 */</span>
+<span class="ln">    if (waitpid(pid, &amp;st, 0) == -1)  /* close(fd[1]) 뒤에 기다린다. 바꾸면 교착 */</span>
+<span class="ln">        die(&quot;waitpid&quot;);</span>
+<span class="ln">    printf(&quot;[부모] 자식 종료 코드 %d\n&quot;, WEXITSTATUS(st));</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* sigpipe · epipe: 읽기 끝이 하나도 없는 파이프에 쓴다. */</span>
+<span class="ln">static int run_noreader(int ignore)</span>
+<span class="ln">{</span>
+<span class="ln">    int fd[2];                      /* fd[0]: 읽기 끝, fd[1]: 쓰기 끝 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (pipe(fd) == -1)</span>
+<span class="ln">        die(&quot;pipe&quot;);</span>
+<span class="ln">    close(fd[0]);               /* 읽기 끝이 하나도 남지 않는다 */</span>
+<span class="ln">    if (ignore)                     /* epipe 모드에서만 */</span>
+<span class="ln">        signal(SIGPIPE, SIG_IGN);   /* 시그널 대신 오류 값으로 받는다 */</span>
+<span class="ln">    printf(&quot;읽는 쪽 없이 write를 시도한다\n&quot;);</span>
+<span class="ln">    if (write(fd[1], &quot;x&quot;, 1) == -1) {  /* sigpipe: 여기서 죽는다 (141) */</span>
+<span class="ln">        printf(&quot;write 실패: %s (errno %d)\n&quot;, strerror(errno), errno);</span>
+<span class="ln">        return 1;                   /* epipe: Broken pipe를 보고 끝난다 */</span>
+<span class="ln">    }</span>
+<span class="ln">    printf(&quot;이 줄은 출력되지 않는다\n&quot;);</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* cap: 아무도 읽지 않을 때 몇 바이트까지 들어가는지 센다. */</span>
+<span class="ln">static int run_cap(void)</span>
+<span class="ln">{</span>
+<span class="ln">    int fd[2];                      /* 읽기 끝은 열려 있지만 아무도 읽지 않는다 */</span>
+<span class="ln">    char block[4096];               /* 한 번에 쓸 덩어리 (PIPE_BUF 크기) */</span>
+<span class="ln">    long total = 0;                 /* 들어간 바이트 수 */</span>
+<span class="ln">    ssize_t n;                      /* write의 반환값 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (pipe(fd) == -1)</span>
+<span class="ln">        die(&quot;pipe&quot;);</span>
+<span class="ln">    memset(block, 'x', sizeof block);  /* 내용은 중요하지 않다 */</span>
+<span class="ln">    fcntl(fd[1], F_SETFL, O_NONBLOCK);  /* 가득 차면 기다리지 않고 EAGAIN */</span>
+<span class="ln">    while ((n = write(fd[1], block, sizeof block)) &gt; 0)  /* 가득 차면 -1로 끝난다 */</span>
+<span class="ln">        total += n;</span>
+<span class="ln">    printf(&quot;가득 찰 때까지 쓴 양 = %ld바이트 (그 다음 write: %s)\n&quot;,</span>
+<span class="ln">           total, strerror(errno));</span>
+<span class="ln">    printf(&quot;PIPE_BUF = %d\n&quot;, PIPE_BUF);  /* 이 크기 이하의 write는 섞이지 않는다 */</span>
+<span class="ln">#ifdef F_GETPIPE_SZ                 /* Linux에만 있다 */</span>
+<span class="ln">    printf(&quot;F_GETPIPE_SZ = %d\n&quot;, fcntl(fd[1], F_GETPIPE_SZ));</span>
+<span class="ln">#endif</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    setvbuf(stdout, NULL, _IOLBF, 0);   /* 어디로 나가든 줄 단위로 낸다 */</span>
+<span class="ln">    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;ok&quot;) == 0)</span>
+<span class="ln">        return run_msg(0);          /* 정상: 자식이 쓰기 끝을 닫는다 */</span>
+<span class="ln">    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;leak&quot;) == 0)</span>
+<span class="ln">        return run_msg(1);          /* 자식이 쓰기 끝을 닫지 않는다 */</span>
+<span class="ln">    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;sigpipe&quot;) == 0)</span>
+<span class="ln">        return run_noreader(0);     /* SIGPIPE를 그대로 받는다 */</span>
+<span class="ln">    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;epipe&quot;) == 0)</span>
+<span class="ln">        return run_noreader(1);     /* SIGPIPE를 무시하고 EPIPE를 본다 */</span>
+<span class="ln">    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;cap&quot;) == 0)</span>
+<span class="ln">        return run_cap();           /* 용량을 잰다 */</span>
+<span class="ln">    fprintf(stderr, &quot;usage: %s ok|leak|sigpipe|epipe|cap\n&quot;, argv[0]);</span>
+<span class="ln">    return 2;                       /* 사용법 오류 */</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="pipe2" hidden>
+    <details class="source" open data-path="/home/student/class12-01/pipe2.c">
+      <summary>pipe2.c <span class="muted src-lines" data-lines="108">108줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* pipe2.c — 셸의 &quot;CMD1 | CMD2 &gt; FILE&quot;을 pipe · fork · dup2 · exec로 만든다.</span>
+<span class="ln"> * 사용법: ./pipe2 [-k] [-o FILE] CMD1 [ARG...] -- CMD2 [ARG...]</span>
+<span class="ln"> *   -o FILE  CMD2의 표준 출력을 FILE로 보낸다 (셸의 &gt; FILE)</span>
+<span class="ln"> *   -k       부모가 쓰기 끝을 닫지 않는다 (EOF가 오지 않는 실험)</span>
+<span class="ln"> */</span>
+<span class="ln">#include &lt;fcntl.h&gt;                  /* open, O_WRONLY, O_CREAT, O_TRUNC */</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &lt;string.h&gt;                 /* strcmp, strsignal */</span>
+<span class="ln">#include &lt;sys/wait.h&gt;               /* waitpid, WIFSIGNALED 등 */</span>
+<span class="ln">#include &lt;unistd.h&gt;                 /* pipe, fork, dup2, execvp, close */</span>
+<span class="ln"> </span>
+<span class="ln">static void die(const char *what)</span>
+<span class="ln">{</span>
+<span class="ln">    perror(what);</span>
+<span class="ln">    exit(1);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static void usage(const char *prog)</span>
+<span class="ln">{</span>
+<span class="ln">    fprintf(stderr, &quot;usage: %s [-k] [-o FILE] CMD1 ... -- CMD2 ...\n&quot;, prog);</span>
+<span class="ln">    exit(2);                        /* 사용법 오류는 2 */</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* 자식 하나를 기다려 끝난 방식을 stderr에 적고, 셸의 $? 값을 돌려준다. */</span>
+<span class="ln">static int report(const char *name, pid_t pid)</span>
+<span class="ln">{</span>
+<span class="ln">    int st;                         /* 자식의 종료 상태 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (waitpid(pid, &amp;st, 0) == -1)  /* 이 자식이 끝날 때까지 기다린다 */</span>
+<span class="ln">        die(&quot;waitpid&quot;);</span>
+<span class="ln">    if (WIFSIGNALED(st)) {          /* 시그널로 죽었다 (예: SIGPIPE 13) */</span>
+<span class="ln">        fprintf(stderr, &quot;[pipe2] %s: 시그널 %d (%s)\n&quot;, name, WTERMSIG(st),</span>
+<span class="ln">                strsignal(WTERMSIG(st)));</span>
+<span class="ln">        return 128 + WTERMSIG(st);  /* 셸 관례: 128 + 시그널 번호 */</span>
+<span class="ln">    }</span>
+<span class="ln">    fprintf(stderr, &quot;[pipe2] %s: 종료 코드 %d\n&quot;, name, WEXITSTATUS(st));</span>
+<span class="ln">    return WEXITSTATUS(st);         /* exit나 return으로 끝난 값 */</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    int keep = 0, i = 1;            /* keep: -k 여부, i: argv를 훑는 위치 */</span>
+<span class="ln">    const char *out = NULL;         /* -o FILE의 FILE */</span>
+<span class="ln"> </span>
+<span class="ln">    while (i &lt; argc &amp;&amp; argv[i][0] == '-') {     /* 옵션: -k, -o FILE */</span>
+<span class="ln">        if (strcmp(argv[i], &quot;-k&quot;) == 0)</span>
+<span class="ln">            keep = 1;</span>
+<span class="ln">        else if (strcmp(argv[i], &quot;-o&quot;) == 0 &amp;&amp; i + 1 &lt; argc)</span>
+<span class="ln">            out = argv[++i];</span>
+<span class="ln">        else</span>
+<span class="ln">            usage(argv[0]);</span>
+<span class="ln">        i++;</span>
+<span class="ln">    }</span>
+<span class="ln">    char **left = &amp;argv[i], **right = NULL;  /* left: CMD1의 인자 배열 */</span>
+<span class="ln">    for (; i &lt; argc; i++) {</span>
+<span class="ln">        if (strcmp(argv[i], &quot;--&quot;) == 0) {   /* NULL로 바꿔 둘로 자른다 */</span>
+<span class="ln">            argv[i] = NULL;</span>
+<span class="ln">            right = &amp;argv[i + 1];   /* right: CMD2의 인자 배열 */</span>
+<span class="ln">            break;</span>
+<span class="ln">        }</span>
+<span class="ln">    }</span>
+<span class="ln">    if (right == NULL || left[0] == NULL || right[0] == NULL)  /* -- 가 없거나 한쪽이 비었다 */</span>
+<span class="ln">        usage(argv[0]);</span>
+<span class="ln"> </span>
+<span class="ln">    int fd[2];                      /* fd[0]: 읽기 끝, fd[1]: 쓰기 끝 */</span>
+<span class="ln">    if (pipe(fd) == -1)                 /* fork보다 먼저 만든다 */</span>
+<span class="ln">        die(&quot;pipe&quot;);</span>
+<span class="ln"> </span>
+<span class="ln">    pid_t p1 = fork();              /* 첫째 자식: CMD1 */</span>
+<span class="ln">    if (p1 == -1)</span>
+<span class="ln">        die(&quot;fork&quot;);</span>
+<span class="ln">    if (p1 == 0) {                      /* 왼쪽 명령: 표준 출력 → 파이프 */</span>
+<span class="ln">        dup2(fd[1], STDOUT_FILENO);  /* 쓰기 끝을 1번 자리에 */</span>
+<span class="ln">        close(fd[0]);               /* 읽기 끝은 쓰지 않는다 */</span>
+<span class="ln">        close(fd[1]);                   /* 1번이 대신하므로 닫는다 */</span>
+<span class="ln">        execvp(left[0], left);      /* 성공하면 돌아오지 않는다 */</span>
+<span class="ln">        perror(left[0]);            /* 여기 왔다면 exec 실패 */</span>
+<span class="ln">        _exit(127);                 /* 셸 관례: 명령을 못 찾으면 127 */</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    pid_t p2 = fork();              /* 둘째 자식: CMD2 */</span>
+<span class="ln">    if (p2 == -1)</span>
+<span class="ln">        die(&quot;fork&quot;);</span>
+<span class="ln">    if (p2 == 0) {                    /* 오른쪽 명령: 표준 입력 ← 파이프 */</span>
+<span class="ln">        dup2(fd[0], STDIN_FILENO);  /* 읽기 끝을 0번 자리에 */</span>
+<span class="ln">        close(fd[0]);               /* 0번이 대신하므로 닫는다 */</span>
+<span class="ln">        close(fd[1]);               /* 안 닫으면 자기 때문에 EOF가 안 온다 */</span>
+<span class="ln">        if (out != NULL) {              /* &gt; FILE: 표준 출력을 파일로 */</span>
+<span class="ln">            int o = open(out, O_WRONLY | O_CREAT | O_TRUNC, 0644);</span>
+<span class="ln">            if (o == -1) {</span>
+<span class="ln">                perror(out);</span>
+<span class="ln">                _exit(1);           /* 파일을 못 열면 명령을 실행하지 않는다 */</span>
+<span class="ln">            }</span>
+<span class="ln">            dup2(o, STDOUT_FILENO);  /* 파일을 1번 자리에 */</span>
+<span class="ln">            close(o);               /* 1번이 대신하므로 닫는다 */</span>
+<span class="ln">        }</span>
+<span class="ln">        execvp(right[0], right);    /* 0번은 파이프, 1번은 터미널이나 파일 */</span>
+<span class="ln">        perror(right[0]);           /* 여기 왔다면 exec 실패 */</span>
+<span class="ln">        _exit(127);</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    close(fd[0]);                       /* 부모는 파이프를 쓰지 않는다 */</span>
+<span class="ln">    if (!keep)                      /* -k면 다음 줄을 건너뛴다 */</span>
+<span class="ln">        close(fd[1]);                   /* 안 닫으면 CMD2에 EOF가 안 온다 */</span>
+<span class="ln">    report(left[0], p1);            /* close 뒤에 기다린다. 바꾸면 안 끝난다 */</span>
+<span class="ln">    return report(right[0], p2);        /* 마지막 명령의 상태로 끝난다 */</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="pipeio" hidden>
+    <details class="source" open data-path="/home/student/class12-01/pipeio.c">
+      <summary>pipeio.c <span class="muted src-lines" data-lines="87">87줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* pipeio.c — 파이프를 쓰는 다른 두 방법: popen과 FIFO(이름 있는 파이프).</span>
+<span class="ln"> * 사용법: ./pipeio popen &quot;COMMAND&quot;    셸 명령의 출력을 줄 단위로 읽는다</span>
+<span class="ln"> *         ./pipeio recv FIFO          FIFO를 만들고 EOF까지 읽는다</span>
+<span class="ln"> *         ./pipeio send FIFO TEXT     FIFO에 한 줄을 쓴다</span>
+<span class="ln"> */</span>
+<span class="ln">#include &lt;errno.h&gt;                  /* errno, EEXIST */</span>
+<span class="ln">#include &lt;fcntl.h&gt;                  /* open, O_RDONLY, O_WRONLY */</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &lt;string.h&gt;</span>
+<span class="ln">#include &lt;sys/stat.h&gt;               /* mkfifo */</span>
+<span class="ln">#include &lt;sys/wait.h&gt;               /* WEXITSTATUS */</span>
+<span class="ln">#include &lt;unistd.h&gt;                 /* read, write, close, unlink */</span>
+<span class="ln"> </span>
+<span class="ln">static void die(const char *what)</span>
+<span class="ln">{</span>
+<span class="ln">    perror(what);</span>
+<span class="ln">    exit(1);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* popen: pipe · fork · dup2 · exec(sh -c)를 한 번에 하는 stdio 함수 */</span>
+<span class="ln">static int run_popen(const char *cmd)</span>
+<span class="ln">{</span>
+<span class="ln">    char line[256];                 /* 명령 출력의 한 줄 */</span>
+<span class="ln">    int count = 0;                  /* 읽은 줄 수 */</span>
+<span class="ln"> </span>
+<span class="ln">    FILE *fp = popen(cmd, &quot;r&quot;);         /* &quot;r&quot;: 명령의 표준 출력을 읽는다 */</span>
+<span class="ln">    if (fp == NULL)                 /* pipe나 fork가 실패했다 */</span>
+<span class="ln">        die(&quot;popen&quot;);</span>
+<span class="ln">    while (fgets(line, sizeof line, fp) != NULL)  /* 명령이 끝나 EOF면 NULL */</span>
+<span class="ln">        printf(&quot;%2d: %s&quot;, ++count, line);  /* 줄 번호를 붙여 낸다 */</span>
+<span class="ln">    int st = pclose(fp);              /* fclose가 아니다. 자식을 기다린다 */</span>
+<span class="ln">    if (st == -1)                   /* wait가 실패했다 */</span>
+<span class="ln">        die(&quot;pclose&quot;);</span>
+<span class="ln">    printf(&quot;줄 수 %d, 명령의 종료 코드 %d\n&quot;, count, WEXITSTATUS(st));</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* recv: FIFO를 만들고, 쓰는 쪽이 열 때까지 기다렸다가 EOF까지 읽는다. */</span>
+<span class="ln">static int run_recv(const char *path)</span>
+<span class="ln">{</span>
+<span class="ln">    char buf[256];                  /* NUL로 끝나지 않는다: 길이 n과 함께 쓴다 */</span>
+<span class="ln">    ssize_t n;                      /* read의 반환값 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (mkfifo(path, 0600) == -1 &amp;&amp; errno != EEXIST)  /* 이미 있으면 그대로 쓴다 */</span>
+<span class="ln">        die(&quot;mkfifo&quot;);</span>
+<span class="ln">    printf(&quot;[recv] %s 를 연다 (쓰는 쪽을 기다림)\n&quot;, path);</span>
+<span class="ln">    int fd = open(path, O_RDONLY);      /* 상대가 열 때까지 여기서 멈춘다 */</span>
+<span class="ln">    if (fd == -1)                   /* 예: 권한이 없으면 EACCES */</span>
+<span class="ln">        die(&quot;open&quot;);</span>
+<span class="ln">    while ((n = read(fd, buf, sizeof buf)) &gt; 0)  /* 쓰는 쪽이 모두 닫으면 0 */</span>
+<span class="ln">        printf(&quot;[recv] %zd바이트: %.*s&quot;, n, (int)n, buf);</span>
+<span class="ln">    if (n == -1)                    /* -1은 오류, 0은 EOF */</span>
+<span class="ln">        die(&quot;read&quot;);</span>
+<span class="ln">    printf(&quot;[recv] EOF — 쓰는 쪽이 모두 닫았다\n&quot;);</span>
+<span class="ln">    close(fd);                      /* 읽기 끝을 닫는다 */</span>
+<span class="ln">    unlink(path);                       /* 이름을 지운다 */</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* send: 이미 있는 FIFO를 쓰기로 열고 한 줄을 보낸다. */</span>
+<span class="ln">static int run_send(const char *path, const char *text)</span>
+<span class="ln">{</span>
+<span class="ln">    char line[256];                 /* 보낼 한 줄 */</span>
+<span class="ln"> </span>
+<span class="ln">    int fd = open(path, O_WRONLY);      /* 읽는 쪽이 열 때까지 멈춘다 */</span>
+<span class="ln">    if (fd == -1)                   /* FIFO가 없으면 ENOENT */</span>
+<span class="ln">        die(&quot;open&quot;);</span>
+<span class="ln">    int len = snprintf(line, sizeof line, &quot;%s\n&quot;, text);  /* 줄바꿈을 붙인다 */</span>
+<span class="ln">    if (write(fd, line, (size_t)len) == -1)  /* PIPE_BUF 이하라 섞이지 않는다 */</span>
+<span class="ln">        die(&quot;write&quot;);</span>
+<span class="ln">    close(fd);                      /* 쓰기 끝 0개 → recv가 EOF를 받는다 */</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    setvbuf(stdout, NULL, _IOLBF, 0);  /* 어디로 나가든 줄 단위로 낸다 */</span>
+<span class="ln">    if (argc == 3 &amp;&amp; strcmp(argv[1], &quot;popen&quot;) == 0)</span>
+<span class="ln">        return run_popen(argv[2]);  /* 명령의 출력을 읽는다 */</span>
+<span class="ln">    if (argc == 3 &amp;&amp; strcmp(argv[1], &quot;recv&quot;) == 0)</span>
+<span class="ln">        return run_recv(argv[2]);   /* FIFO로 받는다 */</span>
+<span class="ln">    if (argc == 4 &amp;&amp; strcmp(argv[1], &quot;send&quot;) == 0)</span>
+<span class="ln">        return run_send(argv[2], argv[3]);  /* FIFO로 보낸다 */</span>
+<span class="ln">    fprintf(stderr, &quot;usage: %s popen CMD | recv FIFO | send FIFO TEXT\n&quot;, argv[0]);</span>
+<span class="ln">    return 2;                       /* 사용법 오류 */</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="pipe_two" hidden>
+    <details class="source" open data-path="/home/student/class12-02/pipe_two.c">
+      <summary>pipe_two.c <span class="muted src-lines" data-lines="45">45줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* pipe_two.c — 파이프 두 개로 한 번 묻고 한 번 답을 받는다. */</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;sys/wait.h&gt;               /* waitpid */</span>
+<span class="ln">#include &lt;unistd.h&gt;                 /* pipe, fork, read, write, close */</span>
+<span class="ln"> </span>
+<span class="ln">int main(void)</span>
+<span class="ln">{</span>
+<span class="ln">    int req[2], rep[2];             /* req: 부모 → 자식, rep: 자식 → 부모 */</span>
+<span class="ln">    char buf[64];                   /* NUL로 끝나지 않는다: 길이 n과 함께 쓴다 */</span>
+<span class="ln">    ssize_t n;                      /* read의 반환값 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (pipe(req) == -1 || pipe(rep) == -1) {   /* 방향마다 파이프 하나 */</span>
+<span class="ln">        perror(&quot;pipe&quot;);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln">    printf(&quot;req = %d,%d  rep = %d,%d\n&quot;, req[0], req[1], rep[0], rep[1]);</span>
+<span class="ln">    fflush(stdout);                 /* fork 전에 stdio 버퍼를 비운다 (4주차) */</span>
+<span class="ln"> </span>
+<span class="ln">    pid_t pid = fork();             /* 끝점 넷이 복사되어 여덟 개가 된다 */</span>
+<span class="ln">    if (pid == -1) {</span>
+<span class="ln">        perror(&quot;fork&quot;);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln">    if (pid == 0) {                 /* 자식: req에서 읽고 rep에 쓴다 */</span>
+<span class="ln">        close(req[1]);              /* 자식은 req에 쓰지 않는다 */</span>
+<span class="ln">        close(rep[0]);              /* 자식은 rep에서 읽지 않는다 */</span>
+<span class="ln">        n = read(req[0], buf, sizeof buf);      /* 질문이 올 때까지 잠든다 */</span>
+<span class="ln">        printf(&quot;[자식] 질문 %zd바이트: %.*s&quot;, n, (int)n, buf);</span>
+<span class="ln">        fflush(stdout);</span>
+<span class="ln">        if (write(rep[1], &quot;pong\n&quot;, 5) == -1)   /* 반대 방향 파이프로 답한다 */</span>
+<span class="ln">            perror(&quot;write&quot;);</span>
+<span class="ln">        _exit(0);                   /* 남은 끝점 둘은 종료하면서 닫힌다 */</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    close(req[0]);                  /* 부모는 req에서 읽지 않는다 */</span>
+<span class="ln">    close(rep[1]);                  /* 부모는 rep에 쓰지 않는다 */</span>
+<span class="ln">    if (write(req[1], &quot;ping\n&quot;, 5) == -1)       /* 먼저 묻는다 */</span>
+<span class="ln">        perror(&quot;write&quot;);</span>
+<span class="ln">    n = read(rep[0], buf, sizeof buf);          /* 그다음에 답을 기다린다 */</span>
+<span class="ln">    printf(&quot;[부모] 답 %zd바이트: %.*s&quot;, n, (int)n, buf);</span>
+<span class="ln">    close(req[1]);</span>
+<span class="ln">    close(rep[0]);</span>
+<span class="ln">    waitpid(pid, NULL, 0);          /* 자식을 거둔다 (10주차) */</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="pipetalk" hidden>
+    <details class="source" open data-path="/home/student/class12-02/pipetalk.c">
+      <summary>pipetalk.c <span class="muted src-lines" data-lines="170">170줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* pipetalk.c — 파이프 두 개로 부모와 자식이 묻고 답한다.</span>
+<span class="ln"> * 양방향 통신의 규약과, 서로 기다리다 멈추는 교착 세 가지를 확인한다.</span>
+<span class="ln"> * 사용법: ./pipetalk ask | both | mute | flood N | fix N</span>
+<span class="ln"> */</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &lt;string.h&gt;</span>
+<span class="ln">#include &lt;sys/wait.h&gt;               /* waitpid, WEXITSTATUS */</span>
+<span class="ln">#include &lt;unistd.h&gt;                 /* pipe, fork, read, write, close */</span>
+<span class="ln"> </span>
+<span class="ln">enum { CALC, CALC_MUTE, ECHO };     /* 자식이 맡을 역할 */</span>
+<span class="ln"> </span>
+<span class="ln">static void die(const char *what)   /* 실패한 호출 이름과 errno 메시지를 내고 끝낸다 */</span>
+<span class="ln">{</span>
+<span class="ln">    perror(what);</span>
+<span class="ln">    exit(1);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* 자식(계산): &quot;A B\n&quot;을 받을 때마다 합을 한 줄로 답한다. EOF면 끝낸다. */</span>
+<span class="ln">static void child_calc(int in, int out, int mute)</span>
+<span class="ln">{</span>
+<span class="ln">    char buf[64];                   /* 질문 한 줄 */</span>
+<span class="ln">    ssize_t n;                      /* read의 반환값 */</span>
+<span class="ln">    FILE *fp = fdopen(out, &quot;w&quot;);    /* 답은 stdio로 쓴다 (4주차) */</span>
+<span class="ln"> </span>
+<span class="ln">    if (fp == NULL)</span>
+<span class="ln">        die(&quot;fdopen&quot;);</span>
+<span class="ln">    while ((n = read(in, buf, sizeof buf - 1)) &gt; 0) {  /* 질문 하나가 read 한 번 */</span>
+<span class="ln">        int a, b;</span>
+<span class="ln">        buf[n] = '\0';              /* sscanf가 읽도록 문자열로 만든다 */</span>
+<span class="ln">        if (sscanf(buf, &quot;%d %d&quot;, &amp;a, &amp;b) != 2)</span>
+<span class="ln">            continue;               /* 형식이 틀린 줄은 버린다 */</span>
+<span class="ln">        fprintf(fp, &quot;%d\n&quot;, a + b); /* 아직 fp의 버퍼 안에만 있다 */</span>
+<span class="ln">        if (!mute)                  /* mute 모드는 다음 줄만 건너뛴다 */</span>
+<span class="ln">            fflush(fp);             /* 버퍼를 비워야 파이프로 나간다 */</span>
+<span class="ln">    }</span>
+<span class="ln">    fclose(fp);                     /* 남은 버퍼를 비우고 out을 닫는다 */</span>
+<span class="ln">    exit(0);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* 자식(메아리): 받은 바이트를 그대로 돌려보낸다. cat과 같다. */</span>
+<span class="ln">static void child_echo(int in, int out)</span>
+<span class="ln">{</span>
+<span class="ln">    char buf[4096];                 /* 한 번에 옮길 덩어리 */</span>
+<span class="ln">    ssize_t n;</span>
+<span class="ln"> </span>
+<span class="ln">    while ((n = read(in, buf, sizeof buf)) &gt; 0)</span>
+<span class="ln">        if (write(out, buf, (size_t)n) == -1)   /* rep가 가득 차면 여기서 잠든다 */</span>
+<span class="ln">            die(&quot;write&quot;);</span>
+<span class="ln">    exit(0);                        /* EOF: 끝점은 종료하면서 닫힌다 */</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* 파이프 둘을 만들고 자식을 띄운다. 부모가 쓸 끝점 둘을 돌려준다. */</span>
+<span class="ln">static pid_t spawn(int role, int *to_child, int *from_child)</span>
+<span class="ln">{</span>
+<span class="ln">    int req[2], rep[2];             /* req: 부모 → 자식, rep: 자식 → 부모 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (pipe(req) == -1 || pipe(rep) == -1)</span>
+<span class="ln">        die(&quot;pipe&quot;);</span>
+<span class="ln">    pid_t pid = fork();             /* 끝점 넷이 여덟이 된다 */</span>
+<span class="ln">    if (pid == -1)</span>
+<span class="ln">        die(&quot;fork&quot;);</span>
+<span class="ln">    if (pid == 0) {</span>
+<span class="ln">        close(req[1]);              /* 자식 ①: req의 쓰기 끝 */</span>
+<span class="ln">        close(rep[0]);              /* 자식 ②: rep의 읽기 끝 */</span>
+<span class="ln">        if (role == ECHO)</span>
+<span class="ln">            child_echo(req[0], rep[1]);</span>
+<span class="ln">        child_calc(req[0], rep[1], role == CALC_MUTE);</span>
+<span class="ln">    }</span>
+<span class="ln">    close(req[0]);                  /* 부모 ①: req의 읽기 끝 */</span>
+<span class="ln">    close(rep[1]);                  /* 부모 ②: rep의 쓰기 끝 */</span>
+<span class="ln">    *to_child = req[1];</span>
+<span class="ln">    *from_child = rep[0];</span>
+<span class="ln">    return pid;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* ask · both · mute: 질문 셋을 차례로 보내고 답을 받는다. */</span>
+<span class="ln">static int run_ask(int role, int read_first)</span>
+<span class="ln">{</span>
+<span class="ln">    const char *q[] = { &quot;1 2\n&quot;, &quot;30 40\n&quot;, &quot;500 600\n&quot; };</span>
+<span class="ln">    char buf[64];</span>
+<span class="ln">    ssize_t n;</span>
+<span class="ln">    int to, from;                   /* 부모의 쓰기 끝, 읽기 끝 */</span>
+<span class="ln">    pid_t pid = spawn(role, &amp;to, &amp;from);</span>
+<span class="ln"> </span>
+<span class="ln">    if (read_first) {               /* both: 묻기 전에 답부터 기다린다 */</span>
+<span class="ln">        printf(&quot;[부모] 먼저 읽는다 (자식도 읽는 중)\n&quot;);</span>
+<span class="ln">        fflush(stdout);</span>
+<span class="ln">        n = read(from, buf, sizeof buf);        /* 영원히 돌아오지 않는다 */</span>
+<span class="ln">    }</span>
+<span class="ln">    for (int i = 0; i &lt; 3; i++) {</span>
+<span class="ln">        if (write(to, q[i], strlen(q[i])) == -1)    /* 질문 하나 = write 한 번 */</span>
+<span class="ln">            die(&quot;write&quot;);</span>
+<span class="ln">        printf(&quot;[부모] 질문: %s&quot;, q[i]);</span>
+<span class="ln">        n = read(from, buf, sizeof buf);        /* 답이 올 때까지 잠든다 */</span>
+<span class="ln">        if (n &lt;= 0)</span>
+<span class="ln">            die(&quot;read&quot;);</span>
+<span class="ln">        printf(&quot;[부모] 답:   %.*s&quot;, (int)n, buf);</span>
+<span class="ln">    }</span>
+<span class="ln">    close(to);                      /* 더 물을 것이 없다 → 자식이 EOF를 받는다 */</span>
+<span class="ln">    close(from);</span>
+<span class="ln">    int st;</span>
+<span class="ln">    waitpid(pid, &amp;st, 0);</span>
+<span class="ln">    printf(&quot;[부모] 자식 종료 코드 %d\n&quot;, WEXITSTATUS(st));</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* 쓰기 끝에 total바이트를 4096씩 보낸다. 32768바이트마다 진행을 알린다. */</span>
+<span class="ln">static void send_all(int to, long total)</span>
+<span class="ln">{</span>
+<span class="ln">    char block[4096];</span>
+<span class="ln">    memset(block, 'x', sizeof block);</span>
+<span class="ln">    for (long sent = 0; sent &lt; total; ) {</span>
+<span class="ln">        size_t len = total - sent &lt; 4096 ? (size_t)(total - sent) : 4096;</span>
+<span class="ln">        if (write(to, block, len) == -1)        /* req가 가득 차면 여기서 잠든다 */</span>
+<span class="ln">            die(&quot;write&quot;);</span>
+<span class="ln">        sent += (long)len;</span>
+<span class="ln">        if (sent % 32768 == 0 || sent == total)</span>
+<span class="ln">            fprintf(stderr, &quot;[보냄] %ld바이트\n&quot;, sent);</span>
+<span class="ln">    }</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* flood · fix: N바이트를 메아리 자식에게 보내고 모두 돌려받는다. */</span>
+<span class="ln">static int run_flood(long total, int fix)</span>
+<span class="ln">{</span>
+<span class="ln">    char buf[4096];</span>
+<span class="ln">    long got = 0;                   /* 돌려받은 바이트 수 */</span>
+<span class="ln">    ssize_t n;</span>
+<span class="ln">    int to, from;</span>
+<span class="ln">    pid_t pid = spawn(ECHO, &amp;to, &amp;from);</span>
+<span class="ln">    pid_t writer = -1;              /* fix에서만 쓰는 둘째 자식 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (fix) {                      /* fix: 쓰는 일을 다른 프로세스에 맡긴다 */</span>
+<span class="ln">        writer = fork();</span>
+<span class="ln">        if (writer == -1)</span>
+<span class="ln">            die(&quot;fork&quot;);</span>
+<span class="ln">        if (writer == 0) {</span>
+<span class="ln">            close(from);            /* 쓰는 자식은 읽지 않는다 */</span>
+<span class="ln">            send_all(to, total);</span>
+<span class="ln">            exit(0);                /* to가 닫힌다 */</span>
+<span class="ln">        }</span>
+<span class="ln">    } else {</span>
+<span class="ln">        send_all(to, total);        /* flood: 다 쓴 뒤에야 읽으러 간다 */</span>
+<span class="ln">    }</span>
+<span class="ln">    close(to);                      /* 부모의 쓰기 끝: 닫아야 메아리가 EOF를 받는다 */</span>
+<span class="ln">    while ((n = read(from, buf, sizeof buf)) &gt; 0)   /* 쓰는 동안에도 읽는다 (fix) */</span>
+<span class="ln">        got += n;</span>
+<span class="ln">    printf(&quot;[부모] 돌려받은 양 = %ld바이트\n&quot;, got);</span>
+<span class="ln">    close(from);</span>
+<span class="ln">    waitpid(pid, NULL, 0);</span>
+<span class="ln">    if (fix)</span>
+<span class="ln">        waitpid(writer, NULL, 0);</span>
+<span class="ln">    return got == total ? 0 : 1;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;ask&quot;) == 0)</span>
+<span class="ln">        return run_ask(CALC, 0);</span>
+<span class="ln">    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;both&quot;) == 0)</span>
+<span class="ln">        return run_ask(CALC, 1);</span>
+<span class="ln">    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;mute&quot;) == 0)</span>
+<span class="ln">        return run_ask(CALC_MUTE, 0);</span>
+<span class="ln">    if (argc == 3 &amp;&amp; strcmp(argv[1], &quot;flood&quot;) == 0)</span>
+<span class="ln">        return run_flood(atol(argv[2]), 0);</span>
+<span class="ln">    if (argc == 3 &amp;&amp; strcmp(argv[1], &quot;fix&quot;) == 0)</span>
+<span class="ln">        return run_flood(atol(argv[2]), 1);</span>
+<span class="ln">    fprintf(stderr, &quot;사용법: %s ask | both | mute | flood N | fix N\n&quot;, argv[0]);</span>
+<span class="ln">    return 2;</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="pipeline" hidden>
+    <details class="source" open data-path="/home/student/class12-02/pipeline.c">
+      <summary>pipeline.c <span class="muted src-lines" data-lines="106">106줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* pipeline.c — 셸의 CMD1 | CMD2 | ... | CMDN 을 반복문 하나로 만든다.</span>
+<span class="ln"> * 단계가 몇 개든 부모가 들고 다니는 것은 &quot;앞 파이프의 읽기 끝&quot; 하나다.</span>
+<span class="ln"> * 사용법: ./pipeline [-v] [-k] CMD [ARG...] -- CMD [ARG...] [-- ...]</span>
+<span class="ln"> */</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &lt;string.h&gt;</span>
+<span class="ln">#include &lt;sys/wait.h&gt;               /* waitpid, WIFEXITED, WTERMSIG */</span>
+<span class="ln">#include &lt;unistd.h&gt;                 /* pipe, fork, dup2, execvp, close */</span>
+<span class="ln"> </span>
+<span class="ln">#define MAXCMD 16                   /* 받을 수 있는 단계 수 */</span>
+<span class="ln"> </span>
+<span class="ln">static void die(const char *what)   /* 실패한 호출 이름과 errno 메시지를 내고 끝낸다 */</span>
+<span class="ln">{</span>
+<span class="ln">    perror(what);</span>
+<span class="ln">    exit(1);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* 자식: 0번과 1번을 바꿔 끼우고 명령으로 바뀐다. 돌아오지 않는다. */</span>
+<span class="ln">static void run_stage(char **cmd, int in, int out, int unused)</span>
+<span class="ln">{</span>
+<span class="ln">    if (unused != -1)               /* 새 파이프의 읽기 끝: 다음 단계의 것이다 */</span>
+<span class="ln">        close(unused);</span>
+<span class="ln">    if (in != -1) {                 /* 첫 단계가 아니면 입력을 앞 파이프로 */</span>
+<span class="ln">        if (dup2(in, 0) == -1)</span>
+<span class="ln">            die(&quot;dup2&quot;);</span>
+<span class="ln">        close(in);                  /* 0번이 가리키니 원래 번호는 닫는다 */</span>
+<span class="ln">    }</span>
+<span class="ln">    if (out != -1) {                /* 마지막 단계가 아니면 출력을 새 파이프로 */</span>
+<span class="ln">        if (dup2(out, 1) == -1)</span>
+<span class="ln">            die(&quot;dup2&quot;);</span>
+<span class="ln">        close(out);</span>
+<span class="ln">    }</span>
+<span class="ln">    execvp(cmd[0], cmd);            /* 성공하면 돌아오지 않는다 */</span>
+<span class="ln">    perror(cmd[0]);                 /* 여기 왔다면 exec 실패 */</span>
+<span class="ln">    _exit(127);                     /* 셸의 &quot;명령을 찾을 수 없음&quot; 코드 (10주차) */</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    char **cmd[MAXCMD];             /* cmd[i]: i번째 단계의 인자 배열 */</span>
+<span class="ln">    pid_t pid[MAXCMD];</span>
+<span class="ln">    int n = 0;                      /* 단계 수 */</span>
+<span class="ln">    int verbose = 0, keep = 0;      /* -v: 장부 출력, -k: 쓰기 끝을 안 닫는다 */</span>
+<span class="ln">    int i = 1;</span>
+<span class="ln"> </span>
+<span class="ln">    for (; i &lt; argc &amp;&amp; argv[i][0] == '-' &amp;&amp; strcmp(argv[i], &quot;--&quot;) != 0; i++) {</span>
+<span class="ln">        if (strcmp(argv[i], &quot;-v&quot;) == 0)</span>
+<span class="ln">            verbose = 1;</span>
+<span class="ln">        else if (strcmp(argv[i], &quot;-k&quot;) == 0)</span>
+<span class="ln">            keep = 1;</span>
+<span class="ln">    }</span>
+<span class="ln">    for (int start = i; i &lt;= argc; i++) {       /* &quot;--&quot;를 NULL로 바꿔 자른다 */</span>
+<span class="ln">        if (i &lt; argc &amp;&amp; strcmp(argv[i], &quot;--&quot;) != 0)</span>
+<span class="ln">            continue;</span>
+<span class="ln">        if (i == start || n == MAXCMD) {        /* 빈 단계이거나 너무 많다 */</span>
+<span class="ln">            n = 0;</span>
+<span class="ln">            break;</span>
+<span class="ln">        }</span>
+<span class="ln">        argv[i] = NULL;             /* execvp가 요구하는 끝 표시 (argv[argc]도 NULL) */</span>
+<span class="ln">        cmd[n++] = &amp;argv[start];</span>
+<span class="ln">        start = i + 1;</span>
+<span class="ln">    }</span>
+<span class="ln">    if (n &lt; 2) {</span>
+<span class="ln">        fprintf(stderr, &quot;사용법: %s [-v] [-k] CMD [ARG...] -- CMD [ARG...] [-- ...]\n&quot;,</span>
+<span class="ln">                argv[0]);</span>
+<span class="ln">        return 2;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    int prev = -1;                  /* 앞 파이프의 읽기 끝. 첫 단계는 없다 */</span>
+<span class="ln">    for (i = 0; i &lt; n; i++) {</span>
+<span class="ln">        int fd[2] = { -1, -1 };     /* 이 단계와 다음 단계를 잇는 파이프 */</span>
+<span class="ln"> </span>
+<span class="ln">        if (i &lt; n - 1 &amp;&amp; pipe(fd) == -1)        /* 마지막 단계 뒤에는 파이프가 없다 */</span>
+<span class="ln">            die(&quot;pipe&quot;);</span>
+<span class="ln">        pid[i] = fork();</span>
+<span class="ln">        if (pid[i] == -1)</span>
+<span class="ln">            die(&quot;fork&quot;);</span>
+<span class="ln">        if (pid[i] == 0)</span>
+<span class="ln">            run_stage(cmd[i], prev, fd[1], fd[0]);</span>
+<span class="ln"> </span>
+<span class="ln">        if (verbose)</span>
+<span class="ln">            fprintf(stderr,</span>
+<span class="ln">                    &quot;[부모] %d단계 %-6s 입력 %2d  출력 %2d  (새 파이프 %d,%d)\n&quot;,</span>
+<span class="ln">                    i + 1, cmd[i][0], prev, fd[1], fd[0], fd[1]);</span>
+<span class="ln">        if (prev != -1)</span>
+<span class="ln">            close(prev);            /* 방금 자식에게 넘겨준 읽기 끝 */</span>
+<span class="ln">        if (fd[1] != -1 &amp;&amp; !keep)   /* -k는 다음 줄만 건너뛴다 */</span>
+<span class="ln">            close(fd[1]);           /* 부모가 쥐고 있으면 다음 단계에 EOF가 안 온다 */</span>
+<span class="ln">        prev = fd[0];               /* 다음 바퀴의 입력이 된다 */</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    int last = 0;                   /* 마지막 단계의 종료 상태 */</span>
+<span class="ln">    for (i = 0; i &lt; n; i++) {       /* 모두 띄운 뒤에 기다린다: 동시에 돈다 */</span>
+<span class="ln">        int st;</span>
+<span class="ln">        if (waitpid(pid[i], &amp;st, 0) == -1)</span>
+<span class="ln">            die(&quot;waitpid&quot;);</span>
+<span class="ln">        if (WIFEXITED(st))</span>
+<span class="ln">            fprintf(stderr, &quot;[%d] %s: 종료 코드 %d\n&quot;, i + 1, cmd[i][0],</span>
+<span class="ln">                    WEXITSTATUS(st));</span>
+<span class="ln">        else</span>
+<span class="ln">            fprintf(stderr, &quot;[%d] %s: 시그널 %d\n&quot;, i + 1, cmd[i][0], WTERMSIG(st));</span>
+<span class="ln">        last = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);</span>
+<span class="ln">    }</span>
+<span class="ln">    return last;                    /* 셸처럼 마지막 명령의 상태를 돌려준다 */</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="fifosrv" hidden>
+    <details class="source" open data-path="/home/student/class12-02/fifosrv.c">
+      <summary>fifosrv.c <span class="muted src-lines" data-lines="160">160줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* fifosrv.c — FIFO 하나로 여러 클라이언트의 요청을 받는 덧셈 서버.</span>
+<span class="ln"> * 요청은 모두 서버 FIFO로 오고, 답은 클라이언트마다 따로 만든 FIFO로 간다.</span>
+<span class="ln"> * 사용법: ./fifosrv serve FIFO | ask FIFO A B | burst FIFO K | stop FIFO</span>
+<span class="ln"> */</span>
+<span class="ln">#include &lt;errno.h&gt;                  /* errno, EEXIST */</span>
+<span class="ln">#include &lt;fcntl.h&gt;                  /* open, O_RDONLY, O_WRONLY */</span>
+<span class="ln">#include &lt;signal.h&gt;                 /* signal, SIGPIPE, SIG_IGN */</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &lt;string.h&gt;</span>
+<span class="ln">#include &lt;sys/stat.h&gt;               /* mkfifo */</span>
+<span class="ln">#include &lt;sys/wait.h&gt;               /* wait, WEXITSTATUS */</span>
+<span class="ln">#include &lt;unistd.h&gt;                 /* read, write, close, unlink, getpid, fork */</span>
+<span class="ln"> </span>
+<span class="ln">struct request {                    /* 고정 길이 12바이트: write 한 번으로 보낸다 */</span>
+<span class="ln">    pid_t pid;                      /* 보낸 클라이언트. 0이면 &quot;서버 종료&quot; */</span>
+<span class="ln">    int a, b;                       /* 더할 두 수 */</span>
+<span class="ln">};</span>
+<span class="ln"> </span>
+<span class="ln">static void die(const char *what)   /* 실패한 호출 이름과 errno 메시지를 내고 끝낸다 */</span>
+<span class="ln">{</span>
+<span class="ln">    perror(what);</span>
+<span class="ln">    exit(1);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* 응답 FIFO의 경로: 서버 FIFO 이름 뒤에 클라이언트 PID를 붙인다. */</span>
+<span class="ln">static void reply_path(char *buf, size_t size, const char *fifo, pid_t pid)</span>
+<span class="ln">{</span>
+<span class="ln">    snprintf(buf, size, &quot;%s.%ld&quot;, fifo, (long)pid);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* serve: 요청을 하나씩 읽어 답한다. pid가 0인 요청을 받으면 끝낸다. */</span>
+<span class="ln">static int run_serve(const char *fifo)</span>
+<span class="ln">{</span>
+<span class="ln">    struct request rq;</span>
+<span class="ln">    char path[256];</span>
+<span class="ln">    long served = 0;                /* 답한 요청 수 */</span>
+<span class="ln">    ssize_t n;</span>
+<span class="ln"> </span>
+<span class="ln">    if (mkfifo(fifo, 0600) == -1 &amp;&amp; errno != EEXIST)</span>
+<span class="ln">        die(&quot;mkfifo&quot;);</span>
+<span class="ln">    signal(SIGPIPE, SIG_IGN);       /* 답을 안 읽고 떠난 클라이언트 때문에 죽지 않는다 */</span>
+<span class="ln">    printf(&quot;[서버 %ld] %s 에서 기다린다\n&quot;, (long)getpid(), fifo);</span>
+<span class="ln">    fflush(stdout);</span>
+<span class="ln"> </span>
+<span class="ln">    int in = open(fifo, O_RDONLY);  /* 첫 클라이언트가 열 때까지 잠든다 */</span>
+<span class="ln">    if (in == -1)</span>
+<span class="ln">        die(&quot;open&quot;);</span>
+<span class="ln">    int hold = open(fifo, O_WRONLY);    /* 서버도 쓰기 끝을 하나 쥔다: EOF가 안 온다 */</span>
+<span class="ln">    if (hold == -1)</span>
+<span class="ln">        die(&quot;open&quot;);</span>
+<span class="ln"> </span>
+<span class="ln">    while ((n = read(in, &amp;rq, sizeof rq)) == (ssize_t)sizeof rq) {  /* 요청 하나씩 */</span>
+<span class="ln">        if (rq.pid == 0)            /* stop이 보낸 종료 요청 */</span>
+<span class="ln">            break;</span>
+<span class="ln">        int sum = rq.a + rq.b;</span>
+<span class="ln">        reply_path(path, sizeof path, fifo, rq.pid);</span>
+<span class="ln">        int out = open(path, O_WRONLY);     /* 그 클라이언트의 응답 FIFO */</span>
+<span class="ln">        if (out == -1) {</span>
+<span class="ln">            perror(path);           /* 클라이언트가 사라졌다: 건너뛴다 */</span>
+<span class="ln">            continue;</span>
+<span class="ln">        }</span>
+<span class="ln">        if (write(out, &amp;sum, sizeof sum) == -1)</span>
+<span class="ln">            perror(&quot;write&quot;);</span>
+<span class="ln">        close(out);                 /* 클라이언트가 EOF를 받는다 */</span>
+<span class="ln">        served++;</span>
+<span class="ln">        printf(&quot;[서버] %ld번째: PID %ld  %d + %d = %d\n&quot;,</span>
+<span class="ln">               served, (long)rq.pid, rq.a, rq.b, sum);</span>
+<span class="ln">        fflush(stdout);</span>
+<span class="ln">    }</span>
+<span class="ln">    close(hold);</span>
+<span class="ln">    close(in);</span>
+<span class="ln">    unlink(fifo);                   /* 이름을 지운다 */</span>
+<span class="ln">    printf(&quot;[서버] 요청 %ld개를 처리하고 끝낸다\n&quot;, served);</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* 요청 하나를 보내고 답을 받아 돌려준다. 실패하면 프로세스를 끝낸다. */</span>
+<span class="ln">static int ask(const char *fifo, int a, int b)</span>
+<span class="ln">{</span>
+<span class="ln">    struct request rq = { getpid(), a, b };</span>
+<span class="ln">    char path[256];</span>
+<span class="ln">    int sum;</span>
+<span class="ln"> </span>
+<span class="ln">    reply_path(path, sizeof path, fifo, rq.pid);</span>
+<span class="ln">    if (mkfifo(path, 0600) == -1 &amp;&amp; errno != EEXIST)    /* ① 답 받을 곳부터 만든다 */</span>
+<span class="ln">        die(&quot;mkfifo&quot;);</span>
+<span class="ln">    int out = open(fifo, O_WRONLY);                     /* ② 서버 FIFO를 연다 */</span>
+<span class="ln">    if (out == -1) {</span>
+<span class="ln">        perror(fifo);               /* 서버가 없다 (ENOENT) */</span>
+<span class="ln">        unlink(path);</span>
+<span class="ln">        exit(1);</span>
+<span class="ln">    }</span>
+<span class="ln">    if (write(out, &amp;rq, sizeof rq) != (ssize_t)sizeof rq)   /* ③ 요청: write 한 번 */</span>
+<span class="ln">        die(&quot;write&quot;);</span>
+<span class="ln">    close(out);</span>
+<span class="ln">    int in = open(path, O_RDONLY);                      /* ④ 서버가 열 때까지 잠든다 */</span>
+<span class="ln">    if (in == -1)</span>
+<span class="ln">        die(&quot;open&quot;);</span>
+<span class="ln">    if (read(in, &amp;sum, sizeof sum) != (ssize_t)sizeof sum)  /* ⑤ 답을 읽는다 */</span>
+<span class="ln">        die(&quot;read&quot;);</span>
+<span class="ln">    close(in);</span>
+<span class="ln">    unlink(path);                   /* 내 응답 FIFO를 지운다 */</span>
+<span class="ln">    return sum;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* burst: 자식 K개가 동시에 하나씩 묻는다. 모두 맞는 답을 받았는지 센다. */</span>
+<span class="ln">static int run_burst(const char *fifo, int k)</span>
+<span class="ln">{</span>
+<span class="ln">    int ok = 0;                     /* 맞는 답을 받은 자식 수 */</span>
+<span class="ln"> </span>
+<span class="ln">    for (int i = 1; i &lt;= k; i++) {</span>
+<span class="ln">        pid_t pid = fork();</span>
+<span class="ln">        if (pid == -1)</span>
+<span class="ln">            die(&quot;fork&quot;);</span>
+<span class="ln">        if (pid == 0)               /* 자식마다 PID가 달라 응답 FIFO도 다르다 */</span>
+<span class="ln">            exit(ask(fifo, i, i * 1000) == i + i * 1000 ? 0 : 1);</span>
+<span class="ln">    }</span>
+<span class="ln">    for (int i = 0; i &lt; k; i++) {</span>
+<span class="ln">        int st;</span>
+<span class="ln">        if (wait(&amp;st) != -1 &amp;&amp; WIFEXITED(st) &amp;&amp; WEXITSTATUS(st) == 0)</span>
+<span class="ln">            ok++;</span>
+<span class="ln">    }</span>
+<span class="ln">    printf(&quot;[묶음] 동시에 %d개를 보내 %d개가 맞는 답을 받았다\n&quot;, k, ok);</span>
+<span class="ln">    return ok == k ? 0 : 1;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* stop: pid가 0인 요청을 보내 서버를 끝낸다. */</span>
+<span class="ln">static int run_stop(const char *fifo)</span>
+<span class="ln">{</span>
+<span class="ln">    struct request rq = { 0, 0, 0 };</span>
+<span class="ln">    int out = open(fifo, O_WRONLY);</span>
+<span class="ln"> </span>
+<span class="ln">    if (out == -1) {</span>
+<span class="ln">        perror(fifo);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln">    if (write(out, &amp;rq, sizeof rq) == -1)</span>
+<span class="ln">        die(&quot;write&quot;);</span>
+<span class="ln">    close(out);</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    if (argc == 3 &amp;&amp; strcmp(argv[1], &quot;serve&quot;) == 0)</span>
+<span class="ln">        return run_serve(argv[2]);</span>
+<span class="ln">    if (argc == 5 &amp;&amp; strcmp(argv[1], &quot;ask&quot;) == 0) {</span>
+<span class="ln">        int a = atoi(argv[3]), b = atoi(argv[4]);</span>
+<span class="ln">        printf(&quot;[클라이언트 %ld] %d + %d = %d\n&quot;, (long)getpid(), a, b, ask(argv[2], a, b));</span>
+<span class="ln">        return 0;</span>
+<span class="ln">    }</span>
+<span class="ln">    if (argc == 4 &amp;&amp; strcmp(argv[1], &quot;burst&quot;) == 0)</span>
+<span class="ln">        return run_burst(argv[2], atoi(argv[3]));</span>
+<span class="ln">    if (argc == 3 &amp;&amp; strcmp(argv[1], &quot;stop&quot;) == 0)</span>
+<span class="ln">        return run_stop(argv[2]);</span>
+<span class="ln">    fprintf(stderr, &quot;사용법: %s serve FIFO | ask FIFO A B | burst FIFO K | stop FIFO\n&quot;,</span>
+<span class="ln">            argv[0]);</span>
+<span class="ln">    return 2;</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+  </section>
+    <section class="analysis" id="analysis-class12-01">
+      <h2>소스 분석 — 파이프는 버퍼를 공유하는 fd 두 개다</h2>
+      <div class="analysis-intro"><p>트레이스를 보면 파이프의 전부가 드러난다. <code>pipe2</code> 로 시작해 <code>write</code>·<code>read</code>, 끝나면 <code>close</code>. 읽는 쪽이 없을 때의 쓰기는 <code>SIGPIPE</code>, 쓰는 쪽이 없을 때의 <code>read</code> 는 0. FIFO 는 <code>mknodat</code> 으로 만들고 <code>openat</code> 이 상대를 기다린다. 아래는 Linux 6.12.40 의 <code>fs/pipe.c</code> 에서 그 규칙이 적힌 줄을 본다.</p></div>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">1</span>
+          <h3>pipe2(2): 한 번에 fd 두 개</h3>
+          <a class="read-where" href="#src=fs/pipe.c:920" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 920–963 ↗</a>
+          <span class="read-syms"><a href="#sym=create_pipe_files"><code>create_pipe_files</code></a><a href="#sym=alloc_pipe_info"><code>alloc_pipe_info</code></a><a href="#sym=__do_sys_pipe2"><code>__do_sys_pipe2</code></a><a href="#sym=pipe_inode_info"><code>pipe_inode_info</code></a></span>
+        </div>
+        <div class="read-text"><p><code>./pipe_basic</code> 의 첫 호출은 <code>pipe2</code> 다(<code>__do_sys_pipe2</code> 가 <code>__do_pipe2</code> 를 부른다). 커널은 파이프 객체(<code>struct pipe_inode_info</code>) 하나를 만들고 그것을 가리키는 <code>struct file</code> 두 개를 만든다. 하나는 읽기 전용, 다른 하나는 쓰기 전용이다. 즉 파이프는 독립된 파일이 아니라 <em>버퍼를 공유하는 fd 두 개</em>다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 920–963 · 44줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="920" data-to="963"><code><span class="ln" data-n="920">int create_pipe_files(struct file **res, int flags)</span>
+<span class="ln" data-n="921">{</span>
+<span class="ln" data-n="922">	struct inode *inode = get_pipe_inode();</span>
+<span class="ln" data-n="923">	struct file *f;</span>
+<span class="ln" data-n="924">	int error;</span>
+<span class="ln" data-n="925"> </span>
+<span class="ln" data-n="926">	if (!inode)</span>
+<span class="ln" data-n="927">		return -ENFILE;</span>
+<span class="ln" data-n="928"> </span>
+<span class="ln" data-n="929">	if (flags &amp; O_NOTIFICATION_PIPE) {</span>
+<span class="ln" data-n="930">		error = watch_queue_init(inode-&gt;i_pipe);</span>
+<span class="ln" data-n="931">		if (error) {</span>
+<span class="ln" data-n="932">			free_pipe_info(inode-&gt;i_pipe);</span>
+<span class="ln" data-n="933">			iput(inode);</span>
+<span class="ln" data-n="934">			return error;</span>
+<span class="ln" data-n="935">		}</span>
+<span class="ln" data-n="936">	}</span>
+<span class="ln" data-n="937"> </span>
+<span class="ln" data-n="938">	f = alloc_file_pseudo(inode, pipe_mnt, &quot;&quot;,</span>
+<span class="ln" data-n="939">				O_WRONLY | (flags &amp; (O_NONBLOCK | O_DIRECT)),</span>
+<span class="ln" data-n="940">				&amp;pipefifo_fops);</span>
+<span class="ln" data-n="941">	if (IS_ERR(f)) {</span>
+<span class="ln" data-n="942">		free_pipe_info(inode-&gt;i_pipe);</span>
+<span class="ln" data-n="943">		iput(inode);</span>
+<span class="ln" data-n="944">		return PTR_ERR(f);</span>
+<span class="ln" data-n="945">	}</span>
+<span class="ln" data-n="946"> </span>
+<span class="ln" data-n="947">	f-&gt;private_data = inode-&gt;i_pipe;</span>
+<span class="ln" data-n="948">	f-&gt;f_pipe = 0;</span>
+<span class="ln" data-n="949"> </span>
+<span class="ln" data-n="950">	res[0] = alloc_file_clone(f, O_RDONLY | (flags &amp; O_NONBLOCK),</span>
+<span class="ln" data-n="951">				  &amp;pipefifo_fops);</span>
+<span class="ln" data-n="952">	if (IS_ERR(res[0])) {</span>
+<span class="ln" data-n="953">		put_pipe_info(inode, inode-&gt;i_pipe);</span>
+<span class="ln" data-n="954">		fput(f);</span>
+<span class="ln" data-n="955">		return PTR_ERR(res[0]);</span>
+<span class="ln" data-n="956">	}</span>
+<span class="ln" data-n="957">	res[0]-&gt;private_data = inode-&gt;i_pipe;</span>
+<span class="ln" data-n="958">	res[0]-&gt;f_pipe = 0;</span>
+<span class="ln" data-n="959">	res[1] = f;</span>
+<span class="ln" data-n="960">	stream_open(inode, res[0]);</span>
+<span class="ln" data-n="961">	stream_open(inode, res[1]);</span>
+<span class="ln" data-n="962">	return 0;</span>
+<span class="ln" data-n="963">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">2</span>
+          <h3>pipe_read: 비어 있고 쓰는 쪽이 없으면 0</h3>
+          <a class="read-where" href="#src=fs/pipe.c:340" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 340–362 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_read"><code>pipe_read</code></a><a href="#sym=pipe_empty"><code>pipe_empty</code></a></span>
+        </div>
+        <div class="read-text"><p>버퍼가 비어 있을 때의 세 갈래다. 쓰기 쪽 fd 가 모두 닫혔으면(<code>!pipe-&gt;writers</code>) <code>read</code> 는 0 을 돌려주고 이것이 파일 끝이다. 논블로킹이면 <code>-EAGAIN</code>, 아니면 데이터가 들어올 때까지 잔다. <code>pipemsg ok</code> 에서 자식이 쓰고 닫은 뒤 부모의 <code>read</code> 가 끝나는 이치다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 340–362 · 23줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="340" data-to="362"><code><span class="ln" data-n="340">				buf-&gt;len = 0;</span>
+<span class="ln" data-n="341">			}</span>
+<span class="ln" data-n="342"> </span>
+<span class="ln" data-n="343">			if (!buf-&gt;len)</span>
+<span class="ln" data-n="344">				tail = pipe_update_tail(pipe, buf, tail);</span>
+<span class="ln" data-n="345">			total_len -= chars;</span>
+<span class="ln" data-n="346">			if (!total_len)</span>
+<span class="ln" data-n="347">				break;	/* common path: read succeeded */</span>
+<span class="ln" data-n="348">			if (!pipe_empty(head, tail))	/* More to do? */</span>
+<span class="ln" data-n="349">				continue;</span>
+<span class="ln" data-n="350">		}</span>
+<span class="ln" data-n="351"> </span>
+<span class="ln" data-n="352">		if (!pipe-&gt;writers)</span>
+<span class="ln" data-n="353">			break;</span>
+<span class="ln" data-n="354">		if (ret)</span>
+<span class="ln" data-n="355">			break;</span>
+<span class="ln" data-n="356">		if ((filp-&gt;f_flags &amp; O_NONBLOCK) ||</span>
+<span class="ln" data-n="357">		    (iocb-&gt;ki_flags &amp; IOCB_NOWAIT)) {</span>
+<span class="ln" data-n="358">			ret = -EAGAIN;</span>
+<span class="ln" data-n="359">			break;</span>
+<span class="ln" data-n="360">		}</span>
+<span class="ln" data-n="361">		mutex_unlock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="362"> </span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">3</span>
+          <h3>pipe_write: 읽는 쪽이 없으면 SIGPIPE 와 EPIPE</h3>
+          <a class="read-where" href="#src=fs/pipe.c:448" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 448–465 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_write"><code>pipe_write</code></a><a href="#sym=send_sig"><code>send_sig</code></a></span>
+        </div>
+        <div class="read-text"><p>쓰기를 시작하기 전에 읽기 쪽 fd 가 하나도 없으면 커널은 <code>send_sig(SIGPIPE)</code> 로 자기 자신에게 시그널을 보내고 <code>-EPIPE</code> 를 돌려준다. 트레이스에서 <code>pipemsg sigpipe</code> 는 <code>SIGPIPE</code> 로 끝나고, 시그널을 무시한 <code>epipe</code> 는 오류 메시지를 찍는다. <code>yes | head</code> 파이프라인에서 <code>yes</code> 가 <code>SIGPIPE</code> 로 죽는 것도 이 줄이다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 448–465 · 18줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="448" data-to="465"><code><span class="ln" data-n="448">	if (pipe_has_watch_queue(pipe))</span>
+<span class="ln" data-n="449">		return -EXDEV;</span>
+<span class="ln" data-n="450"> </span>
+<span class="ln" data-n="451">	/* Null write succeeds. */</span>
+<span class="ln" data-n="452">	if (unlikely(total_len == 0))</span>
+<span class="ln" data-n="453">		return 0;</span>
+<span class="ln" data-n="454"> </span>
+<span class="ln" data-n="455">	mutex_lock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="456"> </span>
+<span class="ln" data-n="457">	if (!pipe-&gt;readers) {</span>
+<span class="ln" data-n="458">		send_sig(SIGPIPE, current, 0);</span>
+<span class="ln" data-n="459">		ret = -EPIPE;</span>
+<span class="ln" data-n="460">		goto out;</span>
+<span class="ln" data-n="461">	}</span>
+<span class="ln" data-n="462"> </span>
+<span class="ln" data-n="463">	/*</span>
+<span class="ln" data-n="464">	 * If it wasn't empty we try to merge new data into</span>
+<span class="ln" data-n="465">	 * the last buffer.</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">4</span>
+          <h3>파이프 용량: pipe_fcntl</h3>
+          <a class="read-where" href="#src=fs/pipe.c:1397" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 1397–1422 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_fcntl"><code>pipe_fcntl</code></a><a href="#sym=pipe_set_size"><code>pipe_set_size</code></a></span>
+        </div>
+        <div class="read-text"><p><code>pipemsg cap</code> 의 <code>fcntl64</code> 가 여기에 온다. <code>F_GETPIPE_SZ</code> 는 <code>max_usage * PAGE_SIZE</code>, 즉 페이지 수로 관리되는 용량을 바이트로 돌려준다. <code>F_SETPIPE_SZ</code> 는 <code>pipe_set_size</code> 로 버퍼를 다시 할당한다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1397–1422 · 26줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="1397" data-to="1422"><code><span class="ln" data-n="1397">long pipe_fcntl(struct file *file, unsigned int cmd, unsigned int arg)</span>
+<span class="ln" data-n="1398">{</span>
+<span class="ln" data-n="1399">	struct pipe_inode_info *pipe;</span>
+<span class="ln" data-n="1400">	long ret;</span>
+<span class="ln" data-n="1401"> </span>
+<span class="ln" data-n="1402">	pipe = get_pipe_info(file, false);</span>
+<span class="ln" data-n="1403">	if (!pipe)</span>
+<span class="ln" data-n="1404">		return -EBADF;</span>
+<span class="ln" data-n="1405"> </span>
+<span class="ln" data-n="1406">	mutex_lock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="1407"> </span>
+<span class="ln" data-n="1408">	switch (cmd) {</span>
+<span class="ln" data-n="1409">	case F_SETPIPE_SZ:</span>
+<span class="ln" data-n="1410">		ret = pipe_set_size(pipe, arg);</span>
+<span class="ln" data-n="1411">		break;</span>
+<span class="ln" data-n="1412">	case F_GETPIPE_SZ:</span>
+<span class="ln" data-n="1413">		ret = pipe-&gt;max_usage * PAGE_SIZE;</span>
+<span class="ln" data-n="1414">		break;</span>
+<span class="ln" data-n="1415">	default:</span>
+<span class="ln" data-n="1416">		ret = -EINVAL;</span>
+<span class="ln" data-n="1417">		break;</span>
+<span class="ln" data-n="1418">	}</span>
+<span class="ln" data-n="1419"> </span>
+<span class="ln" data-n="1420">	mutex_unlock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="1421">	return ret;</span>
+<span class="ln" data-n="1422">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">5</span>
+          <h3>dup2(2): 표준 입출력을 파이프 끝에 붙인다</h3>
+          <a class="read-where" href="#src=fs/file.c:1226" title="소스 뷰어에서 열기"><code>fs/file.c</code> 1226–1250 ↗</a>
+          <span class="read-syms"><a href="#sym=do_dup2"><code>do_dup2</code></a><a href="#sym=__do_sys_dup2"><code>__do_sys_dup2</code></a><a href="#sym=replace_fd"><code>replace_fd</code></a></span>
+        </div>
+        <div class="read-text"><p><code>CMD1 | CMD2</code> 를 프로그램이 직접 만들 때 쓰는 호출이다. <code>do_dup2</code> 는 목표 fd 칸에 이미 있던 파일을 먼저 떼어 내고, 그 칸이 새 파일을 가리키게 한다. fd 표의 칸 하나를 바꾸는 것일 뿐 <code>struct file</code> 은 새로 생기지 않는다. 그 뒤 <code>exec</code> 로 돌아간 <code>ls</code> 는 표준 출력이 파이프라고 생각하고 쓴다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1226–1250 · 25줄</summary>
+          <pre class="code excerpt" data-src="fs/file.c" data-from="1226" data-to="1250"><code><span class="ln" data-n="1226">	 * tables and this condition does not arise without those.</span>
+<span class="ln" data-n="1227">	 */</span>
+<span class="ln" data-n="1228">	fdt = files_fdtable(files);</span>
+<span class="ln" data-n="1229">	fd = array_index_nospec(fd, fdt-&gt;max_fds);</span>
+<span class="ln" data-n="1230">	tofree = rcu_dereference_raw(fdt-&gt;fd[fd]);</span>
+<span class="ln" data-n="1231">	if (!tofree &amp;&amp; fd_is_open(fd, fdt))</span>
+<span class="ln" data-n="1232">		goto Ebusy;</span>
+<span class="ln" data-n="1233">	get_file(file);</span>
+<span class="ln" data-n="1234">	rcu_assign_pointer(fdt-&gt;fd[fd], file);</span>
+<span class="ln" data-n="1235">	__set_open_fd(fd, fdt);</span>
+<span class="ln" data-n="1236">	if (flags &amp; O_CLOEXEC)</span>
+<span class="ln" data-n="1237">		__set_close_on_exec(fd, fdt);</span>
+<span class="ln" data-n="1238">	else</span>
+<span class="ln" data-n="1239">		__clear_close_on_exec(fd, fdt);</span>
+<span class="ln" data-n="1240">	spin_unlock(&amp;files-&gt;file_lock);</span>
+<span class="ln" data-n="1241"> </span>
+<span class="ln" data-n="1242">	if (tofree)</span>
+<span class="ln" data-n="1243">		filp_close(tofree, files);</span>
+<span class="ln" data-n="1244"> </span>
+<span class="ln" data-n="1245">	return fd;</span>
+<span class="ln" data-n="1246"> </span>
+<span class="ln" data-n="1247">Ebusy:</span>
+<span class="ln" data-n="1248">	spin_unlock(&amp;files-&gt;file_lock);</span>
+<span class="ln" data-n="1249">	return -EBUSY;</span>
+<span class="ln" data-n="1250">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">6</span>
+          <h3>FIFO: fifo_open — 상대가 열 때까지 기다린다</h3>
+          <a class="read-where" href="#src=fs/pipe.c:1150" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 1150–1185 ↗</a>
+          <span class="read-syms"><a href="#sym=fifo_open"><code>fifo_open</code></a><a href="#sym=wait_for_partner"><code>wait_for_partner</code></a></span>
+        </div>
+        <div class="read-text"><p><code>mknodat</code> 로 만든 FIFO 는 이름 있는 파이프다. 일반 파이프와 달리 여는 행위 자체가 동기화 지점이다. 읽기 위해 열면 쓰기 쪽이 생길 때까지(<code>wait_for_partner</code>), 쓰기 위해 열면 읽기 쪽이 생길 때까지 <code>openat</code> 안에서 잔다. 트레이스에서 <code>pipeio recv chan</code> 의 <code>openat</code> 이 상대의 <code>send</code> 가 올 때까지 끝나지 않는 이유다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1150–1185 · 36줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="1150" data-to="1185"><code><span class="ln" data-n="1150">	 *  opened, even when there is no process writing the FIFO.</span>
+<span class="ln" data-n="1151">	 */</span>
+<span class="ln" data-n="1152">		pipe-&gt;r_counter++;</span>
+<span class="ln" data-n="1153">		if (pipe-&gt;readers++ == 0)</span>
+<span class="ln" data-n="1154">			wake_up_partner(pipe);</span>
+<span class="ln" data-n="1155"> </span>
+<span class="ln" data-n="1156">		if (!is_pipe &amp;&amp; !pipe-&gt;writers) {</span>
+<span class="ln" data-n="1157">			if ((filp-&gt;f_flags &amp; O_NONBLOCK)) {</span>
+<span class="ln" data-n="1158">				/* suppress EPOLLHUP until we have</span>
+<span class="ln" data-n="1159">				 * seen a writer */</span>
+<span class="ln" data-n="1160">				filp-&gt;f_pipe = pipe-&gt;w_counter;</span>
+<span class="ln" data-n="1161">			} else {</span>
+<span class="ln" data-n="1162">				if (wait_for_partner(pipe, &amp;pipe-&gt;w_counter))</span>
+<span class="ln" data-n="1163">					goto err_rd;</span>
+<span class="ln" data-n="1164">			}</span>
+<span class="ln" data-n="1165">		}</span>
+<span class="ln" data-n="1166">		break;</span>
+<span class="ln" data-n="1167"> </span>
+<span class="ln" data-n="1168">	case FMODE_WRITE:</span>
+<span class="ln" data-n="1169">	/*</span>
+<span class="ln" data-n="1170">	 *  O_WRONLY</span>
+<span class="ln" data-n="1171">	 *  POSIX.1 says that O_NONBLOCK means return -1 with</span>
+<span class="ln" data-n="1172">	 *  errno=ENXIO when there is no process reading the FIFO.</span>
+<span class="ln" data-n="1173">	 */</span>
+<span class="ln" data-n="1174">		ret = -ENXIO;</span>
+<span class="ln" data-n="1175">		if (!is_pipe &amp;&amp; (filp-&gt;f_flags &amp; O_NONBLOCK) &amp;&amp; !pipe-&gt;readers)</span>
+<span class="ln" data-n="1176">			goto err;</span>
+<span class="ln" data-n="1177"> </span>
+<span class="ln" data-n="1178">		pipe-&gt;w_counter++;</span>
+<span class="ln" data-n="1179">		if (!pipe-&gt;writers++)</span>
+<span class="ln" data-n="1180">			wake_up_partner(pipe);</span>
+<span class="ln" data-n="1181"> </span>
+<span class="ln" data-n="1182">		if (!is_pipe &amp;&amp; !pipe-&gt;readers) {</span>
+<span class="ln" data-n="1183">			if (wait_for_partner(pipe, &amp;pipe-&gt;r_counter))</span>
+<span class="ln" data-n="1184">				goto err_wr;</span>
+<span class="ln" data-n="1185">		}</span></code></pre>
+        </details>
+      </article>
+    </section>
+    <section class="analysis" id="analysis-class12-02">
+      <h2>소스 분석 — 교착 상태는 잠든 두 지점이 서로를 기다리는 것</h2>
+      <div class="analysis-intro"><p><code>pipetalk both</code> 와 <code>mute</code> 의 트레이스는 <code>write … SIGTERM</code> 로 끝난다. 프로그램은 <code>write</code> 안에서 잠들어 있었고 2초 뒤 <code>timeout</code> 이 <code>SIGTERM</code> 을 보냈다. <code>pipeline</code> 의 트레이스에는 <code>pipe2</code>·<code>clone</code>·<code>close</code> 가 단계마다 반복된다. 아래는 그 잠듦과 깨어남이 <code>fs/pipe.c</code>의 어느 줄인지 본다.</p></div>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">1</span>
+          <h3>pipe_write: 파이프가 차면 잔다</h3>
+          <a class="read-where" href="#src=fs/pipe.c:548" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 548–590 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_write"><code>pipe_write</code></a><a href="#sym=pipe_full"><code>pipe_full</code></a></span>
+        </div>
+        <div class="read-text"><p>파이프 버퍼에는 한계가 있다(<code>max_usage</code>). 꽉 찼을 때(<code>pipe_full</code>) 논블로킹이면 <code>-EAGAIN</code>, 아니면 읽는 쪽이 자리를 비울 때까지 잔다. <code>pipetalk both</code> 나 <code>mute</code> 가 <code>timeout</code> 에 걸리는 것은 양쪽이 모두 <code>write</code> 나 <code>read</code> 에서 잠들어 깨울 사람이 없기 때문이다. 교착 상태는 이 잠든 지점 둘이 서로를 기다리는 모양이다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 548–590 · 43줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="548" data-to="590"><code><span class="ln" data-n="548"> </span>
+<span class="ln" data-n="549">			if (!iov_iter_count(from))</span>
+<span class="ln" data-n="550">				break;</span>
+<span class="ln" data-n="551">		}</span>
+<span class="ln" data-n="552"> </span>
+<span class="ln" data-n="553">		if (!pipe_full(head, pipe-&gt;tail, pipe-&gt;max_usage))</span>
+<span class="ln" data-n="554">			continue;</span>
+<span class="ln" data-n="555"> </span>
+<span class="ln" data-n="556">		/* Wait for buffer space to become available. */</span>
+<span class="ln" data-n="557">		if ((filp-&gt;f_flags &amp; O_NONBLOCK) ||</span>
+<span class="ln" data-n="558">		    (iocb-&gt;ki_flags &amp; IOCB_NOWAIT)) {</span>
+<span class="ln" data-n="559">			if (!ret)</span>
+<span class="ln" data-n="560">				ret = -EAGAIN;</span>
+<span class="ln" data-n="561">			break;</span>
+<span class="ln" data-n="562">		}</span>
+<span class="ln" data-n="563">		if (signal_pending(current)) {</span>
+<span class="ln" data-n="564">			if (!ret)</span>
+<span class="ln" data-n="565">				ret = -ERESTARTSYS;</span>
+<span class="ln" data-n="566">			break;</span>
+<span class="ln" data-n="567">		}</span>
+<span class="ln" data-n="568"> </span>
+<span class="ln" data-n="569">		/*</span>
+<span class="ln" data-n="570">		 * We're going to release the pipe lock and wait for more</span>
+<span class="ln" data-n="571">		 * space. We wake up any readers if necessary, and then</span>
+<span class="ln" data-n="572">		 * after waiting we need to re-check whether the pipe</span>
+<span class="ln" data-n="573">		 * become empty while we dropped the lock.</span>
+<span class="ln" data-n="574">		 */</span>
+<span class="ln" data-n="575">		mutex_unlock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="576">		if (was_empty)</span>
+<span class="ln" data-n="577">			wake_up_interruptible_sync_poll(&amp;pipe-&gt;rd_wait, EPOLLIN | EPOLLRDNORM);</span>
+<span class="ln" data-n="578">		kill_fasync(&amp;pipe-&gt;fasync_readers, SIGIO, POLL_IN);</span>
+<span class="ln" data-n="579">		wait_event_interruptible_exclusive(pipe-&gt;wr_wait, pipe_writable(pipe));</span>
+<span class="ln" data-n="580">		mutex_lock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="581">		was_empty = pipe_empty(pipe-&gt;head, pipe-&gt;tail);</span>
+<span class="ln" data-n="582">		wake_next_writer = true;</span>
+<span class="ln" data-n="583">	}</span>
+<span class="ln" data-n="584">out:</span>
+<span class="ln" data-n="585">	if (pipe_full(pipe-&gt;head, pipe-&gt;tail, pipe-&gt;max_usage))</span>
+<span class="ln" data-n="586">		wake_next_writer = false;</span>
+<span class="ln" data-n="587">	mutex_unlock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="588"> </span>
+<span class="ln" data-n="589">	/*</span>
+<span class="ln" data-n="590">	 * If we do do a wakeup event, we do a 'sync' wakeup, because we</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">2</span>
+          <h3>pipe_read: 읽은 뒤 쓰는 쪽을 깨운다</h3>
+          <a class="read-where" href="#src=fs/pipe.c:386" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 386–406 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_read"><code>pipe_read</code></a></span>
+        </div>
+        <div class="read-text"><p>읽기가 버퍼에서 꺼내면 그 전에 꽉 차 있던 쓰기 쪽을 깨워야 한다(<code>wake_next_reader</code>). 대기·깨우기의 짝이 이렇게 맞물려 있다. <code>pipetalk flood 2000</code> 에서 쓰기·읽기가 여러 번으로 나뉘는 이유다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 386–406 · 21줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="386" data-to="406"><code><span class="ln" data-n="386">		 * just return directly with -ERESTARTSYS if we're interrupted,</span>
+<span class="ln" data-n="387">		 * since we've done any required wakeups and there's no need</span>
+<span class="ln" data-n="388">		 * to mark anything accessed. And we've dropped the lock.</span>
+<span class="ln" data-n="389">		 */</span>
+<span class="ln" data-n="390">		if (wait_event_interruptible_exclusive(pipe-&gt;rd_wait, pipe_readable(pipe)) &lt; 0)</span>
+<span class="ln" data-n="391">			return -ERESTARTSYS;</span>
+<span class="ln" data-n="392"> </span>
+<span class="ln" data-n="393">		mutex_lock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="394">		was_full = pipe_full(pipe-&gt;head, pipe-&gt;tail, pipe-&gt;max_usage);</span>
+<span class="ln" data-n="395">		wake_next_reader = true;</span>
+<span class="ln" data-n="396">	}</span>
+<span class="ln" data-n="397">	if (pipe_empty(pipe-&gt;head, pipe-&gt;tail))</span>
+<span class="ln" data-n="398">		wake_next_reader = false;</span>
+<span class="ln" data-n="399">	mutex_unlock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="400"> </span>
+<span class="ln" data-n="401">	if (was_full)</span>
+<span class="ln" data-n="402">		wake_up_interruptible_sync_poll(&amp;pipe-&gt;wr_wait, EPOLLOUT | EPOLLWRNORM);</span>
+<span class="ln" data-n="403">	if (wake_next_reader)</span>
+<span class="ln" data-n="404">		wake_up_interruptible_sync_poll(&amp;pipe-&gt;rd_wait, EPOLLIN | EPOLLRDNORM);</span>
+<span class="ln" data-n="405">	kill_fasync(&amp;pipe-&gt;fasync_writers, SIGIO, POLL_OUT);</span>
+<span class="ln" data-n="406">	if (ret &gt; 0)</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">3</span>
+          <h3>pipe_release: 한쪽이 닫히면 다른 쪽이 깨어난다</h3>
+          <a class="read-where" href="#src=fs/pipe.c:723" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 723–744 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_release"><code>pipe_release</code></a></span>
+        </div>
+        <div class="read-text"><p><code>close</code> 는 이 함수로 끝난다. 읽기 쪽 수와 쓰기 쪽 수 중 하나만 0 이 되면(<code>!pipe-&gt;readers != !pipe-&gt;writers</code>) 잠들어 있던 상대를 깨운다. 깨어난 상대는 다시 검사해서 0(파일 끝)이나 <code>EPIPE</code> 를 돌려준다. <code>fifosrv ask</code> 의 <code>close</code> 가 서버의 <code>read</code> 를 끝나게 하는 것이 이것이다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 723–744 · 22줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="723" data-to="744"><code><span class="ln" data-n="723">pipe_release(struct inode *inode, struct file *file)</span>
+<span class="ln" data-n="724">{</span>
+<span class="ln" data-n="725">	struct pipe_inode_info *pipe = file-&gt;private_data;</span>
+<span class="ln" data-n="726"> </span>
+<span class="ln" data-n="727">	mutex_lock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="728">	if (file-&gt;f_mode &amp; FMODE_READ)</span>
+<span class="ln" data-n="729">		pipe-&gt;readers--;</span>
+<span class="ln" data-n="730">	if (file-&gt;f_mode &amp; FMODE_WRITE)</span>
+<span class="ln" data-n="731">		pipe-&gt;writers--;</span>
+<span class="ln" data-n="732"> </span>
+<span class="ln" data-n="733">	/* Was that the last reader or writer, but not the other side? */</span>
+<span class="ln" data-n="734">	if (!pipe-&gt;readers != !pipe-&gt;writers) {</span>
+<span class="ln" data-n="735">		wake_up_interruptible_all(&amp;pipe-&gt;rd_wait);</span>
+<span class="ln" data-n="736">		wake_up_interruptible_all(&amp;pipe-&gt;wr_wait);</span>
+<span class="ln" data-n="737">		kill_fasync(&amp;pipe-&gt;fasync_readers, SIGIO, POLL_IN);</span>
+<span class="ln" data-n="738">		kill_fasync(&amp;pipe-&gt;fasync_writers, SIGIO, POLL_OUT);</span>
+<span class="ln" data-n="739">	}</span>
+<span class="ln" data-n="740">	mutex_unlock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="741"> </span>
+<span class="ln" data-n="742">	put_pipe_info(inode, pipe);</span>
+<span class="ln" data-n="743">	return 0;</span>
+<span class="ln" data-n="744">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">4</span>
+          <h3>pipe_poll: 읽을 수 있는지, 쓸 수 있는지</h3>
+          <a class="read-where" href="#src=fs/pipe.c:657" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 657–690 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_poll"><code>pipe_poll</code></a></span>
+        </div>
+        <div class="read-text"><p><code>poll</code>·<code>select</code> 가 묻는 질문에 답하는 함수다. 버퍼에 데이터가 있거나 쓰기 쪽이 없으면 읽기 가능, 자리가 있거나 읽기 쪽이 없으면 쓰기 가능으로 알린다. 여러 파이프를 한 번에 기다리는 서버가 잠들지 않고 상태를 묻는 통로다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 657–690 · 34줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="657" data-to="690"><code><span class="ln" data-n="657">pipe_poll(struct file *filp, poll_table *wait)</span>
+<span class="ln" data-n="658">{</span>
+<span class="ln" data-n="659">	__poll_t mask;</span>
+<span class="ln" data-n="660">	struct pipe_inode_info *pipe = filp-&gt;private_data;</span>
+<span class="ln" data-n="661">	unsigned int head, tail;</span>
+<span class="ln" data-n="662"> </span>
+<span class="ln" data-n="663">	/* Epoll has some historical nasty semantics, this enables them */</span>
+<span class="ln" data-n="664">	WRITE_ONCE(pipe-&gt;poll_usage, true);</span>
+<span class="ln" data-n="665"> </span>
+<span class="ln" data-n="666">	/*</span>
+<span class="ln" data-n="667">	 * Reading pipe state only -- no need for acquiring the semaphore.</span>
+<span class="ln" data-n="668">	 *</span>
+<span class="ln" data-n="669">	 * But because this is racy, the code has to add the</span>
+<span class="ln" data-n="670">	 * entry to the poll table _first_ ..</span>
+<span class="ln" data-n="671">	 */</span>
+<span class="ln" data-n="672">	if (filp-&gt;f_mode &amp; FMODE_READ)</span>
+<span class="ln" data-n="673">		poll_wait(filp, &amp;pipe-&gt;rd_wait, wait);</span>
+<span class="ln" data-n="674">	if (filp-&gt;f_mode &amp; FMODE_WRITE)</span>
+<span class="ln" data-n="675">		poll_wait(filp, &amp;pipe-&gt;wr_wait, wait);</span>
+<span class="ln" data-n="676"> </span>
+<span class="ln" data-n="677">	/*</span>
+<span class="ln" data-n="678">	 * .. and only then can you do the racy tests. That way,</span>
+<span class="ln" data-n="679">	 * if something changes and you got it wrong, the poll</span>
+<span class="ln" data-n="680">	 * table entry will wake you up and fix it.</span>
+<span class="ln" data-n="681">	 */</span>
+<span class="ln" data-n="682">	head = READ_ONCE(pipe-&gt;head);</span>
+<span class="ln" data-n="683">	tail = READ_ONCE(pipe-&gt;tail);</span>
+<span class="ln" data-n="684"> </span>
+<span class="ln" data-n="685">	mask = 0;</span>
+<span class="ln" data-n="686">	if (filp-&gt;f_mode &amp; FMODE_READ) {</span>
+<span class="ln" data-n="687">		if (!pipe_empty(head, tail))</span>
+<span class="ln" data-n="688">			mask |= EPOLLIN | EPOLLRDNORM;</span>
+<span class="ln" data-n="689">		if (!pipe-&gt;writers &amp;&amp; filp-&gt;f_pipe != pipe-&gt;w_counter)</span>
+<span class="ln" data-n="690">			mask |= EPOLLHUP;</span></code></pre>
+        </details>
+      </article>
+    </section>
+    <article class="notes" id="notes-class12-01">
+      <h2 class="notes-title">파이프 (pipe · dup2 · popen · FIFO)</h2>
+<p>파이프는 한 프로세스가 쓴 바이트를 다른 프로세스가 읽게 해 주는 커널 안의 통로입니다. 셸에서 <code>ls | wc -l</code>을 칠 때의 세로 막대가 바로 파이프입니다. 새로 배울 함수는 <code>pipe</code>, <code>dup2</code>, <code>mkfifo</code>, <code>popen</code> 넷뿐이고, 나머지는 3주차에 배운 <code>read</code> · <code>write</code> · <code>close</code>를 그대로 씁니다. 대신 이 수업에서는 "누가 어느 끝을 열어 두고 있는가"를 정확히 따지는 연습을 합니다. 전체를 꿰는 한 문장은 "끝나지 않으면 쓰기 끝을 의심한다"입니다.</p>
+
+<h2>도입: 파이프가 놓이는 자리</h2>
+
+<h3>10 · 11주차에서 이어지는 질문</h3>
+<p>10주차에는 <code>fork</code>를 하면 자식이 부모의 fd 테이블을 복사해 받고, 두 프로세스의 같은 번호 fd가 같은 열린 파일을 가리킨다고 배웠습니다. 11주차에는 <code>MAP_SHARED|MAP_ANONYMOUS</code> 공유 매핑으로 부모와 자식이 같은 메모리를 보게 했는데, 동시에 <code>++</code>를 하자 값이 사라졌습니다. 순서와 동시 접근을 프로그램이 직접 맞춰야 한다는 숙제가 남았습니다.</p>
+<p>파이프는 이 둘을 잇습니다. <code>fork</code>로 물려받은 fd로 데이터를 주고받되, 번거로운 세 가지를 커널이 맡아 줍니다.</p>
+<ul>
+<li><strong>순서</strong>: 먼저 쓴 바이트가 먼저 나옵니다.</li>
+<li><strong>기다림</strong>: 파이프가 비면 <code>read</code>가, 가득 차면 <code>write</code>가 잠듭니다.</li>
+<li><strong>끝 알림</strong>: 상대가 사라지면 EOF나 <code>SIGPIPE</code>로 알려 줍니다.</li>
+</ul>
+
+<h3>커널 안의 버퍼</h3>
+<p>파이프의 실체는 커널 안의 작은 버퍼입니다. 프로세스 A가 <code>write(fd[1], buf, n)</code>으로 넣은 바이트는 사용자 공간에서 커널 버퍼로 한 번 복사되고, 프로세스 B가 <code>read(fd[0], buf, n)</code>으로 꺼낼 때 커널에서 B의 버퍼로 한 번 더 복사됩니다. 복사가 두 번이고, <code>read</code>와 <code>write</code>마다 시스템 호출이 일어납니다. 버퍼의 크기는 페이지 16개, 곧 65536바이트입니다.</p>
+<p>파일과 비교하면 다음 세 가지가 다릅니다.</p>
+<ul>
+<li><strong>디스크에 없습니다.</strong> 데이터는 커널 메모리에만 있고 저장 장치는 관여하지 않습니다. 한 번 읽으면 버퍼에서 사라지고, 두 끝이 모두 닫히면 버퍼도 사라집니다.</li>
+<li><strong>파일처럼 다룹니다.</strong> <code>read</code> · <code>write</code> · <code>close</code>를 그대로 씁니다. 다만 위치를 옮기는 <code>lseek</code>는 <code>ESPIPE</code>로 실패합니다.</li>
+<li><strong>커널이 조율합니다.</strong> 비면 읽는 쪽을 재우고 차면 쓰는 쪽을 재우므로 흐름 제어가 따라옵니다.</li>
+</ul>
+<p>Linux에서 파이프는 pipefs라는 내부 파일 시스템의 inode이고, <code>/proc/PID/fd</code>에서 <code>pipe:[inode 번호]</code>로 보입니다. 이 표시는 뒤에서 멈춘 프로그램을 진단할 때 씁니다.</p>
+
+<h3>입문 예제 pipe_basic</h3>
+<p><a href="#ex=pipe_basic">pipe_basic</a>은 가장 작은 파이프 프로그램입니다. <code>fork</code> 없이 프로세스 하나가 파이프를 만들고, 한 줄을 쓰고, 다시 읽습니다. 실제로 이렇게 쓸 일은 없지만 두 fd의 역할과 EOF가 생기는 시점을 다른 것에 방해받지 않고 볼 수 있습니다.</p>
+<pre><code>int fd[2];                  /* fd[0]: 읽기 끝, fd[1]: 쓰기 끝 */
+
+if (pipe(fd) == -1) {       /* 성공 0, 실패 -1 */
+    perror("pipe");
+    return 1;
+}
+...
+if (write(fd[1], msg, strlen(msg)) == -1) {   /* 커널 버퍼에 들어간다 */
+    ...
+}
+close(fd[1]);               /* 쓰기 끝이 모두 닫혀야 EOF가 생긴다 */
+
+while ((n = read(fd[0], buf, sizeof buf)) &gt; 0)    /* 0이면 EOF */
+    fwrite(buf, 1, (size_t)n, stdout);
+close(fd[0]);</code></pre>
+<p><code>pipe</code>가 배열에 번호 두 개를 채워 줍니다. <code>fd[0]</code>이 읽기 끝, <code>fd[1]</code>이 쓰기 끝입니다. <code>"hello pipe\n"</code> 11바이트를 쓰기 끝에 쓰면 그 순간 데이터는 커널 버퍼에 들어가 있습니다. 쓰기 끝을 닫은 뒤 <code>read</code>를 반복하면 처음에는 11을, 다음 호출에서는 0을 돌려줍니다. <code>read</code>가 0을 돌려주는 것이 파이프의 EOF입니다.</p>
+<pre><code>./pipe_basic</code></pre>
+<p>실행하면 두 줄이 나옵니다. 첫 줄의 fd 번호는 3과 4입니다. 0 · 1 · 2는 표준 입력 · 출력 · 오류가 쓰고 있으므로 그다음 가장 작은 빈 번호 둘이 배정된 것입니다. 둘째 줄은 쓴 문장이 그대로 읽혀 나온 것입니다. 그리고 프로그램이 멈추지 않고 끝납니다. 쓰기 끝을 닫았기 때문에 <code>read</code>가 0을 돌려줬기 때문입니다. <code>close(fd[1])</code>을 지우면 첫 <code>read</code>는 11을 돌려주지만 둘째 <code>read</code>가 영원히 기다립니다. 쓰기 끝을 자기 자신이 쥐고 있어서 커널은 "더 올 수도 있다"고 판단합니다.</p>
+
+<h2>1부. pipe와 EOF</h2>
+<p>파이프는 <code>fork</code>와 함께 써야 의미가 있습니다. 1부에서는 <code>fork</code> 뒤에 끝점이 몇 개가 되는지, 그중 무엇을 닫아야 하는지, 그리고 <code>read</code>와 <code>write</code>가 언제 기다리고 언제 끝나는지를 정리합니다. 핵심 문장은 "쓰기 끝을 가리키는 fd가 모두 닫혀야 EOF"입니다.</p>
+
+<h3>파이프의 성질 네 가지</h3>
+<ul>
+<li><strong>한 방향</strong>: 쓰기 끝으로 넣고 읽기 끝으로 꺼냅니다. 반대로는 흐르지 않습니다. 양방향이 필요하면 파이프를 두 개 만듭니다.</li>
+<li><strong>바이트 스트림</strong>: 메시지 경계가 없습니다. <code>write</code>를 세 번 해서 a, b, c를 따로 써도 <code>read</code> 한 번에 "abc"로 합쳐져 나올 수 있습니다. 이것은 버그가 아니라 정상 동작이므로 읽는 쪽은 항상 루프로 읽어야 합니다. 경계가 필요하면 줄바꿈이나 길이 머리표를 프로그램이 정합니다. 3주차의 "부분 읽기 루프"가 여기서도 필요합니다.</li>
+<li><strong>먼저 쓴 것이 먼저</strong>: 순서가 뒤바뀌지 않고, 건너뛰어 읽을 수도 없습니다(<code>lseek</code> 불가).</li>
+<li><strong>이름이 없다</strong>: fd로만 가리키므로 <code>fork</code>로 물려받은 프로세스끼리만 쓸 수 있습니다. 이름이 필요하면 3부의 FIFO를 씁니다.</li>
+</ul>
+
+<h3>pipe()와 fd 두 개</h3>
+<pre><code>#include &lt;unistd.h&gt;
+
+int pipe(int fd[2]);</code></pre>
+<p>크기 2인 <code>int</code> 배열을 받아 fd 둘을 채우고, 성공하면 0, 실패하면 -1을 돌려줍니다. 가장 작은 빈 번호 두 개가 배정되므로 보통 3과 4가 됩니다. <code>fd[0]</code>은 읽기 끝이어서 <code>read</code>만 되고, <code>fd[1]</code>은 쓰기 끝이어서 <code>write</code>만 됩니다. 0은 표준 입력 번호, 1은 표준 출력 번호와 같다고 외우면 헷갈리지 않습니다. fd가 모자라면 <code>EMFILE</code>로 실패하는데, 7주차의 <code>ulimit -n</code> 한도에 걸린 경우입니다. Linux의 <code>pipe2(fd, O_CLOEXEC)</code>는 <code>exec</code> 때 자동으로 닫히는 끝점을 만듭니다.</p>
+<p>호출 직후에는 한 프로세스가 양 끝을 모두 갖고 있습니다. 이 상태로는 쓸모가 없고, <code>fork</code>로 나눠 갖는 것이 다음 단계입니다.</p>
+
+<h3>fork 뒤에는 끝점이 네 개</h3>
+<p><code>fork</code>는 fd 테이블을 복사하고 열린 파일은 공유합니다. 파이프도 같은 규칙을 따르므로, <code>pipe</code> 다음에 <code>fork</code>를 하면 부모도 3번과 4번, 자식도 3번과 4번을 갖습니다. fd는 네 개인데 파이프는 여전히 하나입니다. 쓰기 끝을 가리키는 fd가 둘, 읽기 끝을 가리키는 fd가 둘인 이 상태에서는 누가 보내고 누가 받는지 정해지지 않았습니다.</p>
+<p><code>pipe</code>가 <code>fork</code>보다 먼저여야 합니다. 먼저 만들어야 자식이 같은 파이프를 물려받습니다. 순서를 바꾸면 부모와 자식이 서로 다른 파이프를 하나씩 만들게 되어 둘은 이어지지 않습니다.</p>
+
+<h3>방향 정하기: 쓰지 않는 끝을 닫는다</h3>
+<p>부모가 자식에게 보내는 방향으로 쓰려면 부모는 읽기 끝을, 자식은 쓰기 끝을 닫습니다. 그러면 쓰기 끝 fd는 부모에게 하나, 읽기 끝 fd는 자식에게 하나만 남습니다. 그리고 부모가 다 보낸 뒤 자기 쓰기 끝을 닫는 순간 쓰기 끝이 0개가 되어 자식의 <code>read</code>가 0(EOF)을 돌려줍니다.</p>
+<p>여기서 가장 중요한 점은 파이프에서 <code>close</code>가 뒷정리가 아니라 <strong>신호</strong>라는 것입니다. 쓰기 끝을 닫는 것이 상대에게 "다 보냈다"를 알리는 유일한 방법입니다. 그래서 <code>close</code>가 세 번 필요합니다.</p>
+<ol>
+<li>부모: <code>close(fd[0])</code> — 부모는 보내기만 하므로 읽기 끝이 필요 없습니다.</li>
+<li>자식: <code>close(fd[1])</code> — 자식은 받기만 합니다. 이 <code>close</code>를 빼먹으면 EOF가 오지 않습니다.</li>
+<li>부모: 다 보낸 뒤 <code>close(fd[1])</code> — 이것을 해야 자식의 <code>read</code>가 0이 됩니다.</li>
+</ol>
+<p>자식은 받기만 하는데도 쓰기 끝을 닫아야 하는 이유는, 쓰기 끝 fd가 하나라도 남아 있으면 EOF가 오지 않는데 자식이 쥔 쓰기 끝도 그 하나로 세어지기 때문입니다.</p>
+
+<h3>read의 규칙</h3>
+<table>
+<thead><tr><th>파이프의 상태</th><th><code>read(fd[0], buf, n)</code>의 결과</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td>데이터가 들어 있다</td><td>바로 반환: 들어 있는 만큼(최대 n바이트)</td><td>요청보다 적게 올 수 있으므로 루프로 읽는다</td></tr>
+<tr><td>비어 있고 쓰기 끝이 열려 있다</td><td>잠든다(block)</td><td>누군가 쓰거나, 쓰기 끝이 모두 닫힐 때까지</td></tr>
+<tr><td>비어 있고 쓰기 끝이 모두 닫혔다</td><td>0을 반환</td><td>EOF — 더 올 데이터가 없다. 루프를 끝낸다</td></tr>
+<tr><td>비어 있고 <code>O_NONBLOCK</code></td><td>-1, <code>errno = EAGAIN</code></td><td>기다리지 않고 돌아온다(기본은 블로킹)</td></tr>
+</tbody>
+</table>
+<p>둘째 줄과 셋째 줄의 차이는 "쓰기 끝을 가리키는 fd가 하나라도 남았는가" 하나뿐입니다. 파일의 EOF는 offset이 크기에 닿는 것이었지만 파이프의 EOF는 쓰는 쪽이 없다는 뜻입니다. 쓰기 끝이 모두 닫혔더라도 버퍼에 데이터가 남아 있으면 <code>read</code>는 남은 데이터를 먼저 다 돌려주고, 0은 그다음 호출에서 나옵니다. 읽는 루프는 <code>while ((n = read(…)) &gt; 0)</code> 형태로 쓰고, 0이면 끝, -1이면 오류로 구분합니다.</p>
+
+<h3>write의 규칙</h3>
+<table>
+<thead><tr><th>파이프의 상태</th><th><code>write(fd[1], buf, n)</code>의 결과</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td>빈 공간이 있다</td><td>쓴 바이트 수를 반환</td><td>4096바이트(<code>PIPE_BUF</code>) 이하는 한 덩어리로 들어간다</td></tr>
+<tr><td>가득 찼고 읽기 끝이 열려 있다</td><td>잠든다(block)</td><td>읽는 쪽이 꺼내 갈 때까지 — 속도가 느린 쪽에 맞춰진다</td></tr>
+<tr><td>읽기 끝이 모두 닫혔다</td><td><code>SIGPIPE</code>를 받는다(기본 동작: 종료)</td><td>시그널을 무시하거나 처리하면 -1, <code>errno = EPIPE</code></td></tr>
+<tr><td>가득 찼고 <code>O_NONBLOCK</code></td><td>-1, <code>errno = EAGAIN</code></td><td>예제 pipemsg의 cap 모드가 이 방법으로 용량을 잰다</td></tr>
+</tbody>
+</table>
+<p>가득 차면 쓰는 쪽이 잠들기 때문에 빨리 쓰는 프로세스가 느리게 읽는 프로세스의 속도에 저절로 맞춰집니다. 셋째 줄은 받을 프로세스가 없는데 계속 쓰는 것은 낭비이므로 커널이 쓰는 쪽을 멈춰 주는 규칙입니다. <code>yes | head -2</code>가 끝나는 이유가 이것입니다. <code>SIGPIPE</code>는 13번 시그널이고 기본 동작은 종료이므로(9주차), 셸이 보는 종료 코드는 128 + 13 = 141입니다.</p>
+
+<h3>용량 65536바이트와 PIPE_BUF 4096바이트</h3>
+<p>두 숫자를 구분해야 합니다. <strong>65536</strong>은 용량입니다. 파이프 버퍼는 4096바이트 페이지 16개이고, 아무도 읽지 않으면 여기까지 들어간 뒤 다음 <code>write</code>가 기다립니다. Linux의 기본값이며 <code>F_GETPIPE_SZ</code>로 확인한 값도 65536입니다. 크기 상한 <code>pipe-max-size</code>는 1048576입니다.</p>
+<p><strong>4096</strong>은 <code>PIPE_BUF</code>입니다. 한 번의 <code>write</code>가 이 크기 이하이면 쪼개지지 않고 통째로 들어갑니다(원자적). 그래서 여러 프로세스가 같은 파이프에 써도 덩어리 단위로만 번갈아 들어가고, 한 줄이 중간에 끊기지 않습니다. 4096바이트를 넘는 <code>write</code>는 다른 프로세스의 데이터가 사이에 끼어들 수 있습니다. 읽는 쪽이 하나, 쓰는 쪽이 하나이면 <code>PIPE_BUF</code>는 신경 쓰지 않아도 됩니다. 로그처럼 여러 프로세스가 한 파이프에 쓸 때 한 번에 4096바이트 이하로 쓰라는 규칙입니다. 두 숫자는 Linux의 값이고 macOS에서는 다릅니다.</p>
+
+<h3>EOF는 "쓰기 끝 fd가 0개"일 때만 온다</h3>
+<p>세는 대상은 프로세스가 아니라 쓰기 끝을 가리키는 fd의 수입니다.</p>
+<ol>
+<li><code>fork</code> 직후: 부모의 4번과 자식의 4번이 모두 열려 있어 쓰기 끝 fd가 2개입니다. <code>read</code>는 기다립니다.</li>
+<li>부모만 <code>close</code>: 자식의 4번이 남아 쓰기 끝 fd가 1개입니다. <code>read</code>는 영원히 기다립니다.</li>
+<li>자식도 <code>close</code>: 쓰기 끝 fd가 0개가 되어 <code>read</code>가 0(EOF)을 돌려줍니다.</li>
+</ol>
+<p>둘째 상태가 까다로운 이유는 읽고 있는 자식 자신이 그 쓰기 끝을 쥐고 있기 때문입니다. 자기 자신도 세어지므로 자기 때문에 EOF를 못 받습니다. 게다가 증상은 "멈춤"뿐입니다. 오류 메시지가 없고 그냥 끝나지 않으며, <code>ps</code>로 보면 S 상태입니다. 그래서 규칙은 이렇습니다. <code>pipe</code>를 만든 뒤 <code>fork</code>를 했다면 모든 프로세스에서 "내가 쓰지 않는 끝"을 닫았는지 하나씩 확인합니다. 읽는 쪽은 <code>fd[1]</code>을, 쓰는 쪽은 <code>fd[0]</code>을 닫습니다.</p>
+
+<h3>예제 pipemsg</h3>
+<p><a href="#ex=pipemsg">pipemsg</a>는 부모가 파이프로 두 줄을 보내고 자식이 EOF까지 읽는 프로그램에, 일부러 잘못된 경우를 만드는 모드를 붙인 것입니다. 사용법은 <code>./pipemsg ok | leak | sigpipe | epipe | cap</code>이고, 다섯 모드가 앞의 규칙 표의 줄 하나씩에 대응합니다. ok는 정상, leak은 <code>read</code>가 기다리는 경우, sigpipe와 epipe는 읽기 끝이 없는 경우, cap은 가득 찬 경우입니다.</p>
+<p>ok 모드의 흐름은 다음과 같습니다. 부모는 <code>pipe</code> → <code>fork</code> → <code>close(fd[0])</code> → "첫 번째 줄" 쓰기 → 0.2초 쉼 → "두 번째 줄" 쓰기 → <code>close(fd[1])</code> → <code>waitpid</code> 순서로 움직입니다. 자식은 fd 3과 4를 물려받아 <code>close(fd[1])</code>을 하고, <code>read</code>로 15바이트를 두 번 받은 뒤 <code>read</code>가 0을 돌려주면 <code>exit(0)</code>합니다. 두 프로세스 사이에는 서로 다른 세 통로가 있습니다. 데이터는 <code>write</code>로, 끝은 <code>close</code>로, 종료는 <code>wait</code>로 전해집니다.</p>
+<p>자식 쪽 코드의 핵심은 다음 부분입니다.</p>
+<pre><code>if (!leak)
+    close(fd[1]);           /* 내가 쓰지 않는 쓰기 끝을 닫는다 */
+while ((n = read(fd[0], buf, sizeof buf)) &gt; 0)
+    printf("[자식] read %zd바이트: %.*s", n, (int)n, buf);
+if (n == -1)
+    die("read");
+printf("[자식] read 0 → EOF, 종료\n");</code></pre>
+<p>leak 모드는 <code>close(fd[1])</code> 한 줄만 건너뛰고 다른 코드는 완전히 같습니다. <code>%.*s</code>는 길이를 정해 찍는 서식입니다. <code>read</code>가 채운 <code>buf</code>에는 문자열 끝 표시가 없으므로 n바이트만 찍도록 지정한 것입니다. 루프가 끝난 뒤에는 -1(오류)과 0(EOF)을 구분합니다.</p>
+<p>부모 쪽은 <code>pipe</code> 다음에 <code>fork</code>를 하고, <code>close(fd[0])</code>으로 읽기 끝을 닫은 뒤 두 줄을 쓰고 <code>close(fd[1])</code>을 합니다. 마지막 <code>close</code>가 "다 보냈다"는 신호이며, 이 줄 뒤에 자식의 <code>read</code>가 0을 받습니다. 이 <code>close</code>는 <code>waitpid</code>보다 반드시 먼저 와야 합니다. 순서가 바뀌면 부모는 자식의 종료를, 자식은 EOF를 기다리며 서로 멈춥니다.</p>
+<p>sigpipe · epipe 모드는 읽는 쪽이 없는 파이프에 씁니다.</p>
+<pre><code>close(fd[0]);               /* 읽기 끝이 하나도 남지 않는다 */
+if (ignore)
+    signal(SIGPIPE, SIG_IGN);   /* 시그널 대신 오류 값으로 받는다 */
+printf("읽는 쪽 없이 write를 시도한다\n");
+if (write(fd[1], "x", 1) == -1) {
+    printf("write 실패: %s (errno %d)\n", strerror(errno), errno);
+    return 1;
+}
+printf("이 줄은 출력되지 않는다\n");</code></pre>
+<p>sigpipe 모드에서는 <code>write</code>에서 <code>SIGPIPE</code>를 받아 그 자리에서 죽으므로 아래 줄들은 실행되지 않습니다. epipe 모드에서만 <code>SIG_IGN</code>으로 시그널을 무시해 두므로 죽지 않고 <code>write</code>가 -1과 <code>EPIPE</code>를 돌려줍니다.</p>
+
+<h3>pipemsg 실행 결과</h3>
+<pre><code>./pipemsg ok</code></pre>
+<p>자식이 15바이트를 두 번 읽습니다. 한글 4자 × 3바이트 + 공백 2 + 줄바꿈 1 = 15입니다. 부모의 "쓰기 끝을 닫고" 줄 다음에야 자식의 "read 0"이 나오는 순서를 확인합니다. 닫은 뒤에 EOF가 오고, 자식은 EOF를 보고 스스로 끝나 종료 코드가 0입니다. 두 줄이 따로 읽힌 것은 경계가 보존되어서가 아니라 부모가 0.2초 간격을 두었기 때문입니다. <code>usleep</code>을 지우면 두 줄이 <code>read</code> 한 번에 30바이트로 올 수 있습니다.</p>
+<pre><code>./pipemsg leak &amp;
+ps -o pid,ppid,stat,cmd
+ls -l /proc/$(pgrep -n pipemsg)/fd | grep pipe
+pkill pipemsg</code></pre>
+<p>leak 모드에서는 두 줄을 읽고 부모가 닫았다는 줄까지 나오지만 "read 0 → EOF" 줄이 나오지 않습니다. 오류 메시지도 없이 멈춥니다. 진단 순서는 세 단계입니다. 먼저 <code>ps</code>로 멈춘 프로세스를 찾으면 둘 다 S(잠듦) 상태입니다. 다음으로 자식의 fd 목록을 보면 3번과 4번이 같은 번호의 파이프를 가리킵니다(<code>pipe:[…]</code> 뒤의 숫자가 같으면 같은 파이프입니다). 마지막으로 권한을 보면 3번은 <code>lr-x</code>(읽기), 4번은 <code>l-wx</code>(쓰기)입니다. 범인은 4번입니다. 자식이 같은 파이프의 쓰기 끝을 아직 쥐고 있어서, 자식은 EOF를, 부모는 자식의 종료를 서로 기다리며 끝나지 않습니다.</p>
+<pre><code>./pipemsg sigpipe; echo "종료 코드 $?"
+./pipemsg epipe; echo "종료 코드 $?"
+./pipemsg cap</code></pre>
+<p>sigpipe 모드는 안내문 한 줄만 내고 끝나며 "write 실패" 줄이 없습니다. 종료 코드 141 = 128 + 13으로, <code>SIGPIPE</code>로 죽은 것입니다. epipe 모드는 죽지 않고 <code>write</code>가 -1을 돌려주어 <code>EPIPE</code>(errno 32)를 출력합니다. 같은 상황을 시그널 대신 오류 값으로 받은 것이며, 서버 프로그램은 보통 이렇게 <code>SIGPIPE</code>를 무시하고 <code>EPIPE</code>를 검사합니다. cap 모드는 아무도 읽지 않는 파이프에 계속 써서 65536바이트에서 멈추고, 그다음 <code>write</code>는 <code>EAGAIN</code>이 됩니다. 블로킹이었다면 그 자리에서 잠들었을 것입니다.</p>
+
+<h3>1부 정리</h3>
+<ul>
+<li><strong>만드는 순서</strong>: <code>pipe</code> → <code>fork</code> → 쓰지 않는 끝 <code>close</code>. <code>close</code>는 세 번입니다. 부모가 읽기 끝을 닫고, 자식이 쓰기 끝을 닫고, 부모가 다 보낸 뒤 쓰기 끝을 닫습니다.</li>
+<li><strong>끝나는 조건</strong>: 쓰기 끝 fd가 0개이면 <code>read</code>가 0(EOF)을 돌려주고, 읽기 끝이 0개이면 <code>write</code>가 <code>SIGPIPE</code>를 받습니다(무시하면 <code>EPIPE</code>).</li>
+<li><strong>기다리는 조건</strong>: 비면 <code>read</code>가, 65536바이트가 차면 <code>write</code>가 잠듭니다.</li>
+</ul>
+
+<h2>2부. dup2와 파이프라인</h2>
+<p>2부에서는 프로그램을 고치지 않고 표준 입력 · 표준 출력을 파이프나 파일로 바꿔 끼우는 <code>dup2</code>를 배우고, 셸의 <code>CMD1 | CMD2</code>를 직접 만듭니다.</p>
+
+<h3>프로그램은 파이프를 모른다</h3>
+<p><code>ls -l</code>만 실행하면 <code>ls</code>는 1번 fd에 쓰고, 1번은 터미널입니다. <code>ls -l | wc -l</code>에서도 <code>ls</code>의 코드는 한 글자도 바뀌지 않습니다. 바뀐 것은 "1번 fd가 가리키는 곳"뿐이어서, 1번은 파이프 쓰기 끝을, <code>wc</code>의 0번은 파이프 읽기 끝을 가리킵니다. <code>ls</code>는 터미널이든 파이프든 파일이든 같은 코드로 1번에 쓰고(3주차의 약속), <code>wc</code>는 <code>read(0, …)</code>이 0을 돌려줄 때까지 셉니다. 그래서 <code>wc</code>에는 EOF가 꼭 와야 합니다.</p>
+<p>파이프를 만들고 끼워 넣는 것은 <code>ls</code>도 <code>wc</code>도 아닌 셸입니다. 셸은 <code>fork</code>와 <code>exec</code> 사이에서 1번과 0번이 가리키는 곳을 바꿉니다. <code>exec</code>를 해도 열린 fd는 그대로 남으므로(10주차) <code>exec</code> 전에 바꿔 놓은 연결이 새 프로그램에도 이어집니다. 이를 위해 fd 번호를 다른 열린 파일로 바꾸는 함수가 필요하고, 그것이 <code>dup2</code>입니다.</p>
+
+<h3>dup2(oldfd, newfd): 번호를 바꿔 끼운다</h3>
+<pre><code>#include &lt;unistd.h&gt;
+
+int dup2(int oldfd, int newfd);</code></pre>
+<p>성공하면 <code>newfd</code>, 실패하면 -1을 돌려줍니다. 인자 순서를 자주 틀리므로 "oldfd를 newfd 자리에", 곧 "무엇을, 어느 자리에"로 읽습니다. 참고로 <code>dup(oldfd)</code>는 가장 작은 빈 번호로 복제합니다.</p>
+<pre><code>dup2(fd[1], STDOUT_FILENO);   close(fd[1]);</code></pre>
+<p>4번이 파이프 쓰기 끝일 때 <code>dup2(4, 1)</code>을 하면 1번이 파이프 쓰기 끝을 가리키게 되고, 원래 가리키던 터미널과의 연결은 끊어집니다. 이 뒤로 <code>printf</code>와 <code>write(1, …)</code>는 모두 파이프로 갑니다. 세 가지를 기억합니다.</p>
+<ul>
+<li><code>newfd</code>가 <code>oldfd</code>와 같은 열린 파일을 가리키게 만듭니다.</li>
+<li><code>newfd</code>가 열려 있었으면 커널이 먼저 닫고 나서 복제합니다. 이 둘은 한 번에 일어납니다.</li>
+<li><code>oldfd</code>는 그대로 남아 둘이 같은 것을 가리킵니다. 원래 번호는 직접 <code>close</code>해야 합니다. 이 <code>close</code>를 빼먹으면 쓰기 끝 fd가 하나 더 남으므로, 1부의 EOF 규칙과 다시 만나게 됩니다.</li>
+</ul>
+
+<h3>리다이렉션은 open + dup2</h3>
+<p>파일로 가든 파이프로 가든 방법은 같습니다. 원하는 열린 파일을 만들고, <code>dup2</code>로 0 · 1 · 2번 자리에 놓고, 원래 번호를 닫습니다. 자식 프로세스가 <code>fork</code> 뒤 <code>exec</code> 전에 <code>open</code> → <code>dup2</code> → <code>close</code>를 하는 것입니다. 이 작업을 부모인 셸에서 하면 셸 자신의 출력이 파일로 가 버리므로 반드시 자식에서 합니다.</p>
+<table>
+<thead><tr><th>셸 문법</th><th>자식 프로세스가 exec 전에 하는 일</th><th>결과</th></tr></thead>
+<tbody>
+<tr><td><code>cmd &gt; FILE</code></td><td><code>fd = open(FILE, O_WRONLY|O_CREAT|O_TRUNC, 0644); dup2(fd, 1); close(fd);</code></td><td>표준 출력이 파일로(덮어씀)</td></tr>
+<tr><td><code>cmd &gt;&gt; FILE</code></td><td><code>fd = open(FILE, O_WRONLY|O_CREAT|O_APPEND, 0644); dup2(fd, 1); close(fd);</code></td><td>표준 출력이 파일 끝에 붙음</td></tr>
+<tr><td><code>cmd &lt; FILE</code></td><td><code>fd = open(FILE, O_RDONLY); dup2(fd, 0); close(fd);</code></td><td>표준 입력이 파일에서</td></tr>
+<tr><td><code>cmd 2&gt; FILE</code></td><td><code>fd = open(FILE, O_WRONLY|O_CREAT|O_TRUNC, 0644); dup2(fd, 2); close(fd);</code></td><td>표준 오류만 파일로</td></tr>
+<tr><td><code>cmd 2&gt;&amp;1</code></td><td><code>dup2(1, 2);</code></td><td>2번이 1번과 같은 곳으로</td></tr>
+</tbody>
+</table>
+
+<h3>파이프라인 조립: 프로세스 셋, 파이프 하나</h3>
+<p><code>ls | wc</code>에는 부모(셸)와 자식 둘, 그리고 파이프 하나가 등장합니다. 순서는 <code>pipe</code> → <code>fork</code> → (자식) <code>dup2</code> → <code>close</code> → <code>exec</code>, (부모) <code>close</code> → <code>wait</code>입니다.</p>
+<ol>
+<li>부모가 <code>pipe</code>를 만듭니다.</li>
+<li><code>fork</code>를 두 번 합니다. 이 시점에 세 프로세스가 모두 3번과 4번을 갖고, 끝점은 여섯 개입니다.</li>
+<li>왼쪽 자식은 4를 1 자리에, 오른쪽 자식은 3을 0 자리에 놓고, 둘 다 3과 4를 닫습니다.</li>
+<li>자식들은 <code>exec</code>합니다.</li>
+<li>부모도 3과 4를 닫고 둘을 <code>wait</code>합니다.</li>
+</ol>
+<p>결과적으로 남은 쓰기 끝 fd는 <code>ls</code>의 1번 하나, 남은 읽기 끝 fd는 <code>wc</code>의 0번 하나입니다. 그래서 <code>ls</code>가 끝나 1번이 닫히면 쓰기 끝 fd가 0개가 되고, <code>wc</code>의 <code>read</code>가 0(EOF)을 받아 결과를 출력하고 끝납니다.</p>
+
+<h3>닫기 장부: 누가 무엇을 닫아야 하나</h3>
+<p>파이프 하나에 <code>close</code>는 여섯 번입니다. 프로세스마다 읽기 끝과 쓰기 끝을 하나씩 확인합니다.</p>
+<table>
+<thead><tr><th>프로세스</th><th>fd[0] 읽기 끝</th><th>fd[1] 쓰기 끝</th><th>닫지 않으면</th></tr></thead>
+<tbody>
+<tr><td>CMD1 (왼쪽 자식)</td><td>닫는다</td><td><code>dup2(fd[1], 1)</code> 뒤 닫는다</td><td>읽기 끝이 남는다 → CMD2가 먼저 끝나도 CMD1이 <code>SIGPIPE</code>를 받지 못한다</td></tr>
+<tr><td>CMD2 (오른쪽 자식)</td><td><code>dup2(fd[0], 0)</code> 뒤 닫는다</td><td>닫는다</td><td>쓰기 끝이 남는다 → 자기 자신 때문에 EOF가 오지 않는다(1부 leak과 같다)</td></tr>
+<tr><td>부모</td><td>닫는다</td><td>닫는다</td><td>쓰기 끝이 남는다 → CMD2가 EOF를 못 받고 부모의 <code>wait</code>도 끝나지 않는다(pipe2의 <code>-k</code>)</td></tr>
+</tbody>
+</table>
+<p>가장 흔한 실수는 셋째 줄입니다. 부모는 파이프를 쓰지도 않으니 닫는 것을 잊기 쉽습니다. 또한 <code>exec</code>를 해도 fd는 남으므로, <code>exec</code> 전에 닫지 않은 fd는 <code>ls</code>와 <code>wc</code> 안에서도 열린 채로 있습니다. 파이프가 N개이면 프로세스마다 2N개를 모두 살펴야 합니다.</p>
+
+<h3>strace로 본 bash의 ls | wc -l</h3>
+<p>이 그림이 실제와 같은지 bash 5.2를 strace로 확인한 결과입니다. 관련 없는 <code>close</code>와 주소 인자는 줄였고, 왼쪽 숫자는 PID입니다.</p>
+<pre><code>$ strace -f -e trace=pipe2,clone,dup3,close,execve \
+    bash -c "ls | wc -l"
+178  pipe2([3, 4], 0)                         = 0
+178  clone(... SIGCHLD ...)                   = 179
+178  close(4)                                 = 0
+178  clone(... SIGCHLD ...)                   = 180
+178  close(3)                                 = 0
+179  close(3)                                 = 0
+179  dup3(4, 1, 0)                            = 1
+179  close(4)                                 = 0
+180  dup3(3, 0, 0)                            = 0
+180  close(3)                                 = 0
+179  execve("/usr/bin/ls", ["ls"], ...)       = 0
+180  execve("/usr/bin/wc", ["wc", "-l"], ...) = 0</code></pre>
+<p><code>pipe2</code>와 <code>clone</code>은 <code>pipe</code>와 <code>fork</code>가 실제로 부르는 시스템 호출 이름이고, 이 컴퓨터(aarch64)에서 <code>dup2</code>는 <code>dup3</code>으로 구현됩니다. 순서는 앞의 조립 순서와 같습니다. 179번은 <code>dup3(4, 1)</code> 뒤 <code>ls</code>를, 180번은 <code>dup3(3, 0)</code> 뒤 <code>wc</code>를 실행합니다. 180번에 <code>close(4)</code>가 없는 것은 bash의 요령 때문입니다. bash는 첫 <code>fork</code> 직후 4번을 닫으므로 둘째 자식은 쓰기 끝을 아예 물려받지 않습니다.</p>
+
+<h3>yes | head -2: 뒤쪽이 먼저 끝나면</h3>
+<p><code>yes</code>는 "y" 줄을 끝없이 쓰는데도 이 파이프라인은 끝납니다. <code>head</code>가 두 줄을 읽고 <code>exit(0)</code>하면 읽기 끝 fd가 0개가 되고, <code>yes</code>의 다음 <code>write</code>가 <code>SIGPIPE</code>를 받아 <code>yes</code>가 시그널 13으로 종료합니다. 받는 쪽이 없어지면 보내는 쪽도 끝나므로 무한 루프가 정리됩니다.</p>
+<pre><code>yes | head -2; echo "${PIPESTATUS[@]}"</code></pre>
+<p>파이프라인의 <code>$?</code>는 마지막 명령의 값입니다. <code>yes</code>가 시그널로 죽어도 <code>$?</code>는 <code>head</code>의 0입니다. 앞쪽 상태를 보려면 bash의 <code>${PIPESTATUS[@]}</code>를 쓰며 여기서는 <code>141 0</code>이 나옵니다. <code>set -o pipefail</code>을 켜면 <code>$?</code>가 141이 됩니다.</p>
+
+<h3>예제 pipe2</h3>
+<p><a href="#ex=pipe2">pipe2</a>는 셸의 <code>CMD1 | CMD2 &gt; FILE</code>을 <code>pipe</code> · <code>fork</code> · <code>dup2</code> · <code>exec</code>로 만든 프로그램입니다. 사용법은 <code>./pipe2 [-k] [-o FILE] CMD1 [ARG...] -- CMD2 [ARG...]</code>입니다. <code>--</code>가 세로 막대 자리입니다(진짜 세로 막대를 쓰면 셸이 가로챕니다). <code>-o</code>는 <code>&gt; FILE</code>이고, <code>-k</code>는 부모가 쓰기 끝을 닫지 않게 하는 실험용 옵션입니다.</p>
+<p>부모는 argv를 <code>--</code>에서 둘로 자르고, <code>pipe</code>를 만들고, <code>fork</code>를 두 번 한 뒤 <code>close(fd[0])</code> · <code>close(fd[1])</code>을 하고 두 자식을 <code>waitpid</code>로 거두어 마지막 명령의 상태로 종료합니다. 부모의 <code>close</code> 두 번이 <code>waitpid</code>보다 먼저여야 합니다. 순서가 바뀌면 CMD2가 EOF를 못 받아 <code>waitpid</code>가 끝나지 않습니다.</p>
+<p>왼쪽 자식은 표준 출력을 파이프에 연결합니다.</p>
+<pre><code>if (p1 == 0) {                      /* 왼쪽 명령: 표준 출력 → 파이프 */
+    dup2(fd[1], STDOUT_FILENO);
+    close(fd[0]);
+    close(fd[1]);                   /* 1번이 대신하므로 닫는다 */
+    execvp(left[0], left);
+    perror(left[0]);
+    _exit(127);
+}</code></pre>
+<p>쓰기 끝을 1번 자리에 놓고 원래 번호 둘을 닫습니다. 1번이 쓰기 끝을 대신 가리키므로 <code>fd[1]</code>을 닫아도 연결은 유지되고, 실행될 프로그램에 필요 없는 fd를 넘기지 않게 됩니다. <code>execvp</code>는 성공하면 돌아오지 않고, 실패하면 <code>perror</code> 뒤 <code>_exit(127)</code>로 끝냅니다(10주차 관례).</p>
+<p>오른쪽 자식은 표준 입력을 파이프에 연결하고, <code>-o</code>가 있으면 표준 출력을 파일로 돌립니다.</p>
+<pre><code>if (p2 == 0) {                    /* 오른쪽 명령: 표준 입력 ← 파이프 */
+    dup2(fd[0], STDIN_FILENO);
+    close(fd[0]);
+    close(fd[1]);
+    if (out != NULL) {              /* &gt; FILE: 표준 출력을 파일로 */
+        int o = open(out, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        ...
+        dup2(o, STDOUT_FILENO);
+        close(o);
+    }
+    execvp(right[0], right);
+    ...
+}</code></pre>
+<p>여기서 <code>close(fd[1])</code>이 닫기 장부의 "CMD2 · 쓰기 끝" 칸입니다. 이 줄을 빼면 자기 때문에 EOF가 오지 않습니다. <code>-o FILE</code> 부분은 <code>open</code>한 fd를 1번 자리에 놓는 것으로, 리다이렉션 표의 첫 줄과 같습니다. 이 명령은 0번은 파이프, 1번은 파일인 채로 실행됩니다.</p>
+<p>부모의 마지막 부분은 짧지만 2부에서 가장 중요합니다.</p>
+<pre><code>close(fd[0]);                       /* 부모는 파이프를 쓰지 않는다 */
+if (!keep)
+    close(fd[1]);                   /* 안 닫으면 CMD2에 EOF가 안 온다 */
+report(left[0], p1);
+return report(right[0], p2);        /* 마지막 명령의 상태로 끝난다 */</code></pre>
+<p>부모는 파이프를 만들기만 하고 쓰지 않으므로 둘 다 닫습니다. <code>-k</code>를 주면 <code>close(fd[1])</code>을 건너뛰어 쓰기 끝 fd가 부모에게 하나 남습니다. <code>report</code>는 <code>waitpid</code>로 자식을 거두고 상태를 출력하며, 셸처럼 마지막 명령의 상태가 프로그램의 종료 코드가 됩니다.</p>
+
+<h3>pipe2 실행 결과</h3>
+<pre><code>./pipe2 ls -l -- wc -l
+ls -l | wc -l
+./pipe2 -o out.txt cat /etc/passwd -- grep root
+cat out.txt</code></pre>
+<p>직접 만든 파이프라인과 셸의 <code>|</code>가 같은 숫자를 냅니다. <code>[pipe2]</code>로 시작하는 보고 줄은 표준 오류(2번)로 나가므로 파이프에도 파일에도 섞이지 않습니다. <code>-o</code>를 준 실행에서는 <code>grep</code>의 출력이 화면에 없고 <code>out.txt</code>에 있습니다.</p>
+<pre><code>./pipe2 ls -l /proc/self/fd -- cat
+./pipe2 true -- ls -l /proc/self/fd</code></pre>
+<p><code>/proc/self</code>는 그 경로를 여는 프로세스 자신을 가리키므로 자식의 fd 테이블을 직접 볼 수 있습니다. <code>ls</code>를 왼쪽에 두면 1번이 파이프이고 권한이 <code>l-wx</code>(쓰기 전용)입니다. <code>dup2(fd[1], 1)</code>의 결과입니다. 오른쪽에 두면 0번이 파이프이고 <code>lr-x</code>(읽기 전용)이며 <code>dup2(fd[0], 0)</code>의 결과입니다. 그 밖에는 0 · 1 · 2와 <code>ls</code>가 <code>/proc/…/fd</code>를 읽으려고 연 3번뿐입니다. 파이프의 원래 fd는 <code>exec</code> 전에 닫혔습니다.</p>
+<pre><code>./pipe2 yes -- head -2; echo "종료 코드 $?"
+./pipe2 nosuch -- wc -l; echo "종료 코드 $?"
+timeout 3 ./pipe2 -k ls -- wc -l; echo "종료 코드 $?"</code></pre>
+<p>첫째 실행에서 <code>head</code>가 끝나자 <code>yes</code>는 시그널 13으로 끝나고 전체 상태는 <code>head</code>의 0입니다. 둘째 실행의 없는 명령은 <code>exec</code> 실패로 127이고, <code>wc</code>는 바로 EOF를 받아 0줄을 셉니다. 셋째 <code>-k</code> 실행에서는 <code>ls</code>의 보고는 나오지만 <code>wc</code>의 숫자가 끝내 나오지 않습니다. <code>ls</code>는 끝났고 <code>wc</code>는 자기 쓰기 끝을 닫았지만 부모 pipe2가 쓰기 끝을 쥐고 있어서 <code>wc</code>가 EOF를 못 받습니다. <code>timeout</code>이 3초 뒤 그룹 전체에 <code>SIGTERM</code>을 보내 끝냈고 그 표시가 124입니다. 닫기 장부의 셋째 줄이 실제로 일어난 것입니다.</p>
+
+<h3>2부 정리</h3>
+<p>자식은 <code>pipe(fd)</code> → <code>fork()</code> → <code>dup2(fd[i], 0 또는 1)</code> → <code>close(fd[0])</code> · <code>close(fd[1])</code> → <code>execvp(…)</code>의 순서를 밟고, 부모는 <code>close</code> 둘 뒤에 <code>wait</code>합니다. <code>dup2(fd[1], 1)</code>은 쓰기 끝을 표준 출력 자리에, <code>dup2(fd[0], 0)</code>은 읽기 끝을 표준 입력 자리에 놓습니다. 리다이렉션도 <code>open</code>한 fd를 <code>dup2</code>로 0 · 1 · 2 자리에 놓는 같은 방법입니다. 파이프라인이 끝나지 않을 때는 다음을 점검합니다.</p>
+<ul>
+<li>자식마다 <code>dup2</code> 뒤에 <code>fd[0]</code>과 <code>fd[1]</code>을 모두 닫았는가</li>
+<li>부모가 <code>fork</code>를 마친 뒤 <code>fd[0]</code>과 <code>fd[1]</code>을 모두 닫았는가</li>
+<li>부모의 <code>close</code>가 <code>waitpid</code>보다 먼저인가</li>
+<li><code>exec</code> 실패 경로에서 <code>_exit</code>를 불렀는가</li>
+</ul>
+<p>그래도 끝나지 않으면 <code>ls -l /proc/PID/fd</code>에서 남은 pipe 쓰기 끝을 찾습니다.</p>
+
+<h2>3부. popen과 FIFO</h2>
+<p>3부는 두 질문에 답합니다. 매번 다섯 단계를 다 써야 하는가에 대한 답이 <code>popen</code>이고, 부모와 자식이 아니면 파이프를 못 쓰는가에 대한 답이 FIFO입니다.</p>
+
+<h3>popen · pclose: 다섯 단계를 한 번에</h3>
+<pre><code>#include &lt;stdio.h&gt;
+
+FILE *popen(const char *command, const char *type);
+int   pclose(FILE *stream);</code></pre>
+<p><code>popen("ls | sort", "r")</code>이 안에서 하는 일은 2부에서 직접 한 것과 같습니다. glibc 2.39에서 실측하면 <code>pipe2(O_CLOEXEC)</code> → <code>clone(CLONE_VFORK)</code>(fork 역할) → 자식의 <code>dup3(4, 1, 0)</code>(쓰기 끝을 1번에) → <code>execve("/bin/sh", ["sh", "-c", "--", cmd])</code> 순서입니다. 부모는 읽기 끝을 <code>FILE *</code>로 받아 <code>fgets(line, n, fp)</code>로 읽습니다.</p>
+<ul>
+<li><strong>"r"과 "w"</strong>: "r"은 명령의 출력을 읽고, "w"는 명령의 입력에 씁니다. 한 방향만 됩니다.</li>
+<li><strong><code>FILE *</code>를 돌려줍니다</strong>: <code>fgets</code> · <code>fprintf</code>를 쓰며, 4주차의 stdio 버퍼가 그대로 적용됩니다.</li>
+<li><strong><code>pclose</code>로 닫습니다</strong>: <code>fclose</code>가 아닙니다. <code>pclose(fp)</code>는 <code>fclose</code>에 자식에 대한 <code>wait4</code>를 더한 것으로, 자식을 기다려 종료 상태를 돌려주며 그 반환값을 <code>WEXITSTATUS</code>로 풉니다. <code>fclose</code>로 닫으면 아무도 <code>wait</code>하지 않은 자식, 곧 좀비가 남습니다.</li>
+</ul>
+<p>명령 문자열은 셸(<code>/bin/sh -c</code>)이 해석합니다. 그래서 <code>|</code>와 <code>&gt;</code>와 <code>*</code>를 쓸 수 있지만, 대신 사용자 입력을 그대로 넣으면 위험합니다.</p>
+
+<h3>system · popen · pipe + fork + exec 고르기</h3>
+<table>
+<thead><tr><th>방법</th><th>주고받는 데이터</th><th>셸</th><th>종료 상태</th><th>쓰는 곳</th></tr></thead>
+<tbody>
+<tr><td><code>system(cmd)</code></td><td>없음(터미널을 함께 쓴다)</td><td>거친다(<code>sh -c</code>)</td><td>반환값</td><td>명령을 실행만 하고 결과 코드만 볼 때</td></tr>
+<tr><td><code>popen(cmd, "r" | "w")</code></td><td>한 방향(출력 읽기 또는 입력 쓰기)</td><td>거친다(<code>sh -c</code>)</td><td><code>pclose</code>의 반환값</td><td>다른 명령의 출력을 한 번 읽어 올 때</td></tr>
+<tr><td><code>pipe</code> + <code>fork</code> + <code>dup2</code> + <code>exec</code></td><td>자유(파이프 여러 개, 양방향)</td><td>안 거친다</td><td><code>waitpid</code></td><td>셸 · 서버 · 인자에 사용자 입력이 섞일 때</td></tr>
+</tbody>
+</table>
+<p><code>system</code>과 <code>popen</code>은 셸을 거치므로, <code>popen("grep " + 사용자입력 + " file", "r")</code>처럼 명령 문자열을 조립할 때 입력이 <code>x; rm -rf ~</code>이면 셸이 세미콜론 뒤까지 그대로 실행합니다. 사용자 입력은 문자열에 붙이지 말고 <code>execvp</code>의 인자 배열로 넘깁니다. 또 <code>popen("r")</code>으로 읽으면서 같은 명령에 쓰기까지 하려면 <code>popen</code>으로는 안 되고, 파이프 두 개를 직접 만들어야 합니다.</p>
+
+<h3>FIFO: 이름이 있는 파이프</h3>
+<pre><code>#include &lt;sys/stat.h&gt;
+
+int mkfifo(const char *path, mode_t mode);</code></pre>
+<p>성공하면 0, 실패하면 -1이며 이미 있으면 <code>EEXIST</code>입니다. 셸 명령 <code>mkfifo PATH</code>도 같은 일을 합니다. FIFO를 만들면 파일 시스템에 이름이 하나 생기고, <code>ls -l</code>에서 파일 종류가 <code>p</code>로 보입니다(예: <code>prw-------</code>, 5주차의 파일 종류 문자). 크기는 늘 0이고 데이터는 커널의 파이프 버퍼에 있습니다.</p>
+<p>이름은 만나는 장소일 뿐입니다. 프로세스 A가 <code>open(path, O_WRONLY)</code>로, 프로세스 B가 <code>open(path, O_RDONLY)</code>로 같은 경로를 열면 커널 안의 같은 파이프에 연결됩니다. <code>fork</code>로 물려받지 않아도 되므로 A와 B는 서로 다른 터미널에서 따로 실행한 프로그램이어도 되고, 약속할 것은 경로 하나뿐입니다. 연결된 뒤의 규칙은 파이프와 같아서 EOF · <code>SIGPIPE</code> · 65536 · <code>PIPE_BUF</code>가 모두 그대로 적용됩니다. 이름은 <code>unlink</code>로 지웁니다.</p>
+
+<h3>FIFO open의 만남 규칙</h3>
+<p>보통의 파일 <code>open</code>은 기다리지 않지만 FIFO는 <code>open</code>이 잠들 수 있습니다. 기본(블로킹) <code>open</code>은 읽는 쪽과 쓰는 쪽이 모두 올 때까지 양쪽을 재웁니다. 둘이 "만나야" 시작됩니다.</p>
+<table>
+<thead><tr><th>open의 플래그</th><th>상대가 아직 없으면</th><th>메모</th></tr></thead>
+<tbody>
+<tr><td><code>O_RDONLY</code></td><td>쓰는 쪽이 open할 때까지 잠든다</td><td>예제 recv가 "쓰는 쪽을 기다림" 줄에서 멈춘다</td></tr>
+<tr><td><code>O_WRONLY</code></td><td>읽는 쪽이 open할 때까지 잠든다</td><td>예제 send — recv가 떠 있으면 바로 지나간다</td></tr>
+<tr><td><code>O_RDONLY | O_NONBLOCK</code></td><td>바로 성공한다</td><td><code>read</code>는 쓰는 쪽이 없으면 0을 돌려준다</td></tr>
+<tr><td><code>O_WRONLY | O_NONBLOCK</code></td><td>-1, <code>errno = ENXIO</code></td><td>받을 쪽이 없다는 것을 기다리지 않고 안다</td></tr>
+<tr><td><code>O_RDWR</code></td><td>바로 성공한다(Linux)</td><td>자신이 쓰는 쪽이기도 해서 EOF가 오지 않는다</td></tr>
+</tbody>
+</table>
+
+<h3>양방향은 파이프 두 개, 그리고 교착</h3>
+<p>파이프는 한 방향이므로 대화하려면 두 개를 만듭니다. 부모가 요청 파이프 A에 쓰고 응답 파이프 B에서 읽으며, 자식(예: <code>sort</code>, <code>bc</code>)은 A에서 읽고 B에 씁니다. 끝점은 여덟 개이고 닫을 것은 넷입니다. 이때 두 가지 교착을 조심해야 합니다.</p>
+<ul>
+<li><strong>교착 ① 순서</strong>: 부모가 <code>read(B)</code>부터, 자식이 <code>read(A)</code>부터 하면 아무도 쓰지 않아 영원히 기다립니다.</li>
+<li><strong>교착 ② 용량</strong>: 자식이 응답을 쓰다가 B가 가득 차 멈추면 자식은 A를 읽지 않게 되고, 부모는 응답을 읽지 않고 쓰기만 하다가 A도 가득 차 멈춥니다. 65536에서 양쪽이 함께 멈추는 것으로, 작은 입력에서는 잘 되다가 큰 입력에서 멈추는 전형적인 버그입니다. 이것이 <code>popen</code>으로 양방향을 하지 못하게 한 이유입니다.</li>
+</ul>
+<p>규칙은 누가 먼저 쓰고 누가 먼저 읽는지(프로토콜)를 정하고, 다 쓴 쪽은 쓰기 끝을 닫아 끝을 알리는 것입니다. 해결 방법으로는 조금씩 쓰고 읽기, 읽는 프로세스를 따로 두기, 13–14주차에 배울 다른 IPC를 쓰는 것이 있습니다.</p>
+
+<h3>예제 pipeio</h3>
+<p><a href="#ex=pipeio">pipeio</a>는 <code>popen</code>으로 명령의 출력을 읽는 모드와, FIFO로 다른 터미널의 프로세스와 만나는 모드를 가진 프로그램입니다. 사용법은 <code>./pipeio popen "COMMAND" | recv FIFO | send FIFO TEXT</code>입니다. popen 모드는 혼자 실행하고, recv와 send는 터미널 둘로 실행합니다.</p>
+<p>popen 모드는 세 줄이 전부입니다.</p>
+<pre><code>FILE *fp = popen(cmd, "r");         /* "r": 명령의 표준 출력을 읽는다 */
+...
+while (fgets(line, sizeof line, fp) != NULL)
+    printf("%2d: %s", ++count, line);
+int st = pclose(fp);              /* fclose가 아니다. 자식을 기다린다 */
+...
+printf("줄 수 %d, 명령의 종료 코드 %d\n", count, WEXITSTATUS(st));</code></pre>
+<p><code>popen</code>은 실패하면 <code>NULL</code>을 돌려줍니다. 명령이 끝나 쓰기 끝이 닫히면 EOF가 와서 <code>fgets</code>가 <code>NULL</code>을 돌려줍니다. <code>pclose</code>의 반환값은 <code>wait</code>의 상태와 같은 형식이라 <code>WEXITSTATUS</code>로 풉니다. 2부 pipe2에서 길게 쓴 조립이 여기서는 세 줄입니다.</p>
+<p>recv 모드는 FIFO를 만들고, 쓰는 쪽이 열 때까지 기다렸다가 EOF까지 읽습니다.</p>
+<pre><code>if (mkfifo(path, 0600) == -1 &amp;&amp; errno != EEXIST)
+    die("mkfifo");
+printf("[recv] %s 를 연다 (쓰는 쪽을 기다림)\n", path);
+int fd = open(path, O_RDONLY);      /* 상대가 열 때까지 여기서 멈춘다 */
+...
+while ((n = read(fd, buf, sizeof buf)) &gt; 0)
+    printf("[recv] %zd바이트: %.*s", n, (int)n, buf);
+...
+close(fd);
+unlink(path);                       /* 이름을 지운다 */</code></pre>
+<p>FIFO가 이미 있으면(<code>EEXIST</code>) 그대로 씁니다. <code>open</code>에서 쓰는 쪽이 올 때까지 멈추고, 그 뒤의 <code>read</code> 루프는 pipemsg의 자식과 같습니다. 마지막에 <code>unlink</code>로 이름을 지웁니다.</p>
+<p>send 모드는 FIFO를 만들지 않고 <code>open(path, O_WRONLY)</code>로 보통의 파일처럼 엽니다. FIFO가 없으면 <code>ENOENT</code>로 끝나고, 읽는 쪽이 없으면 기다립니다. 한 줄을 만들어 쓰는데 4096바이트 이하라 다른 쓰기와 섞이지 않습니다. <code>close</code>하면 쓰기 끝이 0개가 되어 recv가 EOF를 받습니다. recv와 send의 본문은 1부 pipemsg의 자식 · 부모와 같고, 달라진 것은 <code>pipe</code> + <code>fork</code> 대신 <code>mkfifo</code> + <code>open</code>으로 만난다는 점뿐입니다. 만남(<code>open</code>이 함께 풀린다), 데이터(<code>write</code> → <code>read</code>), 끝(<code>close</code> → EOF)의 세 단계도 그대로입니다.</p>
+
+<h3>pipeio 실행 결과</h3>
+<pre><code>./pipeio popen "ls *.c | sort -r"
+./pipeio popen "exit 3"</code></pre>
+<p>첫 명령에는 <code>*</code>와 <code>|</code>가 들어 있는데도 동작합니다. 명령 문자열을 <code>/bin/sh</code>가 해석했기 때문이며, 파이프 안의 파이프가 된 셈입니다. 줄 번호는 <code>fgets</code>로 받은 줄에 프로그램의 <code>printf</code>가 붙인 것입니다. 둘째 명령 <code>exit 3</code>은 출력이 없지만 <code>pclose</code>가 자식의 상태를 돌려주어 종료 코드 3이 나옵니다. 출력이 없어도 상태는 옵니다.</p>
+<pre><code># 터미널 1
+./pipeio recv /tmp/chan
+
+# 터미널 2
+ls -l /tmp/chan
+./pipeio send /tmp/chan hello
+ls /tmp/chan</code></pre>
+<p>recv는 첫 줄만 내고 <code>open</code>에서 멈춰 있습니다. 다른 터미널에서 <code>ls -l</code>로 보면 파일 종류가 <code>p</code>이고 크기가 0입니다. 데이터는 파일 시스템에 저장되지 않습니다. send를 실행하는 순간 양쪽 <code>open</code>이 풀리고 recv가 6바이트를 받습니다. send가 닫고 끝나자 recv가 EOF를 받고 <code>unlink</code>로 FIFO를 지웁니다. 두 프로그램은 부모 · 자식이 아니며 서로 아는 것은 <code>/tmp/chan</code>이라는 경로뿐입니다. send 대신 <code>echo hi &gt; /tmp/chan</code>으로 보내도 됩니다. 셸의 리다이렉션이 그대로 쓰기 쪽 <code>open</code>이 되기 때문입니다.</p>
+
+<h3>3부 정리: 파이프 세 가지 비교</h3>
+<table>
+<thead><tr><th></th><th>pipe</th><th>FIFO</th><th>popen</th></tr></thead>
+<tbody>
+<tr><td>만드는 법</td><td><code>pipe(fd)</code> 뒤 <code>fork</code></td><td><code>mkfifo(path)</code> 뒤 각자 <code>open</code></td><td><code>popen(cmd, "r" | "w")</code></td></tr>
+<tr><td>누구와</td><td><code>fork</code>로 이어진 프로세스</td><td>경로를 아는 모든 프로세스(권한 검사 있음)</td><td><code>popen</code>이 만든 자식(<code>sh -c</code>)</td></tr>
+<tr><td>이름</td><td>없다(fd뿐)</td><td>파일 시스템의 경로</td><td>없다(<code>FILE *</code>뿐)</td></tr>
+<tr><td>방향</td><td>한 방향(양방향은 둘)</td><td>한 방향(양방향은 둘)</td><td>한 방향(r 또는 w)</td></tr>
+<tr><td>없어지는 때</td><td>모든 fd가 닫히면</td><td>버퍼: 모든 fd가 닫히면 / 이름: <code>unlink</code>하면</td><td><code>pclose</code>하면</td></tr>
+<tr><td>예제</td><td>pipemsg · pipe2</td><td>pipeio recv · send</td><td>pipeio popen</td></tr>
+</tbody>
+</table>
+<p>셋 모두 커널의 같은 파이프 버퍼를 쓰므로 <code>read</code> · <code>write</code> · EOF · <code>SIGPIPE</code> · 65536 · <code>PIPE_BUF</code>의 규칙은 공통입니다. 고르는 기준은 이렇습니다. 다른 명령의 출력을 한 번 읽어 오면 <code>popen</code>, 내가 만든 자식과 주고받으면 <code>pipe</code>, 따로 실행된 프로그램과는 FIFO입니다.</p>
+
+<h2>마무리</h2>
+
+<h3>실습 과제: 세 예제를 넓힌다</h3>
+<ul>
+<li><strong>① pipemsg upper 모드</strong> (<code>./pipemsg upper</code>): 요청 · 응답 파이프 둘을 만듭니다. 부모가 한 줄을 보내고 쓰기 끝을 닫으면, 자식이 <code>toupper</code>로 바꿔 응답 파이프에 씁니다. 닫을 끝점 넷을 표로 적습니다.</li>
+<li><strong>② pipe2를 3단으로</strong> (<code>./pipe2 A -- B -- C</code>): 파이프 둘, 자식 셋입니다. 가운데 자식은 0번과 1번 모두에 <code>dup2</code>를 하고, 부모는 fd 넷을 모두 닫습니다. <code>ls -l /proc/self/fd -- cat -- cat</code>으로 확인합니다.</li>
+<li><strong>③ pipeio recv 서버</strong> (<code>./pipeio serve FIFO</code>): EOF를 받으면 닫고 다시 <code>open</code>해 다음 send를 기다리며, "quit" 줄을 받으면 종료합니다. send 둘을 동시에 실행해 줄이 깨지는지 관찰합니다.</li>
+</ul>
+
+<h3>IPC 지도에서 파이프의 자리</h3>
+<table>
+<thead><tr><th>방법</th><th>주고받는 것</th><th>순서 · 기다림</th><th>누구와</th></tr></thead>
+<tbody>
+<tr><td>시그널(9주차)</td><td>번호 하나(사건 통지)</td><td>없음 — 언제든 끼어든다</td><td>PID를 아는 프로세스</td></tr>
+<tr><td>공유 매핑(11주차)</td><td>메모리 그대로(복사 없음)</td><td>직접 맞춘다(race를 봤다)</td><td><code>fork</code>로 이어진 프로세스 · 같은 파일을 매핑한 프로세스</td></tr>
+<tr><td>파이프 · FIFO</td><td>바이트 스트림(복사 두 번)</td><td>커널이 맡는다(block · EOF · <code>SIGPIPE</code>)</td><td>pipe: <code>fork</code>로 이어진 프로세스 / FIFO: 경로를 아는 프로세스</td></tr>
+<tr><td>13–14주차 IPC</td><td>메시지 단위 · 공유 메모리 · 다른 컴퓨터와의 통신</td><td>방법마다 다르다</td><td>다음 시간에 비교한다</td></tr>
+</tbody>
+</table>
+<p>파이프는 복사가 두 번인 대신 순서, 기다림, 끝 알림을 커널이 맡습니다. 그래서 한쪽이 만들고 다른 쪽이 차례로 쓰는 일, 곧 필터 · 로그 · 작업 전달에 맞습니다.</p>
+
+<h2>부록. strace 사용법</h2>
+<p>strace는 프로그램이 커널에 무엇을 부탁하는지, 곧 시스템 호출을 한 줄씩 보여 주는 도구입니다. 파이프가 멈추거나 이상할 때 가장 먼저 꺼냅니다.</p>
+
+<h3>strace가 보여 주는 것</h3>
+<p>strace는 <code>ptrace(2)</code>로 대상 프로세스를 멈춰 가며 시스템 호출 경계에서 일어나는 일을 받아 적습니다. 그래서 대상이 느려집니다.</p>
+<table>
+<thead><tr><th>시작하는 법</th><th>쓰는 때</th></tr></thead>
+<tbody>
+<tr><td><code>strace CMD [ARG...]</code></td><td>프로그램을 처음부터 추적한다</td></tr>
+<tr><td><code>strace -p PID</code></td><td>이미 실행 중인(멈춰 있는) 프로세스에 붙는다</td></tr>
+<tr><td><code>strace -o FILE CMD</code></td><td>기록을 파일에 저장한다(출력이 많을 때)</td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>시스템 호출만 보입니다.</strong> <code>printf</code> · <code>strlen</code> 같은 라이브러리 함수는 보이지 않고 <code>write</code>는 보입니다.</li>
+<li><strong>출력은 stderr로 나갑니다.</strong> 프로그램의 출력과 섞이지 않게 하려면 <code>-o FILE</code>이나 <code>2&gt;</code>를 씁니다.</li>
+<li><strong>고치지 않고 봅니다.</strong> 소스도, 다시 컴파일도 필요 없으므로 <code>ls</code>나 <code>bash</code>도 볼 수 있습니다.</li>
+</ul>
+
+<h3>한 줄 읽는 법</h3>
+<table>
+<thead><tr><th>종류</th><th>출력의 모습</th><th>읽는 법</th></tr></thead>
+<tbody>
+<tr><td>보통의 줄</td><td><code>write(4, "hello pipe\n", 11)  = 11</code></td><td>이름(인자들) = 반환값</td></tr>
+<tr><td>실패한 줄</td><td><code>execve("/bin/nosuch", ...)  = -1 ENOENT (No such file or directory)</code></td><td>-1 뒤에 errno 이름과 설명</td></tr>
+<tr><td>멈춰 있는 줄</td><td><code>read(3,</code></td><td>괄호가 안 닫혔다 = 지금 이 호출에서 기다리는 중</td></tr>
+<tr><td>시그널</td><td><code>--- SIGCHLD {si_signo=SIGCHLD, si_pid=761, ...} ---</code></td><td><code>---</code> 사이: 받은 시그널</td></tr>
+<tr><td>종료</td><td><code>+++ exited with 0 +++</code> / <code>+++ killed by SIGPIPE +++</code></td><td><code>+++</code> 사이: 끝난 방식</td></tr>
+</tbody>
+</table>
+<p><code>-f</code>로 볼 때는 줄 앞의 숫자가 PID이고, <code>&lt;unfinished ...&gt;</code>와 <code>&lt;... resumed&gt;</code>는 같은 호출의 앞뒤 사이에 다른 프로세스의 줄이 끼었다는 표시입니다. 문자열 인자는 32바이트까지만 보이고 한글은 <code>\354\262\253</code>처럼 8진수로 나오며, <code>-s 200</code>으로 길이를 늘릴 수 있습니다.</p>
+
+<h3>자주 쓰는 옵션</h3>
+<table>
+<thead><tr><th>옵션</th><th>하는 일</th><th>파이프에서의 쓰임</th></tr></thead>
+<tbody>
+<tr><td><code>-f</code></td><td><code>fork</code> · <code>clone</code>으로 생긴 자식도 따라간다</td><td>필수. 없으면 부모의 호출만 보인다</td></tr>
+<tr><td><code>-e trace=a,b,c</code></td><td>적은 이름의 호출만 보여 준다</td><td>로더와 libc가 부르는 수십 줄을 걸러 낸다</td></tr>
+<tr><td><code>-o FILE</code></td><td>기록을 FILE에 쓴다</td><td>프로그램의 출력과 섞이지 않는다</td></tr>
+<tr><td><code>-p PID</code></td><td>실행 중인 프로세스에 붙는다</td><td>멈춘 프로세스가 어느 호출에 있는지 본다</td></tr>
+<tr><td><code>-y</code></td><td>fd 옆에 대상을 붙인다: <code>3&lt;pipe:[123]&gt;</code></td><td>어느 fd가 어느 파이프인지 바로 보인다</td></tr>
+<tr><td><code>-c</code></td><td>호출별 횟수 · 오류 수 · 시간을 표로</td><td><code>close</code>를 몇 번 했는지 센다</td></tr>
+<tr><td><code>-tt</code>, <code>-T</code></td><td>시각(마이크로초) · 호출에 걸린 시간</td><td>어디서 오래 기다렸는지 본다</td></tr>
+<tr><td><code>-s N</code></td><td>문자열을 N바이트까지 보여 준다(기본 32)</td><td>주고받은 내용을 더 길게 본다</td></tr>
+</tbody>
+</table>
+<p>파이프를 볼 때의 기본형은 다음과 같습니다.</p>
+<pre><code>strace -f -e trace=pipe2,dup3,close,clone,execve,wait4 -o t.txt ./prog</code></pre>
+
+<h3>예제에 적용해 보기</h3>
+<pre><code>strace -e trace=pipe2,read,write,close ./pipe_basic &gt; /dev/null</code></pre>
+<p>pipe_basic을 추적하면 맨 위 세 줄은 로더가 <code>libc.so</code>를 여는 과정이고, 그 아래가 소스와 한 줄씩 대응합니다. <code>pipe</code> → <code>write</code> → <code>close</code> → <code>read</code> 11 → <code>read</code> 0 → <code>close</code>의 순서입니다. <code>read(3, "", 64) = 0</code> 줄이 EOF입니다. <code>printf</code>와 <code>fwrite</code>의 출력은 모였다가 끝날 때 <code>write(1, …, 32)</code> 한 번으로 나갑니다.</p>
+<p><code>-y</code>를 붙이면 3번과 4번의 꺾쇠 안 <code>pipe:[번호]</code>가 같아서 한 파이프의 양 끝임이 바로 보이고, <code>&gt; /dev/null</code>로 돌린 1번은 <code>1&lt;/dev/null&gt;</code>로 보입니다. <code>ls -l /proc/PID/fd</code>의 정보를 호출마다 붙여 주는 셈입니다.</p>
+<p><code>-f -o</code>로 pipe2를 추적하면 줄 앞의 숫자가 PID여서 부모와 두 자식의 호출이 함께 보입니다. 왼쪽 자식의 <code>dup3(4, 1)</code>은 쓰기 끝을 1번에, 오른쪽 자식의 <code>dup3(3, 0)</code>은 읽기 끝을 0번에 놓은 것입니다. <code>-f</code>가 없으면 부모만 보입니다.</p>
+<pre><code>./pipemsg leak &gt; /dev/null &amp;
+timeout 2 strace -p $(pgrep -n pipemsg)
+pkill pipemsg</code></pre>
+<p>leak으로 멈춘 자식에 <code>-p</code>로 붙으면 <code>read(3,</code>에서 괄호가 닫히지 않은 채 멈춰 있습니다. 자식이 3번에서 <code>read</code>를 기다리는 중이라는 뜻입니다. 3번이 무엇인지는 <code>ls -l /proc/PID/fd</code>로 보고, 같은 파이프의 쓰기 끝을 누가 쥐었는지 찾습니다. 붙었다 떼도 안전합니다. Ctrl-C나 <code>timeout</code>으로 strace만 끝나고 대상은 계속 실행됩니다.</p>
+<p><code>-c</code>로 pipe2를 세면 <code>pipe2</code> 1번, <code>clone</code> 2번, <code>dup3</code> 2번으로 파이프 하나, 자식 둘, 바꿔 끼우기 두 번이라는 그림과 숫자가 맞습니다. <code>close</code>는 21번인데, 우리 코드의 6번에 로더 · <code>ls</code> · <code>wc</code>가 연 파일의 <code>close</code>가 더해진 것입니다. 시간은 대부분 <code>wait4</code>에서 보냅니다. 부모가 자식을 기다린 시간입니다.</p>
+
+<h3>파이프 문제에 쓰는 세 가지 방법과 주의할 점</h3>
+<ul>
+<li><strong>끝나지 않는다</strong> — <code>strace -p PID</code>. <code>read(N,</code>에서 멈췄으면 EOF를 기다리는 것이고 쓰기 끝이 남았다는 뜻입니다. <code>wait4(</code>이면 자식을 기다리는 중이고, <code>write(N,</code>이면 파이프가 가득 찼고 읽는 쪽이 없다는 뜻입니다.</li>
+<li><strong>누가 닫지 않았나</strong> — <code>strace -f -y -e trace=pipe2,dup3,close CMD</code>. PID별로 <code>close(N&lt;pipe:[…]&gt;)</code>를 세어 닫기 장부와 비교합니다.</li>
+<li><strong>왜 실행이 안 되나</strong> — <code>strace -f -e trace=execve CMD</code>. <code>= -1 ENOENT</code>(없는 명령)나 <code>EACCES</code>(권한)가 보이고, 인자 배열이 생각대로 넘어갔는지도 보입니다.</li>
+</ul>
+<p>주의할 점은 네 가지입니다. 출력은 stderr이므로 프로그램 출력과 섞이면 <code>-o FILE</code>을 씁니다. 대상이 느려지므로 시간을 재는 실험과 함께 쓰지 않습니다. 자기 프로세스만 볼 수 있으며, Ubuntu는 기본 설정(<code>/proc/sys/kernel/yama/ptrace_scope</code>가 1이면 자기 자식만)에서 <code>-p</code>로 붙는 것도 막아 "Operation not permitted"가 나옵니다. 이때는 strace로 직접 실행하거나 <code>sudo</code>를 씁니다. 마지막으로 시스템 호출만 보이므로 변수 값과 함수 흐름은 gdb로 봅니다.</p>
+
+<h2>정리</h2>
+<ul>
+<li><code>pipe(fd)</code>는 읽기 끝 <code>fd[0]</code>과 쓰기 끝 <code>fd[1]</code>을 만듭니다. <code>pipe</code> 다음에 <code>fork</code>, 그리고 각자 쓰지 않는 끝을 닫습니다.</li>
+<li>쓰기 끝 fd가 모두 닫혀야 <code>read</code>가 0(EOF)을 돌려줍니다. 읽기 끝 fd가 모두 닫히면 <code>write</code>는 <code>SIGPIPE</code>(무시하면 <code>EPIPE</code>)를 받습니다.</li>
+<li>비면 <code>read</code>가, 65536바이트가 차면 <code>write</code>가 잠듭니다. 4096바이트(<code>PIPE_BUF</code>) 이하의 <code>write</code>는 섞이지 않습니다.</li>
+<li><code>dup2(old, new)</code>로 파이프나 파일을 0 · 1번 자리에 놓으면 프로그램을 고치지 않고 연결을 바꿉니다. 셸의 <code>|</code>와 <code>&gt;</code>가 이것입니다.</li>
+<li><code>popen</code>은 이 과정을 한 번에 해 주고(<code>sh -c</code>를 거칩니다), FIFO는 이름으로 만나게 해 줍니다. 규칙은 모두 같습니다.</li>
+</ul>
+<p>파이프 프로그램이 오류 없이 멈춰 있다면 가장 먼저 <code>ls -l /proc/PID/fd</code>로 같은 파이프의 쓰기 끝(<code>l-wx</code>)을 누가 쥐고 있는지 봅니다.</p>
+    </article>
+    <article class="notes" id="notes-class12-02">
+      <h2 class="notes-title">양방향 파이프 · 파이프라인 · FIFO 서버</h2>
+<p>지난 시간에는 파이프의 규칙을 배웠습니다. 쓰기 끝이 모두 닫혀야 EOF가 오고, 65536바이트가 차면 <code>write</code>가 잠듭니다. 이번 시간에는 새 함수를 배우지 않습니다. 같은 규칙을 더 어려운 세 상황에 적용합니다. 서로 묻고 답할 때(1부), 명령을 셋·넷·다섯 개씩 이을 때(2부), 따로 실행된 여러 프로그램의 요청을 받을 때(3부)입니다. 이 과정에서 프로그램을 일부러 여러 번 멈추게 하고, 왜 멈췄는지 찾는 연습을 합니다. 전체를 꿰는 한 문장은 <strong>"멈췄으면 누가 누구를 기다리는지 그린다"</strong>입니다.</p>
+
+<h2>도입: 1차시에서 이어지는 질문</h2>
+
+<p>1차시에 한 문장씩만 하고 넘어간 것이 셋 있습니다. 양방향 통신은 파이프 두 개가 필요하고 교착을 조심해야 한다는 것, <code>pipe2</code> 예제는 명령 둘만 이었다는 것(파이프 하나), <code>recv</code>는 <code>send</code> 하나를 받고 끝났으며 답도 돌려주지 못했다는 것입니다. 이번 시간의 세 부는 이 셋을 하나씩 끝까지 따라갑니다. 1부에서는 끝점 여덟 개를 정리하고 교착 세 가지를 직접 만들고, 2부에서는 명령 N개를 반복문 하나로 잇고(파이프 N−1개), 3부에서는 여러 클라이언트를 계속 받으면서 각자에게 답을 돌려줍니다.</p>
+
+<h3>규칙 네 줄은 그대로, 달라지는 것은 끝점의 개수</h3>
+
+<p>규칙은 새로 생기지 않습니다. 1차시의 네 줄이 전부입니다.</p>
+
+<table>
+<thead><tr><th>호출</th><th>상황</th><th>결과</th></tr></thead>
+<tbody>
+<tr><td><code>read</code></td><td>비었고 쓰기 끝이 남아 있다</td><td>잠든다</td></tr>
+<tr><td><code>read</code></td><td>비었고 쓰기 끝이 0개다</td><td>0 (EOF)</td></tr>
+<tr><td><code>write</code></td><td>65536바이트가 찼다</td><td>잠든다</td></tr>
+<tr><td><code>write</code></td><td>읽기 끝이 0개다</td><td>SIGPIPE (무시하면 EPIPE)</td></tr>
+</tbody>
+</table>
+
+<p>달라지는 것은 끝점의 개수입니다. 파이프 하나에 프로세스 둘이면 끝점이 넷이었는데, 이번에는 여덟 개, 그리고 2N개를 다룹니다. 개수가 늘면 하나쯤 닫는 것을 잊기 쉽고, 그 하나가 프로그램을 멈춥니다. 멈춘 프로그램을 들여다볼 도구는 세 가지입니다. <code>ps</code>의 STAT 열, <code>ls -l /proc/PID/fd</code>, <code>strace -p PID</code>입니다.</p>
+
+<h3>입문 예제 pipe_two: 한 번 묻고 한 번 답한다</h3>
+
+<p><a href="#ex=pipe_two">pipe_two</a>는 가장 작은 양방향 프로그램입니다. 부모가 <code>ping</code>이라고 묻고 자식이 <code>pong</code>이라고 답하는 것이 전부이며, 교착이 없는 가장 단순한 경우입니다. 프로그램은 <code>pipe</code>를 두 번 불러 <code>req</code>(부모 → 자식)와 <code>rep</code>(자식 → 부모) 두 파이프를 만든 뒤 <code>fork</code>합니다. 그다음 자식과 부모가 하는 일은 서로 정반대입니다.</p>
+
+<pre><code>/* 자식 */
+close(req[1]);              /* 자식은 req에 쓰지 않는다 */
+close(rep[0]);              /* 자식은 rep에서 읽지 않는다 */
+n = read(req[0], buf, sizeof buf);      /* 질문이 올 때까지 잠든다 */
+...
+if (write(rep[1], "pong\n", 5) == -1)   /* 반대 방향 파이프로 답한다 */
+
+/* 부모 */
+close(req[0]);                  /* 부모는 req에서 읽지 않는다 */
+close(rep[1]);                  /* 부모는 rep에 쓰지 않는다 */
+if (write(req[1], "ping\n", 5) == -1)       /* 먼저 묻는다 */
+    perror("write");
+n = read(rep[0], buf, sizeof buf);          /* 그다음에 답을 기다린다 */</code></pre>
+
+<p>자식은 <code>req</code>의 쓰기 끝과 <code>rep</code>의 읽기 끝을 닫고, 부모는 정확히 반대쪽 둘을 닫습니다. 그리고 자식은 <code>read</code>를 먼저 하고 <code>write</code>를 하며, 부모는 <code>write</code>를 먼저 하고 <code>read</code>를 합니다. "먼저 묻고, 그다음 기다린다"는 순서가 코드에 적혀 있고, 이 순서가 어긋나지 않기 때문에 프로그램이 끝납니다. 부모의 <code>write</code>와 <code>read</code> 두 줄을 바꾸면 부모는 답을 기다리고 자식은 질문을 기다려, 둘 다 <code>read</code>에서 영원히 잠듭니다. 1부에서 이것을 직접 만듭니다.</p>
+
+<p>실행하면 첫 줄에 fd 번호 넷이 나옵니다. 3과 4가 <code>req</code> 파이프, 5와 6이 <code>rep</code> 파이프로, 0·1·2 다음의 빈 번호 넷입니다. 자식이 5바이트 <code>ping</code>을 받고 부모가 5바이트 <code>pong</code>을 받습니다. 질문과 답이 서로 다른 파이프를 지나갔고, 프로그램은 멈추지 않고 끝납니다. 당연해 보이지만, 이번 시간에는 이것이 당연하지 않게 되는 경우를 봅니다.</p>
+
+<h2>1부 양방향과 교착</h2>
+
+<p>파이프 두 개로 묻고 답하는 구조를 정리하고, 그 구조에서 양쪽이 서로를 기다리다 멈추는 교착 세 가지를 직접 만들어 본 뒤 푸는 방법을 익힙니다. 세 경우 모두 오류 메시지가 없습니다. 그냥 조용히 멈춥니다.</p>
+
+<h3>양방향은 파이프 두 개, 끝점은 여덟 개</h3>
+
+<p>파이프는 한 방향입니다. 그래서 방향이 둘이면 파이프도 둘입니다. <code>fork</code>를 하면 부모와 자식이 같은 fd를 똑같이 갖게 되므로 끝점은 파이프 2 × 끝 2 × 프로세스 2 = 8개가 됩니다. <a href="#ex=pipe_two">pipe_two</a>의 실행 결과(<code>req</code> = 3,4 · <code>rep</code> = 5,6)로 적으면 다음과 같습니다.</p>
+
+<table>
+<thead><tr><th>fd</th><th>끝점</th><th>부모</th><th>자식</th></tr></thead>
+<tbody>
+<tr><td>3</td><td>req 읽기</td><td>닫음</td><td>남김</td></tr>
+<tr><td>4</td><td>req 쓰기</td><td>남김</td><td>닫음</td></tr>
+<tr><td>5</td><td>rep 읽기</td><td>남김</td><td>닫음</td></tr>
+<tr><td>6</td><td>rep 쓰기</td><td>닫음</td><td>남김</td></tr>
+</tbody>
+</table>
+
+<p>부모는 <code>req</code>에 쓰고 <code>rep</code>에서 읽으니 4번과 5번만 필요하고, 자식은 반대로 3번과 6번만 필요합니다. 각자 "내가 쓰지 않는 끝" 둘을 닫는 것이며, 1차시의 규칙을 파이프마다 한 번씩 적용한 것입니다. 닫는 것은 모두 넷이고 부모와 자식이 서로 정반대쪽을 닫습니다. 한 가지 요령이 있습니다. <code>fd[0]</code>, <code>fd[1]</code>이라는 이름으로는 헷갈리므로 <code>req</code>·<code>rep</code>, <code>to</code>·<code>from</code>처럼 방향이 보이는 이름을 붙입니다.</p>
+
+<h3>닫기 장부: 닫지 않으면 무슨 일이 생기나</h3>
+
+<p>닫아야 할 넷 각각에 대해, 닫지 않았을 때 무슨 일이 생기는지가 중요합니다.</p>
+
+<table>
+<thead><tr><th>끝점</th><th>닫는 쪽</th><th>안 닫으면</th></tr></thead>
+<tbody>
+<tr><td>req 쓰기 끝 (자식의 4번)</td><td>자식</td><td>부모가 다 묻고 close해도 자식의 read가 0을 받지 못한다 → 자식이 끝나지 않는다 (1차시의 leak)</td></tr>
+<tr><td>req 읽기 끝 (부모의 3번)</td><td>부모</td><td>자식이 죽어도 부모의 write가 SIGPIPE를 받지 못한다 → 가득 차면 영원히 잠든다</td></tr>
+<tr><td>rep 쓰기 끝 (부모의 6번)</td><td>부모</td><td>자식이 죽어도 부모의 read가 0을 받지 못한다 → 부모가 끝나지 않는다</td></tr>
+<tr><td>rep 읽기 끝 (자식의 5번)</td><td>자식</td><td>부모가 죽어도 자식의 write가 SIGPIPE를 받지 못한다 → 자식이 남는다</td></tr>
+</tbody>
+</table>
+
+<p>규칙은 하나입니다. EOF는 "그 파이프의 쓰기 끝이 0개"일 때, SIGPIPE는 "그 파이프의 읽기 끝이 0개"일 때 오며, <strong>파이프마다 따로 셉니다.</strong> 쓰기 끝을 잊으면 "끝나지 않는다"가 되고, 읽기 끝을 잊으면 "상대가 죽은 것을 모른다"가 됩니다. 읽기 끝 두 줄은 정상 동작할 때는 티가 나지 않고 상대가 비정상으로 죽은 날에야 프로그램이 멈추므로 더 찾기 어렵습니다.</p>
+
+<h3>대화 규약: 차례 · 경계 · 끝</h3>
+
+<p>끝점을 정확히 닫아도 양방향 프로그램은 멈출 수 있습니다. 두 프로그램이 대화하는 방법을 약속하지 않았기 때문입니다. 이 약속을 규약(프로토콜)이라고 합니다. 커널은 바이트만 옮길 뿐이고, 그 뜻은 두 프로그램이 정합니다. 정할 것은 셋입니다.</p>
+
+<ul>
+<li><strong>차례</strong> — 누가 먼저 말하는가. 한쪽은 write → read, 다른 쪽은 read → write여야 합니다. 둘 다 read부터 하면 영원히 기다립니다.</li>
+<li><strong>경계</strong> — 한 마디는 어디까지인가. 파이프는 바이트 스트림이라 write 두 번이 read 한 번에 올 수 있습니다. 줄바꿈으로 끝내기, 길이를 먼저 보내기, 고정 길이로 정하기 중에서 고릅니다.</li>
+<li><strong>끝</strong> — 대화는 어떻게 끝나는가. 묻는 쪽이 쓰기 끝을 닫으면 답하는 쪽이 EOF를 보고 끝냅니다. 또는 "종료" 메시지를 따로 정합니다.</li>
+</ul>
+
+<p>예제 <a href="#ex=pipetalk">pipetalk</a>의 규약은 이렇습니다. 질문은 <code>"A B\n"</code>, 답은 <code>"합\n"</code>입니다. 부모가 묻고 자식이 답하되 한 번에 하나씩 합니다. 부모가 쓰기 끝을 닫으면 자식이 EOF를 보고 끝냅니다. 번갈아 하면 답을 받기 전에는 다음 질문을 보내지 않으므로 파이프 안에는 늘 메시지가 하나뿐이고, 그래서 read 한 번에 메시지 하나가 옵니다. 이 약속을 지키지 않으면 아래의 교착이 됩니다.</p>
+
+<h3>교착 ①: 둘 다 read부터 한다</h3>
+
+<p>부모가 질문을 보내기 전에 <code>read</code>부터 합니다. 자식도 질문을 기다리며 <code>read</code>를 하고 있습니다. 부모는 자식의 답을 기다리고 자식은 부모의 질문을 기다립니다. 이렇게 서로가 상대의 다음 행동을 기다리는 고리가 <strong>교착(deadlock)</strong>입니다. "기다린다" 화살표가 한 바퀴 돌면 교착입니다.</p>
+
+<p>이때 두 파이프는 비어 있고 쓰기 끝은 모두 열려 있습니다. 그래서 EOF도 오지 않습니다. 커널은 두 프로그램의 약속을 모르고, 쓰기 끝이 열려 있으니 "언젠가 누가 쓸 것"인 정상 상태로 봅니다. 오류도 없고 CPU도 쓰지 않으며, 그냥 끝나지 않습니다. 진단은 다음과 같이 합니다.</p>
+
+<pre><code>ps -o pid,ppid,stat,cmd     →  둘 다 S (잠듦)
+strace -p PID               →  둘 다 read( 에서 괄호가 닫히지 않은 채 멈춤</code></pre>
+
+<p>푸는 법은 한쪽이 먼저 쓰도록 차례를 정하는 것입니다.</p>
+
+<h3>교착 ②: 쓰기만 하면 양쪽 파이프가 찬다</h3>
+
+<p>둘째 교착은 차례를 지켜도 생깁니다. 부모가 큰 데이터를 자식에게 보내고, 자식은 받은 것을 그대로 돌려보냅니다(메아리). 부모는 다 보낸 뒤에 읽을 생각이라 아직 <code>read(rep)</code>를 부르지 않았습니다. 자식이 돌려보낸 데이터는 <code>rep</code> 파이프에 쌓이고, 부모가 읽지 않으니 65536바이트에서 <code>rep</code>가 가득 차 자식이 <code>write</code>에서 잠듭니다. 자식이 잠들었으니 <code>req</code>를 읽을 프로세스가 없고, <code>req</code>도 65536바이트에서 가득 차 부모가 <code>write</code>에서 잠듭니다. 부모는 자식이 <code>req</code>를 비워 주기를, 자식은 부모가 <code>rep</code>를 비워 주기를 기다립니다. 또 고리입니다.</p>
+
+<p>멈추는 지점은 대략 <code>rep</code> 65536 + 자식이 손에 든 4096 + <code>req</code> 65536 = 135168바이트입니다(Linux 기본 용량으로 계산한 값). 1차시에 직접 잰 65536이라는 숫자가 여기서 한계가 됩니다.</p>
+
+<p>이 교착이 위험한 이유는 용량이 잘못을 숨기기 때문입니다. 13만 바이트까지는 버퍼가 받아 줘서 잘못된 순서가 드러나지 않습니다. 작은 입력으로 테스트하면 통과하고, 큰 입력을 만난 날 오류 없이 멈춥니다. <code>popen</code>으로 양방향을 하지 못하는 이유도 이것입니다.</p>
+
+<h3>교착 ③: 답을 썼는데 가지 않는다 — stdio 버퍼</h3>
+
+<p>셋째 교착은 가장 찾기 어렵습니다. 차례도 맞고 데이터도 작은데 멈춥니다. 자식이 답을 <code>printf</code>나 <code>fprintf</code>로 썼기 때문입니다. 4주차에 배운 대로 stdio는 출력을 바로 내보내지 않고 버퍼에 모으며, 내보내는 때는 <code>stdout</code>이 가리키는 곳에 따라 다릅니다.</p>
+
+<table>
+<thead><tr><th>stdout이 가리키는 곳</th><th>버퍼링</th><th>실제 write가 일어나는 때</th></tr></thead>
+<tbody>
+<tr><td>터미널</td><td>줄 버퍼</td><td>줄바꿈을 만날 때마다</td></tr>
+<tr><td>파이프 · 파일</td><td>전체 버퍼</td><td>버퍼가 찰 때 · fflush · fclose · 정상 종료</td></tr>
+<tr><td>(참고) stderr</td><td>버퍼 없음</td><td>즉시</td></tr>
+</tbody>
+</table>
+
+<p>자식이 <code>fprintf(fp, "3\n")</code>로 답을 쓰면, 자식은 답을 썼다고 생각하고 다음 질문을 기다립니다. 그런데 답은 커널의 파이프가 아니라 자식의 메모리 안 stdio 버퍼에 있고, <code>rep</code> 파이프는 비어 있습니다. 부모는 <code>read</code>에서 답을 기다립니다. 고리입니다. 고치는 방법은 셋입니다.</p>
+
+<ul>
+<li>답 한 줄마다 <code>fflush(fp)</code>를 부른다.</li>
+<li><code>setvbuf(fp, NULL, _IOLBF, 0)</code>으로 줄 버퍼로 바꾼다.</li>
+<li>stdio를 쓰지 않고 <code>write</code>를 직접 부른다.</li>
+</ul>
+
+<p>이 문제가 고약한 이유는 터미널에서 혼자 실행하면 줄 버퍼라서 잘 된다는 것입니다. 파이프에 연결하는 순간 멈춥니다. 또 내가 만든 프로그램이 아니라 <code>exec</code>한 남의 필터가 이렇게 버퍼링한다면 밖에서 고치기 어렵습니다.</p>
+
+<h3>교착을 푸는 세 가지 방법</h3>
+
+<p>세 교착의 공통점은 기다림의 고리였습니다. 푸는 방법의 공통 원리는 고리에서 화살표 하나를 끊는 것입니다.</p>
+
+<table>
+<thead><tr><th>방법</th><th>내용</th><th>맞는 곳</th></tr></thead>
+<tbody>
+<tr><td>① 번갈아 한다</td><td>한 메시지를 쓰고, 그 답을 읽은 뒤 다음 메시지를 쓴다. 메시지는 파이프 용량보다 작게 하고 답마다 fflush한다.</td><td>질문–답 구조</td></tr>
+<tr><td>② 쓰는 프로세스를 따로</td><td>fork를 한 번 더 해서 하나는 쓰기만, 하나는 읽기만 한다. 서로 기다리지 않는다. 셸의 파이프라인이 큰 데이터에도 멈추지 않는 것과 같은 원리다.</td><td>큰 데이터 흘려보내기</td></tr>
+<tr><td>③ 기다리지 않는 fd</td><td><code>O_NONBLOCK</code> + <code>poll(2)</code>로 지금 읽을 수 있는 쪽과 쓸 수 있는 쪽을 골라 처리한다. 프로세스 하나로 되지만 코드가 길어진다.</td><td>이번 시간에는 이름만</td></tr>
+</tbody>
+</table>
+
+<p>예제는 ①(<code>pipetalk ask</code>)과 ②(<code>pipetalk fix</code>)를 씁니다. ③은 과제 ①의 선택 항목입니다.</p>
+
+<h3>예제 pipetalk: 다섯 모드</h3>
+
+<p><a href="#ex=pipetalk">pipetalk</a>에서는 부모가 덧셈 문제를 내고 자식이 답합니다. 그리고 일부러 세 번 멈춰 봅니다. 사용법은 <code>./pipetalk ask | both | mute | flood N | fix N</code>입니다. 멈춘 모드는 Ctrl+C로 끝내거나 다른 터미널에서 <code>pkill pipetalk</code>로 끝냅니다.</p>
+
+<table>
+<thead><tr><th>모드</th><th>자식의 역할</th><th>부모가 하는 일</th><th>결과</th></tr></thead>
+<tbody>
+<tr><td><code>ask</code></td><td>계산: "A B"를 받아 합을 답한다</td><td>질문 → 답을 세 번 되풀이</td><td>정상 종료</td></tr>
+<tr><td><code>both</code></td><td>계산</td><td>질문보다 먼저 read를 부른다</td><td>교착 ① 둘 다 read</td></tr>
+<tr><td><code>mute</code></td><td>계산, 단 fflush를 하지 않는다</td><td>ask와 같다</td><td>교착 ③ 답이 버퍼에</td></tr>
+<tr><td><code>flood N</code></td><td>메아리: 받은 대로 돌려보낸다</td><td>N바이트를 다 쓴 뒤에 읽는다</td><td>N이 크면 교착 ② 둘 다 write</td></tr>
+<tr><td><code>fix N</code></td><td>메아리</td><td>쓰는 자식을 따로 두고 자신은 읽는다</td><td>정상 종료</td></tr>
+</tbody>
+</table>
+
+<p>자식의 역할은 둘입니다. 계산 역할은 숫자 둘을 받아 합을 답하고, 메아리 역할은 <code>cat</code>처럼 받은 바이트를 그대로 돌려보냅니다. 정상 모드와 멈추는 모드의 차이는 소스에서 각각 한두 줄입니다.</p>
+
+<p><strong>spawn — 끝점 여덟 개를 넷으로.</strong> 다섯 모드 모두 <code>spawn()</code>으로 시작합니다. 앞의 끝점 표가 그대로 코드가 된 함수입니다. 파이프 둘을 <code>fork</code>보다 먼저 만들고, 자식은 둘을 닫은 뒤 역할 함수로 들어가 돌아오지 않으며, 부모는 반대쪽 둘을 닫고 남은 둘을 <code>to</code>와 <code>from</code>이라는 이름으로 돌려줍니다.</p>
+
+<pre><code>    if (pid == 0) {
+        close(req[1]);              /* 자식 ①: req의 쓰기 끝 */
+        close(rep[0]);              /* 자식 ②: rep의 읽기 끝 */
+        ...
+    }
+    close(req[0]);                  /* 부모 ①: req의 읽기 끝 */
+    close(rep[1]);                  /* 부모 ②: rep의 쓰기 끝 */
+    *to_child = req[1];
+    *from_child = rep[0];</code></pre>
+
+<p>이 <code>close</code> 네 줄이 닫기 장부의 네 줄입니다. 함수 밖에서는 <code>req</code>, <code>rep</code>, 0, 1 같은 것을 볼 필요가 없고 보낼 곳과 받을 곳만 있습니다. 참고로 부모의 <code>close(req[0])</code>을 지워도 <code>ask</code> 모드는 멈추지 않습니다. 읽기 끝을 잊은 것이라 정상 동작에서는 드러나지 않기 때문입니다.</p>
+
+<p><strong>계산하는 자식.</strong> 자식은 <code>fdopen(out, "w")</code>로 fd를 <code>FILE *</code>로 감쌉니다. 이 순간부터 stdio 버퍼가 사이에 낍니다. 질문은 <code>read</code> 루프로 받는데, 번갈아 하는 규약이라 read 한 번에 질문 하나가 옵니다. <code>read</code>가 0이면 부모가 쓰기 끝을 닫았다는 뜻(EOF)입니다.</p>
+
+<pre><code>        fprintf(fp, "%d\n", a + b); /* 아직 fp의 버퍼 안에만 있다 */
+        if (!mute)                  /* mute 모드는 다음 줄만 건너뛴다 */
+            fflush(fp);             /* 버퍼를 비워야 파이프로 나간다 */</code></pre>
+
+<p><code>fprintf</code> 직후의 답은 <code>fp</code>의 버퍼에 있고, <code>fflush</code>가 그것을 파이프로 내보냅니다. <code>mute</code> 모드는 이 한 줄만 건너뜁니다. 1차시의 leak 모드가 <code>close</code> 한 줄만 건너뛴 것과 같은 방식입니다. 루프를 나온 뒤의 <code>fclose(fp)</code>는 남은 버퍼를 비우지만, <code>mute</code>에서는 부모가 첫 답을 기다리느라 쓰기 끝을 닫지 않으므로 자식이 거기까지 가지 못합니다.</p>
+
+<p><strong>부모: 묻고, 기다린다.</strong> 정상 흐름은 질문 하나를 <code>write</code> 한 번으로 보내고 <code>read</code>로 답을 기다리는 것을 세 번 되풀이하는 것입니다. <code>both</code> 모드는 그 앞의 <code>if</code>로 들어가, 질문을 하나도 보내지 않은 채 <code>read</code>를 부르고 여기서 영원히 멈춥니다.</p>
+
+<pre><code>    if (read_first) {               /* both: 묻기 전에 답부터 기다린다 */
+        ...
+        n = read(from, buf, sizeof buf);        /* 영원히 돌아오지 않는다 */
+    }
+    for (int i = 0; i &lt; 3; i++) {
+        if (write(to, q[i], strlen(q[i])) == -1)    /* 질문 하나 = write 한 번 */
+            die("write");
+        ...
+        n = read(from, buf, sizeof buf);        /* 답이 올 때까지 잠든다 */
+        ...
+    }
+    close(to);                      /* 더 물을 것이 없다 → 자식이 EOF를 받는다 */</code></pre>
+
+<p>대화를 끝내는 것은 마지막 줄입니다. <code>to</code>를 닫으면 자식의 <code>read</code>가 0을 받고 자식이 끝납니다. 질문 셋을 먼저 다 쓰고 답 셋을 나중에 읽도록 바꾸면, 질문이 작아서 멈추지는 않지만 답 셋이 read 한 번에 붙어서 올 수 있어 경계를 직접 나눠야 합니다. 번갈아 하면 그 문제가 없습니다.</p>
+
+<p><strong>flood와 fix.</strong> 큰 데이터를 보내는 두 모드는 <code>send_all()</code>을 누가 부르느냐만 다릅니다. <code>send_all()</code>은 4096바이트씩 쓰고 32768바이트마다 진행을 표준 오류로 알립니다.</p>
+
+<pre><code>    if (fix) {                      /* fix: 쓰는 일을 다른 프로세스에 맡긴다 */
+        writer = fork();
+        ...
+        if (writer == 0) {
+            close(from);            /* 쓰는 자식은 읽지 않는다 */
+            send_all(to, total);
+            exit(0);                /* to가 닫힌다 */
+        }
+    } else {
+        send_all(to, total);        /* flood: 다 쓴 뒤에야 읽으러 간다 */
+    }
+    close(to);
+    while ((n = read(from, buf, sizeof buf)) &gt; 0)   /* 쓰는 동안에도 읽는다 (fix) */
+        got += n;</code></pre>
+
+<p><code>flood</code>에서는 <code>send_all</code>이 N바이트를 다 쓸 때까지 돌아오지 않아 그 아래의 <code>read</code> 루프에 가지 못합니다. N이 크면 여기서 멈춥니다. <code>fix</code>에서는 <code>fork</code>를 한 번 더 해서 새 자식이 쓰기를 맡고, 부모는 바로 <code>read</code> 루프로 갑니다. 이때 프로세스는 셋이며 부모는 읽기만, 쓰는 자식은 쓰기만, 메아리 자식은 옮기기만 합니다. 셸의 파이프라인과 같은 모양입니다. 닫는 것 둘도 봐야 합니다. 쓰는 자식은 <code>from</code>을 닫고, 부모는 <code>to</code>를 닫습니다. 부모가 <code>to</code>를 쥐고 있으면 메아리 자식이 EOF를 받지 못해서 부모의 <code>read</code> 루프도 끝나지 않습니다.</p>
+
+<h3>pipetalk 실행 결과</h3>
+
+<p><strong>ask.</strong> 질문 한 줄, 답 한 줄이 번갈아 나오고, 답을 받은 뒤에야 다음 질문이 나갑니다. 답이 바로바로 오는 것은 자식이 답마다 <code>fflush</code>를 했기 때문입니다. 부모가 <code>to</code>를 닫자 자식이 EOF를 보고 스스로 끝났고 종료 코드는 0입니다. 이 0은 자식이 kill이 아니라 EOF를 보고 정상으로 끝났다는 것, 곧 <code>req</code>의 쓰기 끝이 모두 닫혔다는 것을 확인해 줍니다.</p>
+
+<p><strong>both와 mute.</strong> 두 모드를 백그라운드로 실행하고 <code>ps</code>로 봅니다.</p>
+
+<pre><code>./pipetalk both &amp;
+ps -o pid,ppid,stat,command -p $(pgrep -d, pipetalk)
+pkill pipetalk
+./pipetalk mute &amp;
+ps -o pid,ppid,stat,command -p $(pgrep -d, pipetalk)
+pkill pipetalk</code></pre>
+
+<p><code>both</code>는 "먼저 읽는다" 한 줄만 나오고 조용해집니다. 프로세스가 둘이고 STAT이 둘 다 S, 곧 잠든 상태입니다. 실행 중(R)인 것이 하나도 없습니다. 이것이 교착의 겉모습입니다. <code>mute</code>는 아무 줄도 나오지 않고 <code>ps</code>는 똑같이 S, S입니다. 겉은 같지만 속이 다릅니다. <code>both</code>는 질문이 아예 가지 않았고, <code>mute</code>는 질문이 갔고 자식이 답도 썼는데 그 답이 자식의 버퍼 안에 있습니다. Linux에서는 <code>strace</code>로 이 차이를 볼 수 있습니다. <code>strace -f -e trace=read,write ./pipetalk mute</code>를 실행하면 자식이 <code>read(3, "1 2\n", 63) = 4</code>로 질문을 받은 기록은 있고 그 뒤에 <code>write</code> 기록이 없습니다.</p>
+
+<p><strong>flood와 fix.</strong></p>
+
+<pre><code>./pipetalk flood 100000
+./pipetalk flood 200000 &amp;
+ps -o pid,ppid,stat,command -p $(pgrep -d, pipetalk)
+pkill pipetalk
+./pipetalk fix 200000 2&gt;/dev/null</code></pre>
+
+<p>10만 바이트는 진행 줄이 네 번 나오고 모두 돌려받습니다. 두 파이프의 용량 안이라 순서가 틀려도 버퍼가 받아 준 것입니다. 20만 바이트는 131072 줄까지 나오고 멈춥니다. 다음 줄 163840이 나오지 않으며, 앞에서 계산한 135168 근처입니다. <code>ps</code>를 보면 둘 다 S이고, 이번에는 둘 다 <code>write</code> 안에서 잠들어 있습니다. 같은 20만 바이트를 <code>fix</code>로 보내면 끝까지 갑니다. 쓰는 프로세스가 따로 있어서 부모는 처음부터 읽었기 때문입니다. 정확한 경계는 시스템의 파이프 용량에 따라 다르므로 131072 앞뒤의 값을 직접 넣어 찾아볼 만합니다.</p>
+
+<h3>1부 정리: 멈췄으면 고리를 그린다</h3>
+
+<table>
+<thead><tr><th>증상</th><th>원인</th><th>고치는 법</th></tr></thead>
+<tbody>
+<tr><td>둘 다 read에서 잠듦 (파이프는 비어 있음)</td><td>차례 약속이 없다 ① / 답이 stdio 버퍼에 있다 ③</td><td>먼저 쓸 쪽을 정한다 / 답마다 fflush</td></tr>
+<tr><td>둘 다 write에서 잠듦 (파이프는 가득)</td><td>읽지 않고 쓰기만 했다 ②</td><td>번갈아 하거나 쓰는 프로세스를 따로 둔다</td></tr>
+<tr><td>하나만 read에서 잠듦 (상대는 이미 종료)</td><td>누가 쓰기 끝을 쥐고 있다 (1차시)</td><td>닫기 장부를 확인한다</td></tr>
+</tbody>
+</table>
+
+<p>진단 순서는 이렇습니다. 먼저 <code>ps</code>로 STAT을 보아 모두 S인지 확인합니다. 다음으로 각 프로세스가 어느 호출에서 멈췄는지 봅니다(<code>strace -p</code>). 마지막으로 "기다린다" 화살표를 그려 고리를 찾고, 고리가 보이면 화살표 하나를 끊습니다. "둘 다 read"의 두 원인은 질문이 실제로 갔는지로 구분합니다. 상대가 <code>read</code>로 질문을 받은 기록이 있는데 <code>write</code>가 없으면 버퍼 문제입니다.</p>
+
+<h2>2부 N단 파이프라인</h2>
+
+<p>셸의 <code>A | B | C | …</code>를 반복문 하나로 만듭니다. 1차시의 <code>pipe2</code>는 명령 둘을 이었는데, 이번에는 셋, 넷, 다섯 개를 잇습니다. 코드는 길어지지 않습니다. 단계가 늘어도 부모가 기억할 것은 fd 하나뿐입니다.</p>
+
+<h3>2단에서 N단으로: 프로세스 N개, 파이프 N−1개</h3>
+
+<p><code>cut -d: -f7 /etc/passwd | sort | uniq -c | head -3</code>은 프로세스 넷, 파이프 셋입니다. <code>cut</code>은 0번이 터미널이고 1번이 파이프 1, <code>sort</code>는 0번이 파이프 1이고 1번이 파이프 2, <code>uniq</code>는 0번이 파이프 2이고 1번이 파이프 3, <code>head</code>는 0번이 파이프 3이고 1번이 터미널입니다.</p>
+
+<table>
+<thead><tr><th>단계</th><th>바꿔 끼울 것</th><th>dup2</th></tr></thead>
+<tbody>
+<tr><td>첫 단계</td><td>1번 → 새 파이프의 쓰기 끝</td><td>한 번</td></tr>
+<tr><td>가운데 단계</td><td>0번 ← 앞 파이프, 1번 → 새 파이프</td><td>두 번</td></tr>
+<tr><td>마지막 단계</td><td>0번 ← 앞 파이프의 읽기 끝</td><td>한 번</td></tr>
+</tbody>
+</table>
+
+<p>새로운 것은 가운데 단계입니다. 입력도 출력도 파이프라서 <code>dup2</code>를 두 번 합니다. N = 2였던 <code>pipe2</code>에는 가운데 단계가 없었습니다. 사실 모든 단계는 "앞 파이프에서 읽고, 새 파이프에 쓴다"의 특수한 경우입니다. 첫 단계는 앞이 없고 마지막 단계는 뒤가 없을 뿐입니다. 이것을 손으로 쓰면 N이 바뀔 때마다 코드가 바뀌므로 반복문이 필요합니다.</p>
+
+<h3>반복문 하나로: 부모는 prev 하나만 들고 간다</h3>
+
+<p>2부에서 가장 중요한 내용입니다. 부모는 변수 하나 <code>prev</code>를 들고 다닙니다. <code>prev</code>는 앞 파이프의 읽기 끝이고, 처음에는 없으니 -1입니다.</p>
+
+<pre><code>prev = -1                    /* 앞 파이프의 읽기 끝 */
+for (i = 0; i &lt; N; i++) {
+    마지막 단계가 아니면 pipe(fd)
+    fork()
+    자식:  prev  → 0번
+           fd[1] → 1번
+           exec(cmd[i])
+    부모:  close(prev)
+           close(fd[1])
+           prev = fd[0]
+}
+N번 wait</code></pre>
+
+<p>한 바퀴에서 자식은 <code>prev</code>를 0번에, 새 파이프의 쓰기 끝을 1번에 끼우고 <code>exec</code>합니다. 부모는 세 줄을 합니다. 방금 자식에게 넘겨준 읽기 끝 <code>prev</code>를 닫고, 새 파이프의 쓰기 끝을 닫고, 새 파이프의 읽기 끝을 <code>prev</code>에 넣습니다. 이것이 다음 바퀴 자식의 입력이 됩니다. 단계가 몇 개든 부모가 다음 바퀴로 들고 가는 fd는 <code>prev</code> 하나뿐입니다. N이 100이어도 부모가 동시에 열어 두는 파이프 fd는 <code>prev</code>와 방금 만든 파이프의 둘, 많아야 셋입니다.</p>
+
+<p>다음은 <code>./pipeline -v ls -l /dev/fd/ -- cat -- cat</code>을 실행했을 때의 실제 번호입니다(-1은 "없음").</p>
+
+<table>
+<thead><tr><th>바퀴</th><th>새 파이프</th><th>자식의 입력</th><th>자식의 출력</th><th>바퀴 뒤 prev</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>3, 4</td><td>-1 (터미널)</td><td>4</td><td>3</td></tr>
+<tr><td>2</td><td>4, 5</td><td>3</td><td>5</td><td>4</td></tr>
+<tr><td>3</td><td>없음</td><td>4</td><td>-1 (터미널)</td><td>—</td></tr>
+</tbody>
+</table>
+
+<p>fd 번호 4가 두 번 나옵니다. 부모가 첫 바퀴에 4번을 닫았기 때문에 다음 <code>pipe()</code>가 가장 작은 빈 번호인 4를 다시 쓴 것입니다(3주차).</p>
+
+<h3>가운데 단계의 자식: dup2 두 번, close 세 번</h3>
+
+<p>둘째 바퀴의 자식을 예로 들면, <code>fork</code> 직후에는 0·1·2가 터미널이고 3번이 파이프 1의 읽기 끝(<code>prev</code>), 4번과 5번이 파이프 2의 읽기 끝(<code>fd[0]</code>)과 쓰기 끝(<code>fd[1]</code>)입니다. 자식이 할 일은 순서대로 다음과 같습니다.</p>
+
+<pre><code>① close(fd[0])   다음 단계가 쓸 읽기 끝
+② dup2(prev, 0)  →  close(prev)
+③ dup2(fd[1], 1)  →  close(fd[1])
+④ execvp(cmd[i][0], cmd[i])</code></pre>
+
+<p>새 파이프의 읽기 끝은 다음 단계의 것이지 내 것이 아니므로 쥐고 있지 않고 먼저 닫습니다. <code>dup2</code> 뒤에 원래 번호를 닫는 것은 0번(또는 1번)이 이미 같은 파이프를 가리키고 있어 원래 번호가 필요 없기 때문입니다. <code>dup2(prev, 0)</code> 뒤에 <code>close(prev)</code>를 하지 않으면 같은 파이프의 읽기 끝이 0번과 3번 두 개가 되어, <code>exec</code>한 명령이 0번을 닫아도 3번이 남고 앞 단계가 SIGPIPE를 받지 못합니다. <code>exec</code> 직전에는 0번이 파이프 1의 읽기 끝, 1번이 파이프 2의 쓰기 끝, 2번이 터미널이고 3·4·5번은 닫혀 있어야 합니다. <code>exec</code>한 명령은 0·1·2만 압니다. 3번 이상이 남아 있다면 그것이 leak입니다.</p>
+
+<h3>부모가 안 닫으면 뒤에 태어나는 자식이 물려받는다</h3>
+
+<p>1차시 <code>pipe2 -k</code>에서는 부모가 쓰기 끝을 쥐고 있어서 뒤 명령이 끝나지 않았습니다. N단에서는 문제가 더 커집니다. 부모가 첫 바퀴에 파이프 1 = (3, 4)의 쓰기 끝 4번을 닫지 않았다고 합시다. <code>fork</code>는 그 순간 부모가 가진 fd를 전부 복사하므로, 둘째 바퀴의 <code>fork</code>에서 2단계 자식이 4를 물려받고, 셋째 바퀴의 <code>fork</code>에서 3단계 자식이 4와 6을 물려받습니다. <code>echo | cat | ls</code> 모양의 파이프라인이라면 파이프 1의 쓰기 끝은 다음과 같이 퍼집니다.</p>
+
+<table>
+<thead><tr><th>프로세스</th><th>파이프 1의 쓰기 끝</th><th>상태</th></tr></thead>
+<tbody>
+<tr><td>1단계 echo</td><td>1번</td><td>정상 · 종료하면서 닫힌다</td></tr>
+<tr><td>부모</td><td>4번</td><td>leak</td></tr>
+<tr><td>2단계 cat</td><td>4번</td><td>leak · 자기가 읽는 파이프다</td></tr>
+<tr><td>3단계 ls</td><td>4번</td><td>leak</td></tr>
+</tbody>
+</table>
+
+<p><code>echo</code>가 끝나도 쓰기 끝이 셋 남으므로 2단계 <code>cat</code>은 EOF를 받지 못합니다. 특히 <code>cat</code>은 자기가 읽는 파이프의 쓰기 끝을 자기가 쥐고 있어 영원히 EOF를 받지 못합니다. 2단에서는 부모만 쥐었지만 N단에서는 뒤의 자식들도 쥔다는 것이 1차시와의 차이입니다. 부모가 반복문이 끝난 뒤에 한꺼번에 닫아도 소용이 없습니다. 그 사이에 태어난 자식들이 이미 복사본을 갖고 있고, 자식의 복사본은 부모가 닫을 수 없기 때문입니다. 교훈은 한 줄입니다. <strong>필요 없어진 fd는 다음 fork 전에 닫습니다.</strong></p>
+
+<p>찾을 때는 <code>ls -l /proc/PID/fd</code>에서 0·1·2 말고 남은 pipe를 찾습니다. 예방책으로는 <code>pipe2(fd, O_CLOEXEC)</code>가 있습니다. 이렇게 만든 fd는 <code>exec</code>할 때 저절로 닫힙니다.</p>
+
+<h3>종료 상태: 파이프라인의 값은 마지막 명령의 것</h3>
+
+<p>파이프라인에는 명령이 여럿인데 종료 코드는 하나입니다. 셸의 약속은 마지막 명령의 것을 쓴다는 것입니다.</p>
+
+<table>
+<thead><tr><th>파이프라인</th><th>단계별 종료</th><th>전체의 종료 코드</th></tr></thead>
+<tbody>
+<tr><td><code>false | cat | true</code></td><td>1 · 0 · 0</td><td>0</td></tr>
+<tr><td><code>ls | grep zzz</code></td><td>0 · 1</td><td>1</td></tr>
+<tr><td><code>yes | head -2 | wc -l</code></td><td>SIGPIPE(13) · 0 · 0</td><td>0</td></tr>
+</tbody>
+</table>
+
+<p>첫 줄에서 <code>false</code>는 1로 끝나지만 마지막 <code>true</code>가 0이라 전체는 0입니다. 앞 단계의 실패는 종료 코드에 나타나지 않습니다. 그래서 백업 스크립트에 <code>tar ... | gzip &gt; backup.gz</code>라고 쓰면 <code>tar</code>가 실패해도 스크립트는 성공으로 끝납니다. 둘째 줄은 <code>grep</code>이 마지막이고 찾지 못해 1이니 전체가 1입니다. 셋째 줄에서 <code>yes</code>는 SIGPIPE로 죽지만 전체는 0입니다. <code>head</code>가 먼저 끝나서 <code>yes</code>가 죽는 것은 파이프라인이 끝나는 정상적인 방법입니다. 시그널로 죽은 경우 셸은 128 + 번호로 보여 줍니다(141 = 128 + 13).</p>
+
+<p>bash에서 단계별 상태를 모두 보려면 <code>echo "${PIPESTATUS[@]}"</code>를 쓰고, <code>set -o pipefail</code>을 켜면 0이 아닌 마지막 상태가 전체의 값이 됩니다. 파이프라인을 만드는 부모가 할 일은 둘입니다. 자식 N개를 모두 <code>wait</code>하고(하나라도 안 거두면 좀비가 남습니다, 10주차), 마지막 자식의 상태를 자신의 종료 코드로 돌려줍니다.</p>
+
+<h3>동시에 돈다: 모두 띄운 뒤에 모두 기다린다</h3>
+
+<p>파이프라인의 명령들은 차례로 실행되지 않고 동시에 실행됩니다. <code>sleep 1</code>을 셋 이으면 3초가 아니라 1초가 걸립니다. 코드에서는 이것이 순서로 나타납니다. 옳은 순서는 <code>fork</code>를 N번 다 한 뒤에 <code>wait</code>을 N번 하는 것입니다. <code>fork</code>하고 바로 <code>wait</code>하기를 N번 되풀이하면 두 가지가 잘못됩니다. 첫째, 3초가 걸립니다. 둘째가 더 심각한데, 앞 명령의 출력이 65536바이트를 넘으면 읽어 줄 다음 명령이 아직 태어나지 않았으므로 앞 명령은 <code>write</code>에서, 부모는 <code>wait</code>에서 영원히 잠듭니다. 1부의 교착 ②와 같은 모양입니다.</p>
+
+<p>동시에 돌기 때문에 생기는 성질도 있습니다. 뒤 단계가 느리면 파이프가 차서 앞 단계가 잠들고, 그래서 속도가 저절로 맞습니다(흐름 제어). 중간 결과를 통째로 저장하지 않고 파이프 하나에 65536바이트만 있으면 됩니다. 끝나는 순서는 보통 앞에서부터지만 <code>yes | head</code>처럼 뒤가 먼저일 수도 있습니다. <code>cat 큰파일 | head -1</code>이 큰 파일을 끝까지 읽지 않는 것도, <code>head</code>가 한 줄을 받고 끝나면 <code>cat</code>이 SIGPIPE로 죽기 때문입니다.</p>
+
+<h3>예제 pipeline</h3>
+
+<p><a href="#ex=pipeline">pipeline</a>은 셸의 <code>CMD1 | CMD2 | … | CMDN</code>을 반복문 하나로 만듭니다. 사용법은 <code>./pipeline [-v] [-k] CMD [ARG...] -- CMD [ARG...] [-- ...]</code>로, 1차시 <code>pipe2</code>처럼 명령과 명령 사이를 <code>--</code>로 나누되 몇 개든 받습니다. <code>-v</code>는 바퀴마다 fd 번호를 보여 주고, <code>-k</code>는 부모가 쓰기 끝을 닫지 않게 합니다.</p>
+
+<p>전체 흐름은 이렇습니다. 부모는 인자를 <code>"--"</code>에서 잘라 <code>cmd[0] … cmd[N-1]</code>을 만들고, <code>pipe(fd)</code>(마지막 단계에서는 건너뜀) → <code>fork()</code> → <code>close(prev) · close(fd[1]) · prev = fd[0]</code>을 N번 되풀이한 뒤, <code>waitpid</code>를 N번 하고 마지막 상태를 return합니다. 자식은 <code>prev</code>·<code>fd[0]</code>·<code>fd[1]</code>을 물려받고 태어나 <code>close(fd[0]) · dup2(prev, 0) · dup2(fd[1], 1)</code>을 한 뒤 <code>execvp(cmd[i])</code>를 부르며, 실패하면 <code>perror</code> 뒤 <code>_exit(127)</code>(셸의 "명령을 찾을 수 없음" 코드, 10주차)로 끝납니다. 반복문 안의 세 줄(close · close · prev =)이 이 프로그램의 핵심입니다.</p>
+
+<p><strong>자식 run_stage.</strong> 인자는 실행할 명령, 입력으로 쓸 fd, 출력으로 쓸 fd, 닫아야 할 fd 넷이고, 없으면 -1이 옵니다.</p>
+
+<pre><code>static void run_stage(char **cmd, int in, int out, int unused)
+{
+    if (unused != -1)               /* 새 파이프의 읽기 끝: 다음 단계의 것이다 */
+        close(unused);
+    if (in != -1) {                 /* 첫 단계가 아니면 입력을 앞 파이프로 */
+        if (dup2(in, 0) == -1)
+            die("dup2");
+        close(in);                  /* 0번이 가리키니 원래 번호는 닫는다 */
+    }
+    if (out != -1) {                /* 마지막 단계가 아니면 출력을 새 파이프로 */
+        if (dup2(out, 1) == -1)
+            die("dup2");
+        close(out);
+    }
+    execvp(cmd[0], cmd);            /* 성공하면 돌아오지 않는다 */
+    ...</code></pre>
+
+<p>첫 단계는 부모의 <code>prev</code>가 처음에 -1이라 <code>in</code>이 -1로 와서 입력 부분을 건너뛰고(0번은 터미널 그대로), 마지막 단계는 <code>out</code>이 -1이라 출력 부분을 건너뜁니다. 가운데 단계는 둘 다 합니다. <code>if</code> 둘로 세 경우를 모두 처리합니다.</p>
+
+<p><strong>부모의 반복문.</strong> 앞의 뼈대가 실제 코드가 된 부분입니다.</p>
+
+<pre><code>    int prev = -1;                  /* 앞 파이프의 읽기 끝. 첫 단계는 없다 */
+    for (i = 0; i &lt; n; i++) {
+        int fd[2] = { -1, -1 };     /* 이 단계와 다음 단계를 잇는 파이프 */
+
+        if (i &lt; n - 1 &amp;&amp; pipe(fd) == -1)
+            die("pipe");
+        pid[i] = fork();
+        ...
+        if (pid[i] == 0)
+            run_stage(cmd[i], prev, fd[1], fd[0]);
+        ...
+        if (prev != -1)
+            close(prev);            /* 방금 자식에게 넘겨준 읽기 끝 */
+        if (fd[1] != -1 &amp;&amp; !keep)   /* -k는 다음 줄만 건너뛴다 */
+            close(fd[1]);
+        prev = fd[0];               /* 다음 바퀴의 입력이 된다 */
+    }</code></pre>
+
+<p>바퀴마다 <code>fd</code>를 -1, -1로 시작하므로, <code>pipe</code>를 부르지 않는 마지막 단계에서는 -1이 그대로 남습니다. 자식은 <code>run_stage</code>에 입력 <code>prev</code>, 출력 <code>fd[1]</code>, 닫을 것 <code>fd[0]</code>을 넘기고 돌아오지 않습니다. 마지막 바퀴에서는 <code>fd[0]</code>이 -1이라 <code>prev</code>도 -1이 됩니다. 따라서 반복문이 끝났을 때 부모가 열어 둔 파이프 fd는 0개이고, 반복문 뒤에 따로 닫을 것이 없습니다. <code>-k</code> 옵션은 쓰기 끝을 닫는 한 줄만 건너뜁니다.</p>
+
+<p><strong>기다리고, 마지막 것을 return.</strong> 반복문이 끝난 뒤 별도의 <code>for</code>가 <code>waitpid(pid[i], &amp;st, 0)</code>으로 자식을 차례로 기다립니다. 이 <code>for</code>가 <code>fork</code>의 반복문 밖에 있다는 것이 중요합니다. 그래서 명령들이 동시에 돕니다. 각 자식에 대해 정상 종료(<code>WIFEXITED</code>)와 시그널 종료를 구분해 표준 오류로 보고합니다. 표준 출력은 마지막 명령의 것이기 때문에 보고는 표준 오류로 나갑니다.</p>
+
+<pre><code>        last = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+    }
+    return last;                    /* 셸처럼 마지막 명령의 상태를 돌려준다 */</code></pre>
+
+<p><code>last</code>는 매번 덮어쓰므로 마지막 자식의 값이 남고, 시그널로 죽었으면 셸의 관례대로 128을 더합니다.</p>
+
+<h3>pipeline 실행 결과</h3>
+
+<p><strong>5단도 셸과 같은 결과.</strong></p>
+
+<pre><code>cut -d: -f7 /etc/passwd | sort | uniq -c | sort -rn | head -3
+./pipeline cut -d: -f7 /etc/passwd -- sort -- uniq -c -- sort -rn -- head -3</code></pre>
+
+<p><code>/etc/passwd</code>에서 일곱째 칸을 잘라 정렬하고, 세고, 많은 순으로 다시 정렬해 위 셋을 냅니다. 명령이 다섯, 파이프가 넷이고 결과 세 줄이 셸과 같습니다. 그 사이에 섞여 보이는 대괄호 줄은 프로그램이 표준 오류로 낸 단계별 보고이며(결과만 보려면 뒤에 <code>2&gt;/dev/null</code>을 붙입니다), 다섯 단계 모두 종료 코드 0입니다. 결과와 보고는 화면에서만 섞입니다. 코드는 2단일 때와 한 줄도 다르지 않고 반복문이 다섯 번 돌았을 뿐입니다.</p>
+
+<p><strong>-v: fd 번호를 따라간다.</strong></p>
+
+<pre><code>./pipeline -v ls -l /dev/fd/ -- cat -- cat</code></pre>
+
+<p>맨 위 세 줄이 앞의 표입니다. 첫 바퀴에 파이프 3,4가, 둘째 바퀴에 4,5가 생겨 4번이 다시 쓰였습니다. 첫 단계의 <code>ls -l /dev/fd/</code>는 자기 자신이 열고 있는 fd를 보여 주는데, 줄 맨 앞 글자가 p인 것이 파이프입니다. 1번 하나뿐입니다. 표준 출력이 다음 단계로 이어져 있고, 0·1·2 밖에는 파이프가 없습니다. 부모가 넘겨준 것 말고는 물려받은 것이 없다는 뜻이므로 leak이 없습니다. 목록에 보이는 3번과 4번은 파이프(p)가 아니라 디렉터리(d)로, <code>ls</code>가 목록을 읽으려고 스스로 연 것입니다. Linux에서는 <code>/dev/fd</code>가 <code>/proc/self/fd</code>로 이어져 <code>1 -&gt; pipe:[번호]</code>처럼 가리키는 대상까지 보입니다.</p>
+
+<p><strong>-k: 물려받은 쓰기 끝.</strong></p>
+
+<pre><code>./pipeline -k echo hi -- cat -- ls -l /dev/fd/ &amp;
+ps -o pid,ppid,stat,command -p $(pgrep -d, "^(pipeline|cat)$")
+pkill pipeline; pkill cat</code></pre>
+
+<p>이번에는 <code>ls</code>를 마지막 단계에 놓았습니다. 앞 단계의 출력을 읽는 자리이니 0번이 파이프인 것은 맞습니다. 그런데 4번과 6번에도 파이프가 있습니다. 부모가 닫지 않은 쓰기 끝 둘(4번이 파이프 1, 6번이 파이프 2의 쓰기 끝)을 물려받은 것입니다. 그리고 프로그램이 끝나지 않습니다. <code>[1] echo</code> 줄이 나와 <code>echo</code>는 끝났지만, <code>ps</code>를 보면 부모와 둘째 단계 <code>cat</code>이 S로 남아 있습니다. <code>cat</code>은 파이프 1의 EOF를 기다리는데 그 쓰기 끝을 부모와 <code>cat</code> 자신이 쥐고 있습니다. 앞에서 예측한 그대로입니다. 이 실행에서 <code>hi</code>가 출력되지 않는 것은, <code>echo</code>가 파이프 1에 쓰고 <code>cat</code>이 읽어 파이프 2에 썼지만 <code>ls</code>는 표준 입력을 읽지 않고 끝나 아무도 읽지 않았기 때문입니다.</p>
+
+<p><strong>종료 상태와 동시 실행.</strong></p>
+
+<pre><code>./pipeline yes -- head -2 -- wc -l
+./pipeline false -- cat -- true; echo "종료 코드 $?"
+time ./pipeline sleep 1 -- sleep 1 -- sleep 1</code></pre>
+
+<p>첫 명령에서 <code>yes</code>는 y를 끝없이 내다가, <code>head</code>가 두 줄을 받고 끝나 읽기 끝이 0개가 된 뒤의 다음 <code>write</code>에서 시그널 13(SIGPIPE)으로 죽습니다. <code>wc</code>는 2를 셉니다. 둘째 명령은 <code>false</code>가 1로 끝났지만 마지막 <code>true</code>가 0이라 전체가 0입니다. 셋째 명령은 real이 1.0초로, <code>sleep 1</code> 셋이 동시에 돌았습니다.</p>
+
+<h3>2부 정리: 닫고, 넘기고, 모두 기다린다</h3>
+
+<table>
+<thead><tr><th>N단 파이프라인에서</th><th>값</th></tr></thead>
+<tbody>
+<tr><td>프로세스</td><td>N개</td></tr>
+<tr><td>파이프</td><td>N − 1개</td></tr>
+<tr><td>부모가 받는 파이프 fd</td><td>2(N − 1)개 — 모두 닫는다</td></tr>
+<tr><td>부모가 다음 바퀴로 넘기는 fd</td><td>1개 (prev)</td></tr>
+<tr><td>자식의 dup2</td><td>첫 · 마지막 단계 1번, 가운데 2번</td></tr>
+<tr><td>wait</td><td>N번 — 반복문 밖에서</td></tr>
+<tr><td>파이프라인의 종료 코드</td><td>마지막 명령의 것</td></tr>
+</tbody>
+</table>
+
+<p>조립은 pipe → fork → 부모는 닫고 <code>prev</code>를 바꾸는 순서입니다. 기억할 것은 둘입니다. 필요 없어진 fd는 다음 fork 전에 닫습니다(안 닫으면 뒤의 자식에게 퍼집니다). 그리고 모두 띄운 뒤에 모두 기다리며, 값은 마지막 것입니다.</p>
+
+<h2>3부 FIFO 서버</h2>
+
+<p>지금까지는 모두 부모와 자식 사이였습니다. 3부는 따로 실행된 프로그램들입니다. 서버 하나가 먼저 떠 있고 클라이언트 여럿이 와서 묻습니다. 도구는 1차시의 FIFO입니다. FIFO 하나로 요청을 받고 각자에게 답을 돌려주는 작은 서버를 만들며, 계속 받기 · 섞이지 않기 · 답 돌려주기의 세 문제를 차례로 풉니다.</p>
+
+<h3>1차시 recv의 한계: 한 번 받으면 끝난다</h3>
+
+<p>1차시의 <code>recv</code>는 <code>mkfifo</code> 뒤 <code>open</code>(읽기)에서 잠들었다가, <code>send</code>가 쓰기로 열고 한 줄을 쓰면 그것을 받고, <code>send</code>가 닫자 <code>read</code>가 0(EOF)을 돌려줘 <code>unlink</code>하고 끝났습니다. 서버란 먼저 떠서 기다리고, 요청에 답하고, 다시 기다리는 프로그램입니다. 그런 서버로 쓰기에는 문제가 셋입니다.</p>
+
+<ul>
+<li><strong>문제 ① 계속 받기</strong> — 클라이언트가 닫으면 EOF가 옵니다. 끝내거나, 끝내지 않으면 0만 되풀이해서 받습니다. 쓰기 끝이 0개인 동안 <code>read</code>는 기다리지 않고 0을 바로 돌려주므로 루프가 쉬지 않고 돌아 CPU를 100% 씁니다.</li>
+<li><strong>문제 ② 섞이지 않기</strong> — 여러 클라이언트가 동시에 쓰면 요청이 뒤섞이지 않는가.</li>
+<li><strong>문제 ③ 답 돌려주기</strong> — FIFO도 한 방향입니다. 답은 어느 길로, 누구에게 가는가.</li>
+</ul>
+
+<p>EOF의 뜻은 쓰기 끝이 0개라는 것일 뿐이어서, 다음 클라이언트가 열면 다시 데이터가 옵니다. 세 문제의 답은 각각 쓰기 끝을 쥐는 것, 고정 길이 요청, 응답 FIFO입니다.</p>
+
+<h3>문제 ① 계속 받기: 서버가 쓰기 끝을 하나 쥔다</h3>
+
+<p>계속 받는 방법은 둘입니다.</p>
+
+<table>
+<thead><tr><th></th><th>방법 A: 닫고 다시 연다</th><th>방법 B: 쓰기 끝을 쥔다</th></tr></thead>
+<tbody>
+<tr><td>하는 일</td><td>read가 0 → close → <code>open(O_RDONLY)</code>에서 다음 클라이언트를 기다린다</td><td><code>in = open(fifo, O_RDONLY)</code><br><code>hold = open(fifo, O_WRONLY)</code></td></tr>
+<tr><td>성질</td><td>단순하다</td><td>쓰기 끝이 0개가 되지 않는다 → read는 EOF 대신 다음 요청까지 잠든다</td></tr>
+<tr><td>주의</td><td>close하는 순간 이미 들어와 있던 요청이 버려질 수 있다</td><td>EOF로 끝낼 수 없다. "종료 요청"을 따로 약속한다</td></tr>
+</tbody>
+</table>
+
+<p>방법 A는 1차시 과제 ③의 풀이였습니다. 닫는 순간에 이미 연결한 다른 클라이언트가 보낸 데이터가 있었다면 함께 버려진다는 점을 조심해야 합니다. 예제 <a href="#ex=fifosrv">fifosrv</a>는 방법 B를 씁니다. 서버가 자기 FIFO를 쓰기로도 한 번 열되, 쓰지는 않고 쥐고만 있습니다. 그러면 클라이언트가 모두 떠나도 쓰기 끝이 하나 남고, "쓰기 끝 fd가 0개일 때만 EOF"라는 규칙에 따라 EOF가 오지 않습니다. 1차시에는 쓰기 끝을 쥐고 있는 것이 버그였는데, 같은 규칙을 이번에는 설계로 이용하는 것입니다. 이 두 번째 <code>open</code>은 잠들지 않습니다. 쓰기로 여는 <code>open</code>은 읽는 쪽이 있으면 바로 돌아오는데, 서버 자신이 이미 읽기로 열어 두었기 때문입니다.</p>
+
+<h3>문제 ② 섞이지 않기: PIPE_BUF 이하의 write는 원자적이다</h3>
+
+<p>여러 클라이언트가 한 FIFO에 동시에 쓸 때 적용되는 규칙이 있습니다.</p>
+
+<table>
+<thead><tr><th>write의 크기</th><th>보장</th></tr></thead>
+<tbody>
+<tr><td>PIPE_BUF 이하</td><td>원자적: 다른 프로세스의 write와 섞이지 않는다</td></tr>
+<tr><td>PIPE_BUF 초과</td><td>섞일 수 있다</td></tr>
+</tbody>
+</table>
+
+<p>원자적이라는 것은 통째로 들어가거나, 자리가 날 때까지 기다리거나 둘 중 하나라는 뜻입니다. 중간에 다른 프로세스의 <code>write</code>가 끼어들지 않습니다. <code>PIPE_BUF</code>는 Linux에서 4096바이트이고, POSIX가 보장하는 최솟값은 512바이트입니다. 클라이언트 A·B·C가 각각 12바이트를 쓰면 요청이 통째로 줄을 서고, 서버는 12바이트씩 세 번 읽습니다. 반대로 <code>PIPE_BUF</code>를 넘는 <code>write</code> 둘이 동시에 일어나면 A의 앞부분, B의 앞부분, A의 뒷부분, B의 뒷부분처럼 조각이 번갈아 들어갈 수 있고, 읽는 쪽은 원래대로 나눌 수 없습니다.</p>
+
+<p>그래서 조건이 둘입니다. 요청 하나가 <code>PIPE_BUF</code> 이하일 것, 그리고 요청 하나를 <code>write</code> 한 번으로 보낼 것. 요청을 나눠 쓰면 각 <code>write</code>는 원자적이어도 그 사이에 남의 요청이 낄 수 있습니다. 또 보장되는 것은 섞이지 않는다는 것뿐입니다. 누구의 요청이 먼저 들어갈지는 정해지지 않습니다.</p>
+
+<h3>요청의 형식: 고정 길이 구조체</h3>
+
+<p>요청들이 FIFO 안에 이어져 있으므로 서버는 어디서 끊어 읽을지 알아야 합니다. 1부에서 말한 경계 문제입니다. 경계를 정하는 방법 셋을 비교하면 다음과 같습니다.</p>
+
+<table>
+<thead><tr><th>경계를 정하는 법</th><th>좋은 점</th><th>주의할 점</th></tr></thead>
+<tbody>
+<tr><td>줄바꿈으로 끝내기</td><td>사람이 읽기 쉽다</td><td>줄 끝을 직접 찾아야 한다</td></tr>
+<tr><td>길이를 먼저 보내기</td><td>길이가 달라도 된다</td><td>read를 두 번 한다</td></tr>
+<tr><td>고정 길이</td><td>read 한 번에 하나</td><td>길이가 정해진 자료만</td></tr>
+</tbody>
+</table>
+
+<p><code>fifosrv</code>는 가장 간단한 고정 길이를 씁니다.</p>
+
+<pre><code>struct request {
+    pid_t pid;   /* 보낸 클라이언트 */
+    int a, b;    /* 더할 두 수 */
+};</code></pre>
+
+<p><code>pid</code> 4바이트, <code>a</code> 4바이트, <code>b</code> 4바이트로 요청 하나가 12바이트이고, 이것을 <code>write</code> 한 번으로 보냅니다. 서버는 <code>read(in, &amp;rq, sizeof rq)</code>로 읽습니다. 쓰는 쪽도 읽는 쪽도 <code>sizeof(struct request)</code>를 쓰므로 언제나 요청이 정확히 하나 나옵니다. 12바이트는 <code>PIPE_BUF</code>(4096)보다 작으니 섞이지도 않습니다. <code>pid</code>가 0인 요청은 "서버 종료"로 약속합니다. 구조체를 그대로 보내도 되는 것은 서버와 클라이언트가 같은 컴퓨터에서 같은 프로그램으로 돌기 때문이며, 다른 컴퓨터끼리는 형식을 따로 정해야 합니다.</p>
+
+<h3>문제 ③ 답 돌려주기: 클라이언트마다 응답 FIFO</h3>
+
+<p>FIFO도 한 방향이니 답을 위한 FIFO가 따로 있어야 합니다. 1부에서 파이프를 둘 만든 것과 같습니다. 그런데 응답 FIFO를 하나만 두면 안 됩니다. 클라이언트 둘이 같은 FIFO에서 읽으면 A의 답을 B가 읽어 갈 수 있습니다. 한 번 읽은 바이트는 버퍼에서 사라지고, 읽는 쪽이 여럿이면 누가 먼저 가져갈지 정해지지 않기 때문입니다.</p>
+
+<p>그래서 클라이언트마다 자기 응답 FIFO를 만듭니다. 이름은 서버 FIFO 이름 뒤에 자기 PID를 붙인 것입니다. 예를 들어 서버 FIFO가 <code>/tmp/calc</code>이면 PID 101인 클라이언트는 <code>/tmp/calc.101</code>, PID 102인 클라이언트는 <code>/tmp/calc.102</code>를 씁니다. PID는 겹치지 않으니 경로도 겹치지 않습니다. 요청 <code>{pid, a, b}</code> 안의 PID가 곧 주소여서, 서버는 "서버 FIFO 이름.PID"를 열어 답을 씁니다. 정리하면 서버 FIFO는 쓰는 쪽이 여럿이고 읽는 쪽이 하나이며, 응답 FIFO는 쓰는 쪽 하나(서버)와 읽는 쪽 하나(그 클라이언트)입니다. 응답 FIFO는 만든 쪽이 지웁니다. 클라이언트가 <code>mkfifo</code>하고 답을 받은 뒤 <code>unlink</code>합니다.</p>
+
+<h3>만남의 순서: 다섯 단계</h3>
+
+<p>요청 하나가 오가는 순서입니다.</p>
+
+<table>
+<thead><tr><th>클라이언트</th><th>서버</th></tr></thead>
+<tbody>
+<tr><td>① <code>mkfifo</code>(응답 FIFO)</td><td><code>read</code>(서버 FIFO)에서 잠들어 있다</td></tr>
+<tr><td>② <code>open</code>(서버 FIFO, O_WRONLY)</td><td></td></tr>
+<tr><td>③ <code>write</code>(요청 12바이트) · <code>close</code></td><td><code>read</code> → 요청을 받는다 → 더한다</td></tr>
+<tr><td>④ <code>open</code>(응답 FIFO, O_RDONLY) — 잠듦</td><td><code>open</code>(응답 FIFO, O_WRONLY)</td></tr>
+<tr><td>⑤ <code>read</code>(답) → <code>unlink</code>(응답 FIFO)</td><td><code>write</code>(답) · <code>close</code> → 다음 요청으로</td></tr>
+</tbody>
+</table>
+
+<p>FIFO의 <code>open</code>은 상대가 열 때까지 잠듭니다. ④에서 클라이언트의 <code>open</code>과 서버의 <code>open</code>이 서로를 깨웁니다. 어느 쪽이 먼저 부르든 상대가 열 때 함께 풀립니다. 순서에서 중요한 것은 ①이 ③보다 먼저여야 한다는 것입니다. 서버가 열 때 응답 FIFO가 이미 있어야 하기 때문입니다. 요청을 먼저 보내고 FIFO를 나중에 만들면, 빠른 서버가 아직 없는 FIFO를 열려다 ENOENT로 실패합니다.</p>
+
+<h3>서버가 조심할 것 네 가지</h3>
+
+<p>서버는 오래 떠 있고 남이 만든 클라이언트를 상대하므로 조심할 것이 있습니다.</p>
+
+<ul>
+<li><strong>SIGPIPE</strong> — 클라이언트가 답을 읽지 않고 죽으면 서버의 <code>write</code>가 서버를 죽입니다. 그래서 <code>signal(SIGPIPE, SIG_IGN)</code>으로 무시해 둡니다.</li>
+<li><strong>사라진 클라이언트</strong> — 요청만 보내고 죽으면 서버가 응답 FIFO의 <code>open</code>에서 영원히 잠듭니다. <code>O_NONBLOCK</code>으로 열고 ENXIO면 건너뛰는 방법으로 고칩니다. 예제는 이 부분에 약하며, 과제 ③이 이것을 고칩니다.</li>
+<li><strong>정리</strong> — 서버가 죽으면 FIFO 이름이 남습니다. 끝낼 때 <code>unlink</code>하고, 시작할 때는 <code>EEXIST</code>를 허용합니다.</li>
+<li><strong>권한</strong> — FIFO도 파일입니다. 0600으로 만들면 같은 사용자만 요청할 수 있습니다(5주차).</li>
+</ul>
+
+<p>또 이 서버는 한 번에 한 요청만 처리합니다. 오래 걸리는 요청이 있으면 뒤의 클라이언트가 모두 기다립니다. 요청마다 <code>fork</code>해서 자식이 답하게 하면 되지만(10주차) 예제의 범위 밖입니다.</p>
+
+<h3>예제 fifosrv</h3>
+
+<p><a href="#ex=fifosrv">fifosrv</a>는 FIFO 하나로 여러 클라이언트의 덧셈 요청을 받는 서버입니다. 사용법은 <code>./fifosrv serve FIFO | ask FIFO A B | burst FIFO K | stop FIFO</code>이며, <code>serve</code>는 한 터미널에서, 나머지는 다른 터미널에서 실행합니다.</p>
+
+<table>
+<thead><tr><th>모드</th><th>하는 일</th><th>서버 FIFO에 쓰는 것</th><th>응답 FIFO</th></tr></thead>
+<tbody>
+<tr><td><code>serve FIFO</code></td><td>FIFO를 만들고 요청을 하나씩 읽어 답한다</td><td>(읽는 쪽 · 쓰기 끝을 하나 쥔다)</td><td>답을 쓴다</td></tr>
+<tr><td><code>ask FIFO A B</code></td><td>요청 하나를 보내고 답을 받아 출력한다</td><td>{내 PID, A, B} 12바이트</td><td>만들고 · 읽고 · 지운다</td></tr>
+<tr><td><code>burst FIFO K</code></td><td>자식 K개가 동시에 하나씩 묻는다</td><td>자식마다 {자기 PID, i, i×1000}</td><td>자식마다 하나씩</td></tr>
+<tr><td><code>stop FIFO</code></td><td>서버를 끝낸다</td><td>{0, 0, 0} 12바이트</td><td>쓰지 않는다</td></tr>
+</tbody>
+</table>
+
+<p>클라이언트는 서버의 PID를 모릅니다. 서로 아는 것은 FIFO의 경로 하나뿐입니다. 세 클라이언트 모드 모두 서버 FIFO에 12바이트 구조체를 <code>write</code> 한 번으로 씁니다. <code>burst</code>는 맞는 답을 셉니다. 자식 i는 i + i×1000을 받아야 하므로, 남의 답을 받으면 바로 드러납니다.</p>
+
+<p><strong>serve: 열고, 쥔다.</strong></p>
+
+<pre><code>    if (mkfifo(fifo, 0600) == -1 &amp;&amp; errno != EEXIST)
+        die("mkfifo");
+    signal(SIGPIPE, SIG_IGN);
+    ...
+    int in = open(fifo, O_RDONLY);  /* 첫 클라이언트가 열 때까지 잠든다 */
+    ...
+    int hold = open(fifo, O_WRONLY);</code></pre>
+
+<p>FIFO를 0600으로 만들되 이미 있으면 그대로 쓰고, SIGPIPE를 무시합니다. 읽기 <code>open</code>은 첫 클라이언트가 열 때까지 잠듭니다. 그리고 같은 FIFO를 쓰기로 한 번 더 엽니다. <code>hold</code>는 이 뒤로 한 번도 쓰지 않고 쥐고만 있습니다. 이 한 줄이 서버를 계속 살려 둡니다. 이 줄을 지우면 첫 클라이언트가 닫는 순간 <code>read</code>가 0을 돌려주고 루프를 나와 끝나므로 1차시의 <code>recv</code>와 같아집니다.</p>
+
+<p><strong>serve: 읽고, 답한다.</strong></p>
+
+<pre><code>    while ((n = read(in, &amp;rq, sizeof rq)) == (ssize_t)sizeof rq) {
+        if (rq.pid == 0)            /* stop이 보낸 종료 요청 */
+            break;
+        int sum = rq.a + rq.b;
+        reply_path(path, sizeof path, fifo, rq.pid);
+        int out = open(path, O_WRONLY);     /* 그 클라이언트의 응답 FIFO */
+        if (out == -1) {
+            perror(path);           /* 클라이언트가 사라졌다: 건너뛴다 */
+            continue;
+        }
+        if (write(out, &amp;sum, sizeof sum) == -1)
+            perror("write");
+        close(out);                 /* 클라이언트가 EOF를 받는다 */
+        ...
+    }
+    close(hold);
+    close(in);
+    unlink(fifo);                   /* 이름을 지운다 */</code></pre>
+
+<p>루프는 12바이트씩 읽고, 요청이 없으면 잠듭니다. <code>hold</code> 덕분에 0은 오지 않습니다. <code>pid</code>가 0이면 종료 요청이니 루프를 나갑니다. 그렇지 않으면 PID로 응답 FIFO의 경로를 만들어 열고, 답을 쓰고, 닫습니다. 닫아야 클라이언트가 EOF를 받습니다. 응답 FIFO의 <code>open</code>이 실패하면(클라이언트가 응답 FIFO를 만들지 않았거나 이미 지운 경우) 서버는 죽지 않고 그 요청을 건너뜁니다. 한 번에 요청 하나를 끝까지 처리한 뒤 다음 요청을 읽으며, 루프를 나오면 쥐고 있던 것을 닫고 FIFO 이름을 지웁니다.</p>
+
+<p><strong>ask: 다섯 단계.</strong> 클라이언트 코드는 앞의 다섯 단계를 그대로 따릅니다. ① <code>mkfifo(path, 0600)</code>으로 응답 FIFO부터 만듭니다. ② <code>open(fifo, O_WRONLY)</code>로 서버 FIFO를 엽니다. 서버가 없으면 여기서 ENOENT로 실패하는데, 이때 만들어 둔 응답 FIFO를 <code>unlink</code>하고 끝냅니다. 실패 경로에서도 만든 것은 지워야 이름이 남지 않습니다. ③ 요청 구조체를 <code>write</code> 한 번으로 보내고 닫습니다. ④ <code>open(path, O_RDONLY)</code>로 응답 FIFO를 읽기로 열며, 서버가 열 때까지 잠듭니다. ⑤ 답을 읽고, 마지막에 자기 응답 FIFO를 <code>unlink</code>합니다.</p>
+
+<h3>fifosrv 실행 결과</h3>
+
+<pre><code># 터미널 1
+./fifosrv serve /tmp/calc
+
+# 터미널 2
+ls -l /tmp/calc
+./fifosrv ask /tmp/calc 3 4
+./fifosrv ask /tmp/calc 100 -1</code></pre>
+
+<p>서버를 띄우면 FIFO가 생깁니다. <code>ls -l</code>의 맨 앞이 p이고 크기가 0입니다. FIFO이며 데이터는 디스크에 가지 않습니다. <code>ask</code>로 3 더하기 4를 물으면 서버가 첫 번째 요청을 처리하고 클라이언트가 7을 받습니다. 1차시와 다른 곳은 여기입니다. 첫 클라이언트가 끝났는데 서버는 끝나지 않았고, 두 번째 <code>ask</code>도 답을 받습니다. 두 클라이언트의 PID가 다르므로 응답 FIFO도 서로 달랐습니다. 응답 FIFO는 클라이언트가 답을 받은 직후 지우므로 요청이 처리되는 짧은 순간에만 존재합니다.</p>
+
+<pre><code># 터미널 2
+./fifosrv burst /tmp/calc 5
+./fifosrv stop /tmp/calc
+ls /tmp/calc*
+./fifosrv ask /tmp/calc 1 2</code></pre>
+
+<p><code>burst</code>로 다섯을 동시에 보내면 서버가 세 번째부터 일곱 번째까지 다섯 요청을 하나씩 처리합니다. 숫자가 깨진 줄이 없으므로 섞이지 않았고, 다섯이 모두 맞는 답을 받았으므로 자기 응답 FIFO에서 자기 답만 받았습니다. 다만 처리 순서는 실행할 때마다 같지 않을 수 있습니다. 자식들이 동시에 <code>write</code>하므로 FIFO에 들어가는 순서는 스케줄링에 따라 달라지고, 섞이지 않는 것만 보장됩니다. <code>stop</code>을 보내면 서버가 일곱 개를 처리했다고 알리고 끝납니다. FIFO가 지워졌고, 서버가 없는 상태에서 <code>ask</code>를 하면 파일이 없다는 오류(ENOENT)가 납니다.</p>
+
+<h3>3부 정리: 세 문제와 세 답</h3>
+
+<table>
+<thead><tr><th>문제</th><th>답</th><th>fifosrv에서</th></tr></thead>
+<tbody>
+<tr><td>계속 받기</td><td>서버가 쓰기 끝을 하나 쥔다</td><td><code>hold</code></td></tr>
+<tr><td>섞이지 않기</td><td>PIPE_BUF 이하를 write 한 번에</td><td><code>struct request</code> 12바이트</td></tr>
+<tr><td>경계</td><td>고정 길이</td><td><code>read(in, &amp;rq, sizeof rq)</code></td></tr>
+<tr><td>답 돌려주기</td><td>클라이언트마다 응답 FIFO</td><td>"FIFO 이름.PID"</td></tr>
+<tr><td>끝내기</td><td>종료 요청을 약속한다</td><td><code>pid == 0</code></td></tr>
+</tbody>
+</table>
+
+<p>다섯 줄 모두 새 함수가 아니라 1차시의 규칙(EOF · SIGPIPE · 65536 · PIPE_BUF)을 이용한 설계입니다. FIFO 하나에 쓰는 쪽은 여럿이어도 되지만 읽는 쪽은 하나로 하고, 요청 하나는 <code>write</code> 한 번으로 보냅니다. 한계도 있습니다. 같은 컴퓨터 안에서만 되고, 한 방향이며, 한 번에 요청 하나만 처리합니다. 이 한계를 넘는 도구는 13–14주차의 IPC에서 다룹니다.</p>
+
+<h2>실습 과제: 세 예제를 넓힌다</h2>
+
+<p>과제 셋이 세 예제를 하나씩 넓힙니다. 제출물은 소스, Makefile, 실행 기록 <code>lab.txt</code>이며 과제마다 "관찰한 것 한 줄"을 적습니다. <code>make test</code> 34개가 통과하는 상태에서 시작합니다.</p>
+
+<ul>
+<li><strong>① pipetalk swap 모드</strong> — <code>./pipetalk swap N</code>. <code>flood</code>의 교착을 쓰는 자식 없이 풉니다. 4096바이트를 쓰고 4096바이트를 읽기를 번갈아 하는, "번갈아 한다" 방법입니다. N = 1000000에서 끝나는지 확인합니다. 선택 항목으로 <code>O_NONBLOCK</code> + <code>poll</code>로도 풀어 봅니다.</li>
+<li><strong>② pipeline에 &lt; 와 &gt;</strong> — <code>./pipeline -i IN -o OUT A -- B -- C</code>. 첫 단계의 0번을 IN으로, 마지막 단계의 1번을 OUT으로 바꿉니다. 1차시 <code>pipe2</code>의 <code>-o</code>와 같은 방법입니다. <code>-p</code> 옵션은 0이 아닌 마지막 상태를 return하게 합니다(pipefail). 셸의 결과와 <code>diff</code>로 비교합니다.</li>
+<li><strong>③ fifosrv를 튼튼하게</strong> — 요청만 보내고 죽는 클라이언트 때문에 서버가 멈추지 않게 합니다. 응답 FIFO를 <code>O_WRONLY|O_NONBLOCK</code>으로 열고, ENXIO면 잠깐 쉬고 다시 시도하며, 몇 번 해도 안 되면 건너뜁니다. 서버가 멈추지 않는지 확인합니다.</li>
+</ul>
+
+<h2>파이프로 할 수 있는 것과 어려운 것</h2>
+
+<table>
+<thead><tr><th>하고 싶은 일</th><th>파이프 · FIFO로</th><th>우리가 직접 한 일 · 한계</th></tr></thead>
+<tbody>
+<tr><td>한 방향으로 흘려보내기</td><td>pipe · N단 파이프라인</td><td>잘 맞는다 — 순서 · 기다림 · 끝 알림을 커널이 맡는다</td></tr>
+<tr><td>묻고 답하기</td><td>파이프 두 개</td><td>차례를 정하고 교착을 피한다</td></tr>
+<tr><td>따로 뜬 프로그램과 만나기</td><td>FIFO</td><td>같은 컴퓨터 안에서만 된다</td></tr>
+<tr><td>여러 클라이언트 받기</td><td>서버 FIFO + 응답 FIFO</td><td>메시지의 경계와 답을 돌려줄 주소를 직접 만든다</td></tr>
+</tbody>
+</table>
+
+<p>파이프의 장점은 단순함입니다. <code>read</code> · <code>write</code> · <code>close</code>와 규칙 네 줄이 전부입니다. 오른쪽 열에 적힌 불편함을 다른 도구들이 어떻게 덜어 주는지는 13–14주차의 프로세스 간 통신에서 봅니다.</p>
+
+<h2>정리</h2>
+
+<ul>
+<li>양방향은 파이프 두 개입니다. fork 뒤 끝점 여덟 개 중 부모와 자식이 각자 쓰지 않는 둘을 닫습니다.</li>
+<li>교착은 기다림의 고리입니다. 둘 다 read, 둘 다 write, 버퍼에 남은 답의 세 가지가 있습니다. 차례를 정하고, 답마다 fflush하고, 큰 데이터는 쓰는 프로세스를 따로 둡니다.</li>
+<li>N단 파이프라인은 반복문 하나입니다. pipe → fork → 부모는 prev와 쓰기 끝을 닫고 prev를 바꿉니다. 다음 fork 전에 닫지 않으면 뒤의 자식이 물려받습니다.</li>
+<li>모두 띄운 뒤에 모두 기다립니다. 파이프라인의 종료 코드는 마지막 명령의 것입니다.</li>
+<li>FIFO 서버는 쓰기 끝을 쥐어 EOF를 막고, PIPE_BUF 이하의 고정 길이 요청을 write 한 번으로 받고, 클라이언트마다 응답 FIFO로 답합니다.</li>
+</ul>
+
+<p>파이프 프로그램이 오류 없이 멈춰 있으면 <code>ps</code>로 모두 S인지 보고, <code>strace -p</code>로 각자 어느 호출에서 멈췄는지 보고, <code>ls -l /proc/PID/fd</code>로 누가 어느 끝을 쥐고 있는지 본 다음, 누가 누구를 기다리는지 화살표로 그려 고리를 찾습니다.</p>
+    </article>
+  </div>
+  <div id="code-modal" hidden>
+    <div class="code-win" role="dialog" aria-modal="true" aria-label="소스 뷰어">
+      <div class="term-bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span id="code-title">src/</span>
+        <span id="code-meta"></span>
+        <button id="code-close" class="ghost-btn" type="button" aria-label="닫기">✕ 닫기</button>
+      </div>
+      <div class="code-main">
+        <div id="code-scroll"><pre id="code-body"></pre></div>
+        <aside id="sym-panel" hidden>
+          <header><b id="sym-name"></b><button id="sym-close" class="ghost-btn" type="button" aria-label="닫기">✕</button></header>
+          <div id="sym-body"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  <script src="../js/lab.js"></script>
+  <script src="../js/codeview.js"></script>
+</body>
+</html>

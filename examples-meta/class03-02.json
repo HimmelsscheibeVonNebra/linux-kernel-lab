@@ -5,7 +5,9 @@
   "examples": [
     {
       "name": "file_copy",
-      "source": "file_copy.c",
+      "source": "class03-02/file_copy.c",
+      "dir": "class03-02",
+      "also": ["class03-02/io_helpers.h"],
       "summary": "4096바이트 버퍼로 read한 만큼 write_all로 새 파일에 기록해 복사한다. 목적지는 O_CREAT | O_EXCL로 열기 때문에 기존 파일을 덮어쓰지 않는다.",
       "steps": [
         { "cmd": "printf 'ABCDEFGHIJ\\n' > in.txt; rm -f copy.txt; ./file_copy in.txt copy.txt; echo \"exit=$?\"", "note": "첫 복사는 성공한다(상태 0)." },
@@ -20,7 +22,9 @@
     },
     {
       "name": "read_chunks",
-      "source": "read_chunks.c",
+      "source": "class03-02/read_chunks.c",
+      "dir": "class03-02",
+      "also": ["class03-02/io_helpers.h"],
       "summary": "4바이트 버퍼로 read를 반복하며 반환값을 stderr에, 읽은 데이터를 stdout에 내보낸다. 짧은 read와 EOF(0)를 구별해 본다.",
       "steps": [
         { "cmd": "printf ABCDEFGHIJ > in.txt; ./read_chunks in.txt; echo", "note": "read 반환값 4, 4, 2, 0과 데이터 조각이 번갈아 나온다. 2도 성공이고 0이 EOF다." },
@@ -33,7 +37,9 @@
     },
     {
       "name": "test_write_all",
-      "source": "test_write_all.c",
+      "source": "class03-02/test_write_all.c",
+      "dir": "class03-02",
+      "also": ["class03-02/io_helpers.h"],
       "summary": "write를 가짜 함수로 바꿔 부분 쓰기, EINTR, 0 반환, ENOSPC, EAGAIN 등을 재현하고 io_helpers.h의 write_all 완성본을 assert로 검사한다.",
       "steps": [
         { "cmd": "./test_write_all; echo \"exit=$?\"", "note": "여덟 가지 시나리오가 모두 PASS이고 종료 상태는 0이다." },
@@ -42,7 +48,7 @@
       ],
       "manual": false,
       "expect": "PASS partial writes and EINTR: requests 10,6,6,4",
-      "notes": "python3·make·gcc가 없어 test_copy.py와 student/io_helpers.h를 직접 구현해 보는 make test-student 과제는 이 VM에서 실행할 수 없다."
+      "notes": "python3가 없어 test_copy.py는 실행할 수 없다. make·gcc는 있으므로 student/io_helpers.h를 직접 구현해 make test-student 빌드와 C 단위 테스트까지는 가능하다(처음 컴파일할 때 컴파일러를 내려받아 잠시 걸린다)."
     }
   ]
 }

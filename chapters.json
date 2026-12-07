@@ -1,0 +1,80 @@
+[
+  {
+    "id": "kernel-modules",
+    "nav": { "ko": "커널 모듈" },
+    "title": { "ko": "커널 모듈 실습 — insmod · proc · sys · dev" },
+    "classes": ["kernel-modules"]
+  },
+  {
+    "id": "start",
+    "nav": { "ko": "시작" },
+    "title": { "ko": "2주차 · 프로그램을 실행하고 관찰하기" },
+    "classes": ["class02-01", "class02-02"]
+  },
+  {
+    "id": "file-io",
+    "nav": { "ko": "파일 I/O" },
+    "title": { "ko": "3주차 · 파일 입출력 — open · read · write · lseek" },
+    "classes": ["class03-01", "class03-02", "class03-02-text-binary"]
+  },
+  {
+    "id": "filesystem",
+    "nav": { "ko": "파일 시스템" },
+    "title": { "ko": "4주차 · 리눅스 파일 시스템 — 디렉터리와 파일 속성" },
+    "classes": ["class04-01", "class04-02"]
+  },
+  {
+    "id": "system",
+    "nav": { "ko": "시스템" },
+    "title": { "ko": "5주차 · 시스템 정보 · 자원 한계 · 시간" },
+    "classes": ["class05-01", "class05-02"]
+  },
+  {
+    "id": "process-id",
+    "nav": { "ko": "프로세스 ID" },
+    "title": { "ko": "6주차 · 프로세스의 정체성 — 인자 · 환경 · 작업 디렉터리" },
+    "classes": ["class06-01"]
+  },
+  {
+    "id": "process",
+    "nav": { "ko": "프로세스" },
+    "title": { "ko": "7주차 · 프로세스의 내부 — 주소 공간 · 상태 · 자원" },
+    "classes": ["class07-01", "class07-02"]
+  },
+  {
+    "id": "signals",
+    "nav": { "ko": "시그널" },
+    "title": { "ko": "9주차 · 시그널 — 처리 · 블록 · 전달" },
+    "classes": ["class09-01", "class09-02"]
+  },
+  {
+    "id": "fork-exec",
+    "nav": { "ko": "fork·exec" },
+    "title": { "ko": "10주차 · 프로세스 생성과 실행 — fork · exec · wait" },
+    "classes": ["class10-01", "class10-03"]
+  },
+  {
+    "id": "mmap",
+    "nav": { "ko": "mmap" },
+    "title": { "ko": "11주차 · 메모리 매핑 — mmap" },
+    "classes": ["class11-01"]
+  },
+  {
+    "id": "pipes",
+    "nav": { "ko": "파이프" },
+    "title": { "ko": "12주차 · 파이프 — pipe · dup2 · FIFO" },
+    "classes": ["class12-01", "class12-02"]
+  },
+  {
+    "id": "ipc",
+    "nav": { "ko": "IPC" },
+    "title": { "ko": "13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화" },
+    "classes": ["class13-01", "class13-02"]
+  },
+  {
+    "id": "sockets",
+    "nav": { "ko": "소켓" },
+    "title": { "ko": "14주차 · 소켓 — 유닉스 도메인에서 TCP까지" },
+    "classes": ["class14-01", "class14-02"]
+  }
+]

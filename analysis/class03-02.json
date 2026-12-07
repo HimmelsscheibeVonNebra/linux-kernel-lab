@@ -1,0 +1,85 @@
+{
+ "class": "class03-02",
+ "title": {
+  "ko": "소스 분석 — 짧은 read 와 짧은 write 는 커널의 어떤 결정인가"
+ },
+ "intro": {
+  "ko": "<p>이 수업의 주제는 <em>시스템 콜의 반환값을 그대로 믿지 말고 확인하라</em>다. 트레이스를 보면 <code>read_chunks</code> 는 10바이트를 4·4·2·0 으로 네 번에 읽고, <code>test_write_all</code> 은 <code>write</code> 를 여덟 번 부른다. 아래는 커널 쪽에서 그 값이 어떻게 정해지는지, <code>fs/read_write.c</code> 와 페이지 캐시 쪽 코드로 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "read(2): 반환값은 요청이 아니라 실제로 읽힌 바이트 수"
+   },
+   "file": "fs/read_write.c",
+   "lines": "701-723",
+   "symbols": [
+    "__do_sys_read",
+    "ksys_read",
+    "vfs_read",
+    "fdget_pos"
+   ],
+   "text": {
+    "ko": "<p><code>read_chunks in.txt</code> 의 트레이스는 <code>read write×2 read write×2 …</code> 이다. 10바이트 파일을 4바이트씩 읽어 4, 4, 2 를 받고, 마지막 <code>read</code> 는 0(파일 끝)이다. 커널 쪽 <code>ksys_read</code> 는 <code>vfs_read</code> 가 돌려준 값을 그대로 돌려줄 뿐, <code>count</code> 를 채우려고 재시도하지 않는다. <em>루프를 도는 책임은 프로그램에게</em> 있다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "vfs_read: 파일 종류별 함수로 넘기는 공통 관문"
+   },
+   "file": "fs/read_write.c",
+   "lines": "549-578",
+   "symbols": [
+    "vfs_read",
+    "new_sync_read",
+    "MAX_RW_COUNT"
+   ],
+   "text": {
+    "ko": "<p>읽기 모드로 열렸는지, 사용자 버퍼가 유효한지, 한 번에 처리할 길이가 <code>MAX_RW_COUNT</code> 이하인지를 검사하고 파일 종류의 <code>f_op</code> 로 간다. 일반 파일은 <code>new_sync_read</code> 이 <code>-&gt;read_iter</code> 를 부르고, 그 안에서 페이지 캐시에 없는 부분만 디스크(여기서는 tmpfs 의 메모리)에서 가져온다. 반환값이 얼마가 될지는 이 층이 아니라 파일 쪽이 정한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "fdget_pos: 공유되는 오프셋을 위한 자물쇠"
+   },
+   "file": "fs/file.c",
+   "lines": "1162-1172",
+   "symbols": [
+    "fdget_pos",
+    "file_needs_f_pos_lock"
+   ],
+   "text": {
+    "ko": "<p><code>read</code>·<code>write</code> 는 모두 이 함수로 파일을 얻는다. 보통 파일은 <code>f_pos_lock</code> 없이 바로 가지만, <code>dup</code>·<code>fork</code> 로 공유되는 파일 기술(<code>FMODE_ATOMIC_POS</code>)은 자물쇠를 쥔다. 두 프로세스가 같은 <code>struct file</code> 에서 동시에 읽어도 <em>읽은 만큼 옮기기</em>가 한 덩어리로 보장된다. 12주차의 <code>ls | wc</code> 가 제대로 동작하는 밑바탕이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "부분 쓰기의 근원: generic_file_write_iter"
+   },
+   "file": "mm/filemap.c",
+   "lines": "4184-4199",
+   "symbols": [
+    "generic_file_write_iter",
+    "generic_write_checks",
+    "generic_perform_write"
+   ],
+   "text": {
+    "ko": "<p>일반 파일에 쓰기가 들어오면 이 함수가 페이지 캐시를 채운다. 페이지 단위로 복사하는 도중 사용자 버퍼 쪽이 스왑되어 있으면(<code>copy_page_from_iter_atomic</code>) 복사를 멈추고 지금까지 쓴 바이트 수를 돌려준다. 그래서 한 번의 <code>write</code> 가 요청보다 적게 쓰고도 성공할 수 있다. <code>test_write_all</code> 이 그 경우를 강제로 만들어 보는 것이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "write(2)의 검사: vfs_write"
+   },
+   "file": "fs/read_write.c",
+   "lines": "663-693",
+   "symbols": [
+    "vfs_write",
+    "new_sync_write"
+   ],
+   "text": {
+    "ko": "<p><code>read_chunks in.txt &gt; /dev/full</code> 의 트레이스는 첫 <code>write</code> 뒤에 프로그램이 멈춘다. <code>/dev/full</code> 은 쓰기를 지원하지만 항상 <code>ENOSPC</code> 를 돌려주는 문자 장치다. <code>vfs_write</code> 는 앞의 검사를 통과시키고 파일 쪽 함수가 돌려준 음수 값을 그대로 사용자 공간까지 올려 보낸다.</p>"
+   }
+  }
+ ]
+}

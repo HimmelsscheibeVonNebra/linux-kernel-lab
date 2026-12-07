@@ -1,4 +1,4 @@
-<p>이번 차시의 주제는 IPC(프로세스 사이의 통신)입니다. 앞의 두 부분에서는 IPC가 왜 필요한지와 어떤 종류가 있는지를 전체 지도로 정리하고, 뒤의 두 부분에서는 그중 POSIX 메시지 큐를 직접 써 봅니다. 예제는 <a href="isolated.html">isolated</a>, <a href="pmq.html">pmq</a>, <a href="mqserver.html">mqserver</a>, <a href="mqclient.html">mqclient</a> 네 개이고, 강의에 나오는 실행 결과는 Ubuntu 24.04 컨테이너에서 얻은 것입니다.</p>
+<p>이번 차시의 주제는 IPC(프로세스 사이의 통신)입니다. 앞의 두 부분에서는 IPC가 왜 필요한지와 어떤 종류가 있는지를 전체 지도로 정리하고, 뒤의 두 부분에서는 그중 POSIX 메시지 큐를 직접 써 봅니다. 예제는 <a href="#ex=isolated">isolated</a>, <a href="#ex=pmq">pmq</a>, <a href="#ex=mqserver">mqserver</a>, <a href="#ex=mqclient">mqclient</a> 네 개이고, 강의에 나오는 실행 결과는 Ubuntu 24.04 컨테이너에서 얻은 것입니다.</p>
 
 <h2>지금까지 온 길</h2>
 <p>10주차에는 <code>fork</code>, <code>exec</code>, <code>wait</code>로 프로세스를 만들고 바꾸고 거두는 법을 배웠습니다. 만들 줄은 알게 되었지만, 자식이 부모에게 돌려줄 수 있는 것은 종료 상태뿐이어서 "그보다 더 보낼 수는 없는가"라는 질문이 남았습니다. 11주차에는 <code>mmap</code> 공유 매핑으로 메모리를 함께 보았는데, 동시에 쓰면 값이 깨졌고 "순서는 누가 맞추는가"가 남았습니다. 12주차에는 파이프와 FIFO로 바이트를 흘려 보냈지만, 경계가 없고 한 방향이었으며 "서로 모르는 사이라면 어떻게 하는가"가 남았습니다.</p>
@@ -13,7 +13,7 @@
 <p>이 벽은 운영체제가 일부러 만든 것입니다. 한 프로세스의 버그나 악의가 다른 프로세스를 망치지 못하게 하려는 것입니다.</p>
 
 <h3>입문 예제 isolated: 같은 주소, 다른 값</h3>
-<p><a href="isolated.html">isolated</a>는 IPC 함수를 하나도 쓰지 않습니다. IPC가 없으면 어떻게 되는지를 보는 예제입니다. 프로그램은 값 둘을 준비합니다. 데이터 영역의 전역 변수 <code>counter = 100</code>과, <code>malloc</code>으로 얻은 힙의 <code>*heap = 200</code>입니다. 그다음 <code>fork</code>를 부르면 그 줄부터 프로세스가 둘이 되고, 각자 <code>counter</code>와 <code>heap</code>을 따로 갖게 됩니다.</p>
+<p><a href="#ex=isolated">isolated</a>는 IPC 함수를 하나도 쓰지 않습니다. IPC가 없으면 어떻게 되는지를 보는 예제입니다. 프로그램은 값 둘을 준비합니다. 데이터 영역의 전역 변수 <code>counter = 100</code>과, <code>malloc</code>으로 얻은 힙의 <code>*heap = 200</code>입니다. 그다음 <code>fork</code>를 부르면 그 줄부터 프로세스가 둘이 되고, 각자 <code>counter</code>와 <code>heap</code>을 따로 갖게 됩니다.</p>
 <p>자식은 두 값을 1씩 올리고 값과 주소를 함께 출력한 뒤 42로 끝납니다.</p>
 <pre><code>    if (pid == 0) {                     /* 자식: 두 값을 고친다 */
         counter += 1;
@@ -284,7 +284,7 @@ mqd_t q = mq_open("/w13", O_CREAT | O_EXCL | O_RDWR, 0600, &amp;attr);</code></p
 <p>파이프 쪽 값은 12주차에 실제로 잰 것이고, 메시지 큐 쪽은 아래 pmq 실행에서 확인합니다.</p>
 
 <h3>예제 pmq: 명령 하나에 동작 하나</h3>
-<p><a href="pmq.html">pmq</a>는 POSIX 메시지 큐를 명령 하나에 동작 하나씩으로 다루는 프로그램입니다.</p>
+<p><a href="#ex=pmq">pmq</a>는 POSIX 메시지 큐를 명령 하나에 동작 하나씩으로 다루는 프로그램입니다.</p>
 <pre><code>./pmq create|send|recv|stat|unlink /NAME …</code></pre>
 <p>명령을 실행할 때마다 새 프로세스가 뜨므로, 서로 다른 프로세스가 이름 하나로 같은 큐를 쓰는 것을 출력되는 PID로 확인할 수 있습니다.</p>
 <p><strong>만들기</strong>는 <code>attr</code>에 용량을 적고 <code>O_CREAT | O_EXCL</code>로 엽니다. <code>O_EXCL</code>이 있으므로 같은 이름이 이미 있으면 <code>EEXIST</code>로 실패합니다. 만든 뒤 곧바로 <code>mq_close</code>를 부르지만, 닫아도 큐와 이름은 남고 프로세스가 끝나도 남습니다.</p>
@@ -368,7 +368,7 @@ mqd_t q = mq_open("/w13", O_CREAT | O_EXCL | O_RDWR, 0600, &amp;attr);</code></p
 </ul>
 
 <h3>예제 mqserver · mqclient</h3>
-<p><a href="mqserver.html">mqserver</a>와 <a href="mqclient.html">mqclient</a>는 문자열을 보내면 대문자로 바꿔 돌려주는 요청–응답 서버와 클라이언트입니다.</p>
+<p><a href="#ex=mqserver">mqserver</a>와 <a href="#ex=mqclient">mqclient</a>는 문자열을 보내면 대문자로 바꿔 돌려주는 요청–응답 서버와 클라이언트입니다.</p>
 <pre><code>./mqserver &amp;
 ./mqclient TEXT
 ./mqclient quit</code></pre>

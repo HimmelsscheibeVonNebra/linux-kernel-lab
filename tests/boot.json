@@ -1,0 +1,28 @@
+[
+  { "cmd": "uname -srm", "expect": ["Linux", "6.12.40-kernellab", "i686"] },
+  { "cmd": "id -un", "expect": "root" },
+  { "cmd": "busybox | head -n 1", "expect": ["BusyBox", "v1.38.0"] },
+  { "cmd": "strace -V | head -n 1", "expect": "strace -- version 7.1" },
+  { "cmd": "make --version | head -n 1", "expect": "GNU Make 4.4.1" },
+  { "cmd": "gcc --version | head -n 1", "expect": ["gcc", "15.3.0"], "timeoutMs": 180000 },
+  { "cmd": "mount", "expect": ["9p", "/mnt/9p", "mqueue", "proc", "sysfs", "devpts", "tmpfs", "devtmpfs"] },
+  { "cmd": "ls /home/student | wc -l", "expect": "23" },
+  { "cmd": "ls /root/*.ko", "expect": ["hello.ko", "proc_demo.ko", "sysfs_demo.ko", "chardev_demo.ko"] },
+  { "cmd": "ls /root/src", "expect": ["hello.c", "proc_demo.c", "sysfs_demo.c", "chardev_demo.c"] },
+
+  { "cmd": "insmod /root/hello.ko && dmesg | tail -n 3", "expect": "Hello from Linux Kernel!" },
+  { "cmd": "lsmod", "expect": "hello" },
+  { "cmd": "rmmod hello && dmesg | tail -n 3", "expect": "Goodbye from Linux Kernel!" },
+
+  { "cmd": "insmod /root/proc_demo.ko && cat /proc/kernellab && cat /proc/kernellab", "expect": ["read_count: 1", "read_count: 2"] },
+  { "cmd": "rmmod proc_demo && test ! -e /proc/kernellab && echo gone", "expect": "gone" },
+
+  { "cmd": "insmod /root/sysfs_demo.ko && cat /sys/kernel/kernellab/value && echo 42 > /sys/kernel/kernellab/value && cat /sys/kernel/kernellab/value", "expect": ["0", "42"] },
+  { "cmd": "rmmod sysfs_demo && test ! -e /sys/kernel/kernellab && echo gone", "expect": "gone" },
+
+  { "cmd": "insmod /root/chardev_demo.ko && test -c /dev/kernellab && echo hello-chardev > /dev/kernellab && cat /dev/kernellab", "expect": "hello-chardev" },
+  { "cmd": "rmmod chardev_demo && test ! -e /dev/kernellab && echo gone", "expect": "gone" },
+
+  { "cmd": "echo exchanged over 9p > /mnt/host/from-guest.txt && cat /mnt/host/from-guest.txt", "expect": "exchanged over 9p" },
+  { "cmd": "date +%Y", "expect": "202" }
+]

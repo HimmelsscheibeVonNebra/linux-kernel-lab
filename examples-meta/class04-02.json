@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "file_attr",
-      "source": "file_attr.c",
+      "source": "class04-02/file_attr.c",
+      "dir": "class04-02",
       "summary": "기본은 lstat, --follow를 주면 stat으로 종류, inode, 링크 수, 권한(rwx 문자열), 소유자, 크기·블록 수, 나노초 단위 atime/mtime/ctime을 출력합니다.",
       "steps": [
         { "cmd": "rm -rf attr_lab && mkdir attr_lab && printf 'ABC\\n' > attr_lab/note.txt && ln attr_lab/note.txt attr_lab/hard.txt && ln -s note.txt attr_lab/soft.txt", "note": "4바이트 파일과 하드 링크, 심볼릭 링크를 준비합니다." },
@@ -21,7 +22,8 @@
     },
     {
       "name": "mode_demo",
-      "source": "mode_demo.c",
+      "source": "class04-02/mode_demo.c",
+      "dir": "class04-02",
       "summary": "umask를 바꿔 가며 openat(O_CREAT|O_EXCL)·mkdirat으로 파일과 디렉토리를 만들고, fchmod 전후의 권한을 fstat으로 확인합니다.",
       "steps": [
         { "cmd": "rm -rf modes && mkdir modes", "note": "빈 실습 디렉토리를 준비합니다." },
@@ -34,7 +36,8 @@
     },
     {
       "name": "sparse_demo",
-      "source": "sparse_demo.c",
+      "source": "class04-02/sparse_demo.c",
+      "dir": "class04-02",
       "summary": "새 파일에서 lseek로 1MiB 위치로 이동한 뒤 1바이트를 써서 희소 파일을 만들고, 논리적 크기(st_size)와 할당 블록 수(st_blocks)를 비교합니다.",
       "steps": [
         { "cmd": "rm -f sparse.bin", "note": "O_EXCL로 새로 만들므로 기존 파일을 먼저 지웁니다." },
@@ -50,7 +53,8 @@
     },
     {
       "name": "time_attrs",
-      "source": "time_attrs.c",
+      "source": "class04-02/time_attrs.c",
+      "dir": "class04-02",
       "summary": "futimens(2)로 atime·mtime을 지정한 값(2024-01-01, 2024-01-02 UTC)으로 바꾸고, fchmod 뒤에도 그 값이 유지되며 ctime만 현재 시각임을 보여 줍니다.",
       "steps": [
         { "cmd": "rm -f times.txt", "note": "O_EXCL로 새로 만들므로 기존 파일을 먼저 지웁니다." },
@@ -66,7 +70,8 @@
     },
     {
       "name": "fd_unlink_demo",
-      "source": "fd_unlink_demo.c",
+      "source": "class04-02/fd_unlink_demo.c",
+      "dir": "class04-02",
       "summary": "mkstemp로 만든 임시 파일을 unlink한 뒤에도 열린 FD로 fstat(links=0)과 read가 가능함을 보여 줍니다. 이름과 inode의 수명이 다르다는 예제입니다.",
       "steps": [
         { "cmd": "./fd_unlink_demo", "note": "before links=1 → after links=0, inode와 size=5는 그대로이고 path_lookup=ENOENT 뒤에도 read=hello가 나옵니다." },

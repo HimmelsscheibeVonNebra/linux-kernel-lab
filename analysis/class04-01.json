@@ -1,0 +1,115 @@
+{
+ "class": "class04-01",
+ "title": {
+  "ko": "소스 분석 — 디렉터리는 어떻게 만들어지고 읽히고 지워지는가"
+ },
+ "intro": {
+  "ko": "<p>이 수업의 예제가 부르는 호출은 <code>statx</code>, <code>getdents64</code>, <code>mkdir</code>, <code>rmdir</code>, <code>chdir</code>, <code>getcwd</code>, <code>symlink</code> 이다. 게스트에서 <code>strace</code> 로 보면 <code>mini_ls</code> 는 <code>openat → getdents64 → statx …</code> 순서이고, <code>./dir_create absent/child</code> 처럼 실패하는 호출은 시스템 콜 하나로 끝난다. 아래는 Linux 6.12.40 의 <code>fs/namei.c</code> 와 주변 코드에서 그 호출을 따라간다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "lstat 와 stat 의 차이는 플래그 하나"
+   },
+   "file": "fs/stat.c",
+   "lines": "300-322",
+   "symbols": [
+    "vfs_statx",
+    "filename_lookup",
+    "vfs_getattr"
+   ],
+   "text": {
+    "ko": "<p>게스트의 32비트 glibc 에서 <code>lstat</code>·<code>stat</code> 은 모두 <code>statx</code> 로 나간다(트레이스의 <code>statx×2</code>). <code>vfs_statx</code> 은 경로 탐색 플래그에 기본으로 <code>LOOKUP_FOLLOW</code> 를 켜 두고, <code>AT_SYMLINK_NOFOLLOW</code> 가 넘어오면 그것만 끈다. <code>lstat(&quot;soft.txt&quot;)</code> 가 링크 자신의 inode 를 돌려주는 이유다. 찾은 파일은 <code>vfs_getattr</code> 으로 <code>struct kstat</code> 에 옮겨 담긴다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "opendir · readdir: iterate_dir"
+   },
+   "file": "fs/readdir.c",
+   "lines": "85-116",
+   "symbols": [
+    "iterate_dir",
+    "__do_sys_getdents64",
+    "filldir64"
+   ],
+   "text": {
+    "ko": "<p><code>mini_ls</code> 와 <code>dir_list</code> 는 디렉터리를 <code>openat</code> 으로 연 뒤 <code>getdents64</code> 로 읽는다. <code>iterate_dir</code> 은 파일에 <code>iterate_shared</code> 함수가 있는지 확인하고(<code>-ENOTDIR</code>), inode 의 <code>i_rwsem</code> 을 읽기 잠금으로 쥔 뒤 파일 시스템의 디렉터리 읽기 함수를 부른다. 지나간 위치는 <code>f_pos</code> 에 저장되어 다음 호출이 이어서 읽는다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "mkdir(2): do_mkdirat → vfs_mkdir"
+   },
+   "file": "fs/namei.c",
+   "lines": "4264-4301",
+   "symbols": [
+    "__do_sys_mkdir",
+    "do_mkdirat",
+    "vfs_mkdir"
+   ],
+   "text": {
+    "ko": "<p><code>dir_create newdir</code> 의 <code>mkdir</code> 이다. 경로의 마지막 이름을 뺀 나머지를 찾은 뒤, 없는 상위 디렉터리면 <code>-ENOENT</code> 로 실패한다(<code>./dir_create absent/child</code>). 마지막 이름에 <code>S_IFDIR</code> 를 덧붙인 권한으로 <code>vfs_mkdir</code> 을 부르고, 파일 시스템의 <code>-&gt;mkdir</code> 이 디렉터리 inode 와 <code>.</code>·<code>..</code> 항목을 만든다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "rmdir(2): 디렉터리는 비어 있어야 한다"
+   },
+   "file": "fs/namei.c",
+   "lines": "4317-4355",
+   "symbols": [
+    "__do_sys_rmdir",
+    "do_rmdir",
+    "vfs_rmdir",
+    "may_delete"
+   ],
+   "text": {
+    "ko": "<p><code>dir_remove</code> 의 <code>rmdir</code> 은 <code>do_rmdir</code> 을 거쳐 여기에 온다. <code>may_delete</code> 가 상위 디렉터리에 대한 쓰기 권한과 <strong>디렉터리가 비어 있는지</strong>를 검사한다. 트레이스에서 <code>keep.txt</code> 가 있을 때는 <code>rmdir</code> 하나로 끝나고, 그것을 <code>unlink</code> 로 지운 뒤에는 성공한다. 성공하면 상위 디렉터리의 링크 수가 2 씩 줄어든다(<code>.</code> 과 항목 자체).</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "chdir(2): fs->pwd 를 바꾼다"
+   },
+   "file": "fs/open.c",
+   "lines": "555-579",
+   "symbols": [
+    "__do_sys_chdir"
+   ],
+   "text": {
+    "ko": "<p>작업 디렉터리는 프로세스의 것(<code>fs_struct</code> 의 <code>pwd</code>)이지 파일의 속성이 아니다. <code>__do_sys_chdir</code> 은 디렉터리를 찾아 실행 권한(<code>MAY_EXEC</code>)을 검사한 뒤 <code>set_fs_pwd</code> 로 그 경로를 교체한다. 상대 경로의 기준이 바뀌는 것은 경로 탐색이 이 값을 출발점으로 삼기 때문이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "getcwd(2): 경로를 거꾸로 조립한다"
+   },
+   "file": "fs/d_path.c",
+   "lines": "412-448",
+   "symbols": [
+    "__do_sys_getcwd",
+    "prepend_path",
+    "__prepend_path"
+   ],
+   "text": {
+    "ko": "<p>현재 작업 디렉터리의 이름은 어디에 저장되어 있지 않다. 커널은 <code>pwd</code> 부터 루트까지 dentry 를 하나씩 거슬러 올라가며(<code>__prepend_path</code>) 이름을 버퍼의 <em>끝에서부터</em> 채운다. 끝까지 거슬러 갔는데 루트에서 닿을 수 없는 위치라면(<code>prepend_path</code> 의 반환값이 0 보다 큼) 경로 앞에 <code>(unreachable)</code> 를 붙인다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "ln -s: symlink(2)"
+   },
+   "file": "fs/namei.c",
+   "lines": "4599-4663",
+   "symbols": [
+    "__do_sys_symlink",
+    "__do_sys_symlinkat",
+    "vfs_symlink"
+   ],
+   "text": {
+    "ko": "<p><code>ln -s a.txt soft.txt</code> 의 <code>symlink</code> 다. <code>vfs_symlink</code> 은 대상 이름을 그대로 저장하는 특별한 inode 를 파일 시스템의 <code>-&gt;symlink</code> 로 만든다. 내용을 따라가는 일은 만들 때가 아니라 <code>LOOKUP_FOLLOW</code> 가 켜진 경로 탐색 시점에 일어난다.</p>"
+   }
+  }
+ ]
+}

@@ -29,10 +29,12 @@ class ZstdCompress():
         self.zstd_lib = None
         self.zstd_builtin = False
 
-        if sys.version_info >= (3, 14):
-            self.zstd_lib = importlib.import_module("compression").zstd
+        # Python 3.14's compression.zstd is optional (needs libzstd at build
+        # time); fall back to the zstandard package when it is missing.
+        try:
+            self.zstd_lib = importlib.import_module("compression.zstd")
             self.zstd_builtin = True
-        else:
+        except ImportError:
             try:
                 self.zstd_lib = importlib.import_module("zstandard")
                 self.zstd_builtin = False

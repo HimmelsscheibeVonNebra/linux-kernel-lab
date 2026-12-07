@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "sockpair",
-      "source": "sockpair.c",
+      "source": "class14-01/sockpair.c",
+      "dir": "class14-01",
       "summary": "socketpair로 연결된 소켓 두 개를 만들고 fork합니다. 부모가 sv[0]에 ping을 쓰면 자식이 sv[1]에서 읽고 같은 sv[1]로 pong을 돌려줍니다. 파이프 두 개가 하던 일을 소켓 한 쌍이 합니다.",
       "steps": [
         { "cmd": "./sockpair", "note": "fd 3과 4가 모두 socket:[번호]로 보인다(커널 안 소켓의 inode 번호). 자식이 ping을, 부모가 pong을 받는다." },
@@ -17,7 +18,9 @@
     },
     {
       "name": "userver",
-      "source": "userver.c",
+      "source": "class14-01/userver.c",
+      "dir": "class14-01",
+      "also": ["class14-01/upper.h"],
       "summary": "유닉스 도메인 스트림 소켓 서버입니다. 현재 디렉터리의 w14.sock에 bind하고 listen한 뒤, accept로 연결을 하나씩 받아 받은 바이트를 대문자로 돌려줍니다. 시작할 때 지난 실행이 남긴 소켓 파일을 지웁니다.",
       "steps": [
         { "cmd": "./userver & sleep 1", "note": "서버가 '[서버 PID] w14.sock 에서 기다림'을 출력하고 accept에서 잔다." },
@@ -32,7 +35,9 @@
     },
     {
       "name": "uclient",
-      "source": "uclient.c",
+      "source": "class14-01/uclient.c",
+      "dir": "class14-01",
+      "also": ["class14-01/upper.h"],
       "summary": "유닉스 도메인 클라이언트입니다. w14.sock으로 connect하고, 표준 입력의 줄을 하나씩 보낸 뒤 보낸 길이만큼 답을 받아 출력합니다. 스트림에는 경계가 없어서 '답이 다 왔는지'를 길이로 판단합니다.",
       "steps": [
         { "cmd": "rm -f w14.sock; echo hi | ./uclient", "note": "서버도 소켓 파일도 없으면 connect: No such file or directory." },
@@ -47,7 +52,8 @@
     },
     {
       "name": "bounds",
-      "source": "bounds.c",
+      "source": "class14-01/bounds.c",
+      "dir": "class14-01",
       "summary": "stream · dgram · seqpacket 가운데 하나로 소켓 쌍을 만들고, 자식이 \"one\" \"two\" \"three\"를 write 세 번으로 보낸 뒤 부모가 정한 크기로 몇 번에 나눠 받는지 출력합니다. 스트림에는 메시지 경계가 없다는 것을 숫자로 확인합니다.",
       "steps": [
         { "cmd": "./bounds stream", "note": "세 번 보낸 11바이트가 read 한 번에 \"onetwothree\"로 온다. 경계가 사라졌다. 다음 read는 0(EOF)." },
@@ -61,7 +67,9 @@
     },
     {
       "name": "tcpserver",
-      "source": "tcpserver.c",
+      "source": "class14-01/tcpserver.c",
+      "dir": "class14-01",
+      "also": ["class14-01/upper.h"],
       "summary": "userver와 같은 서버를 TCP로 옮겼습니다. AF_INET 소켓을 SO_REUSEADDR로 열고, 포트 9000(htons)과 INADDR_ANY에 bind합니다. accept에서 상대의 IP 주소와 포트를 받아 기록합니다. 연결된 뒤의 코드(serve_upper)는 userver와 같습니다.",
       "steps": [
         { "cmd": "./tcpserver & sleep 1", "note": "'[서버 PID] 포트 9000 에서 기다림'." },
@@ -76,7 +84,9 @@
     },
     {
       "name": "tcpclient",
-      "source": "tcpclient.c",
+      "source": "class14-01/tcpclient.c",
+      "dir": "class14-01",
+      "also": ["class14-01/upper.h"],
       "summary": "uclient와 같은 클라이언트를 TCP로 옮겼습니다. inet_pton으로 IPv4 주소를 4바이트로 바꾸고, 포트는 htons로 네트워크 바이트 순서로 넣어 connect합니다.",
       "steps": [
         { "cmd": "./tcpserver & sleep 1", "note": "서버를 띄운다." },

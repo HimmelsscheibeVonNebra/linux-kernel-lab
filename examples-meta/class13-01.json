@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "isolated",
-      "source": "isolated.c",
+      "source": "class13-01/isolated.c",
+      "dir": "class13-01",
       "summary": "fork 뒤에 자식이 전역 변수와 힙의 값을 고쳐도 부모에게는 보이지 않음을 보여 줍니다. 가상 주소는 같지만 서로 다른 메모리이며, 부모에게 돌아오는 것은 8비트 종료 상태뿐입니다.",
       "steps": [
         { "cmd": "./isolated", "note": "자식은 counter=101, *heap=201 이지만 부모는 100, 200 그대로다. 괄호 안의 주소는 양쪽이 같다. 부모가 받은 것은 종료 상태 42뿐이다." },
@@ -16,7 +17,8 @@
     },
     {
       "name": "pmq",
-      "source": "pmq.c",
+      "source": "class13-01/pmq.c",
+      "dir": "class13-01",
       "summary": "POSIX 메시지 큐를 명령 하나씩으로 다룹니다: mq_open(O_CREAT | O_EXCL)으로 만들고, mq_send로 우선순위와 함께 넣고, mq_receive로 꺼내고, mq_getattr로 상태를 보고, mq_unlink로 지웁니다.",
       "steps": [
         { "cmd": "./pmq unlink /lab 2>/dev/null; ./pmq create /lab; ls -l /dev/mqueue", "note": "큐를 만든다 (기본 maxmsg=10, msgsize=128). 프로세스가 끝나도 이름이 /dev/mqueue/lab 으로 남아 있다." },
@@ -32,7 +34,9 @@
     },
     {
       "name": "mqserver",
-      "source": "mqserver.c",
+      "source": "class13-01/mqserver.c",
+      "dir": "class13-01",
+      "also": ["class13-01/proto.h"],
       "summary": "요청 큐 /w13_req 하나로 여러 클라이언트의 요청을 받아 대문자로 바꾼 뒤, 클라이언트마다 다른 응답 큐(/w13_rep.PID)로 돌려주는 서버입니다. SIGINT/SIGTERM을 받으면 큐를 지우고 끝납니다.",
       "steps": [
         { "cmd": "./mqclient hello; echo \"exit=$?\"", "note": "서버를 띄우기 전: 요청 큐가 없어 '서버가 없다' 오류로 끝난다 (exit=1)." },
@@ -47,7 +51,9 @@
     },
     {
       "name": "mqclient",
-      "source": "mqclient.c",
+      "source": "class13-01/mqclient.c",
+      "dir": "class13-01",
+      "also": ["class13-01/proto.h"],
       "summary": "자기 응답 큐(/w13_rep.PID)를 먼저 만든 뒤 서버의 요청 큐에 요청을 넣고, mq_timedreceive로 최대 3초까지 답을 기다리는 클라이언트입니다. quit을 보내면 서버가 끝납니다.",
       "steps": [
         { "cmd": "./mqserver & SRV=$!; sleep 1", "note": "서버를 백그라운드로 띄우고 PID를 SRV에 적어 둔다." },

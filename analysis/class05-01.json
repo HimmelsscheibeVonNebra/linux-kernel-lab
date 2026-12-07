@@ -1,0 +1,109 @@
+{
+ "class": "class05-01",
+ "title": {
+  "ko": "소스 분석 — 시스템 정보와 자원 한계는 어디에 들어 있나"
+ },
+ "intro": {
+  "ko": "<p>트레이스에서 <code>sysprobe</code> 는 <code>uname</code>, <code>openat</code>+<code>read</code>(<code>/proc</code> 파일), <code>ugetrlimit</code> 을 부르고, <code>limit_show</code> 와 <code>nofile_demo</code> 는 <code>prlimit64</code> 를 쓴다. 한 가지 눈여겨볼 점은 <code>nofile_demo</code> 의 <code>openat</code> 이 꼭 1022 번에서 멈춘다는 것이다. 아래는 그 수가 어디서 나오는지, Linux 6.12.40 의 코드로 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "uname(2): utsname 을 통째로 복사한다"
+   },
+   "file": "kernel/sys.c",
+   "lines": "1315-1330",
+   "symbols": [
+    "__do_sys_newuname",
+    "utsname"
+   ],
+   "text": {
+    "ko": "<p><code>sysprobe</code> 의 첫 호출이다. 시스템 이름·호스트 이름·릴리스·버전·머신 종류는 커널 안의 <code>init_uts_ns</code> 한 덩어리에 있고, 이 시스템 콜은 <code>uts_sem</code> 읽기 잠금 아래 그대로 복사해 사용자 공간으로 넘긴다. 트레이스에 <code>uname</code> 만 보이고 뒤따르는 필드별 호출이 없는 이유다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "prlimit64: 한 호출로 읽고 쓴다"
+   },
+   "file": "kernel/sys.c",
+   "lines": "1693-1738",
+   "symbols": [
+    "__do_sys_prlimit64",
+    "check_prlimit_permission",
+    "do_prlimit"
+   ],
+   "text": {
+    "ko": "<p><code>limit_show</code> 와 <code>nofile_demo</code> 의 <code>prlimit64</code> 다. <code>pid</code> 가 0 이면 자신을 가리키고, 새 값 포인터가 있으면 쓰기, 옛 값 포인터가 있으면 읽기다. 남의 프로세스를 바꾸려면 <code>check_prlimit_permission</code> 을 통과해야 한다. 실제 변경은 <code>do_prlimit</code> 이 한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "do_prlimit: 한계 값의 검사와 저장"
+   },
+   "file": "kernel/sys.c",
+   "lines": "1464-1525",
+   "symbols": [
+    "do_prlimit"
+   ],
+   "text": {
+    "ko": "<p>soft 한계가 hard 한계보다 크면 <code>-EINVAL</code> 이다. hard 한계를 올리는 것은 <code>CAP_SYS_RESOURCE</code> 가 있어야 한다. 검사를 넘기면 <code>tsk-&gt;signal-&gt;rlim[resource]</code> 에 새 값이 들어간다. 한계 값은 프로세스마다 있는 하나의 배열이고, 각 자원을 쓰는 코드가 필요할 때 그 값을 찾아 보는 방식이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "RLIMIT_NOFILE 가 걸리는 곳: alloc_fd"
+   },
+   "file": "fs/file.c",
+   "lines": "494-550",
+   "symbols": [
+    "alloc_fd",
+    "expand_files",
+    "__get_unused_fd_flags"
+   ],
+   "text": {
+    "ko": "<p><code>nofile_demo</code> 의 트레이스에 <code>openat</code> 이 1022 번 찍힌다. 1021 번은 성공(3번부터 1023번까지)하고 마지막 하나가 <code>EMFILE</code> 로 실패한다. <code>open</code> 은 <code>get_unused_fd_flags</code> 으로 fd 표의 빈 칸을 찾는데, <code>alloc_fd</code> 는 번호가 <code>RLIMIT_NOFILE</code> 에 닿으면 그만두고 <code>-EMFILE</code> 을 돌려준다. 표가 작으면 <code>expand_files</code> 로 늘리지만 한계 값보다 더 가지는 않는다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "sysinfo(2): 전체를 한 구조체로"
+   },
+   "file": "kernel/sys.c",
+   "lines": "2874-2884",
+   "symbols": [
+    "__do_sys_sysinfo",
+    "do_sysinfo"
+   ],
+   "text": {
+    "ko": "<p>총 메모리·빈 메모리·프로세스 수·부하 평균을 <code>do_sysinfo</code> 가 채우고 <code>copy_to_user</code> 로 한 번에 넘긴다. 뒤따르는 <code>write</code> 들은 프로그램이 그 값을 찍는 것이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "/proc/version: 읽을 때 만드는 파일"
+   },
+   "file": "fs/proc/version.c",
+   "lines": "10-17",
+   "symbols": [
+    "version_proc_show",
+    "seq_printf"
+   ],
+   "text": {
+    "ko": "<p><code>proc_probe</code> 가 <code>/proc/version</code> 을 읽을 때 쓰이는 함수다. proc 파일은 디스크에 있는 파일이 아니다. 읽기 요청이 오면 이 <code>show</code> 함수가 호출되어 그 순간의 내용을 만든다. 트레이스의 <code>read</code> 가 여러 번 찍히는 것은 내용이 seq_file 버퍼를 거쳐 조금씩 건네지기 때문이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "/proc/limits: rlim 배열을 표로 찍는다"
+   },
+   "file": "fs/proc/base.c",
+   "lines": "632-673",
+   "symbols": [
+    "proc_pid_limits"
+   ],
+   "text": {
+    "ko": "<p><code>grep … /proc/self/limits</code> 가 보는 파일이다. <code>signal-&gt;rlim</code> 배열을 자원 번호 순로 돌며 soft·hard 값을 한 줄씩 찍는다. <code>nofile_demo</code> 로 바꾼 값이 여기에 그대로 보이는 이유다.</p>"
+   }
+  }
+ ]
+}

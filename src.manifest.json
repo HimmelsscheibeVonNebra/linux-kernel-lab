@@ -1,0 +1,148 @@
+{
+  "areas": [
+    { "key": "entry", "label": { "ko": "시스템 콜 진입 · x86 32비트" }, "files": [
+      "arch/x86/entry/entry_32.S",
+      "arch/x86/entry/common.c",
+      "arch/x86/entry/vdso/vdso32/system_call.S",
+      "arch/x86/include/asm/syscall_wrapper.h",
+      "kernel/entry/common.c",
+      "include/linux/syscalls.h"
+    ] },
+    { "key": "process", "label": { "ko": "프로세스 · fork · exec · 종료" }, "files": [
+      "kernel/fork.c",
+      "kernel/exit.c",
+      "kernel/sys.c",
+      "fs/exec.c",
+      "fs/binfmt_elf.c",
+      "fs/binfmt_script.c",
+      "include/linux/sched.h",
+      "include/linux/fs_struct.h",
+      "include/linux/fdtable.h",
+      "include/linux/binfmts.h",
+      "include/linux/cred.h",
+      "include/uapi/linux/sched.h"
+    ] },
+    { "key": "signal", "label": { "ko": "시그널 · ptrace" }, "files": [
+      "kernel/signal.c",
+      "arch/x86/kernel/signal.c",
+      "arch/x86/kernel/signal_32.c",
+      "kernel/ptrace.c",
+      "include/linux/signal_types.h",
+      "include/linux/sched/signal.h"
+    ] },
+    { "key": "fs", "label": { "ko": "파일 시스템 (VFS) · 파이프" }, "files": [
+      "fs/open.c",
+      "fs/read_write.c",
+      "fs/file.c",
+      "fs/stat.c",
+      "fs/namei.c",
+      "fs/readdir.c",
+      "fs/d_path.c",
+      "fs/attr.c",
+      "fs/utimes.c",
+      "fs/fcntl.c",
+      "fs/char_dev.c",
+      "fs/pipe.c",
+      "fs/select.c",
+      "fs/inode.c",
+      "include/linux/fs.h",
+      "include/linux/cdev.h",
+      "include/linux/pipe_fs_i.h",
+      "include/linux/proc_fs.h",
+      "fs/seq_file.c",
+      "fs/libfs.c",
+      "include/uapi/asm-generic/fcntl.h"
+    ] },
+    { "key": "proc", "label": { "ko": "/proc" }, "files": [
+      "fs/proc/generic.c",
+      "fs/proc/base.c",
+      "fs/proc/array.c",
+      "fs/proc/task_mmu.c",
+      "fs/proc/fd.c",
+      "fs/proc/internal.h",
+      "fs/proc/loadavg.c",
+      "fs/proc/uptime.c",
+      "fs/proc/meminfo.c",
+      "fs/proc/cmdline.c",
+      "fs/proc/version.c",
+      "fs/proc/inode.c",
+      "fs/proc/self.c",
+      "fs/proc/proc_sysctl.c"
+    ] },
+    { "key": "time", "label": { "ko": "시간 · 타이머" }, "files": [
+      "kernel/time/hrtimer.c",
+      "kernel/time/posix-timers.c",
+      "kernel/time/posix-stubs.c",
+      "kernel/time/timekeeping.c",
+      "kernel/time/alarmtimer.c",
+      "kernel/time/time.c",
+      "kernel/time/itimer.c"
+    ] },
+    { "key": "mm", "label": { "ko": "메모리 관리" }, "files": [
+      "mm/mmap.c",
+      "mm/memory.c",
+      "mm/shmem.c",
+      "mm/filemap.c",
+      "mm/fadvise.c",
+      "mm/util.c",
+      "mm/mprotect.c",
+      "mm/madvise.c",
+      "mm/mincore.c",
+      "include/linux/mm_types.h"
+    ] },
+    { "key": "sched", "label": { "ko": "스케줄러" }, "files": [
+      "kernel/sched/core.c"
+    ] },
+    { "key": "module", "label": { "ko": "커널 모듈 · kobject · printk" }, "files": [
+      "kernel/module/main.c",
+      "kernel/module/sysfs.c",
+      "kernel/module/strict_rwx.c",
+      "lib/kobject.c",
+      "fs/kernfs/file.c",
+      "fs/sysfs/mount.c",
+      "drivers/base/core.c",
+      "drivers/base/class.c",
+      "drivers/base/devtmpfs.c",
+      "fs/sysfs/file.c",
+      "kernel/printk/printk.c",
+      "include/linux/module.h",
+      "include/linux/init.h",
+      "include/linux/kobject.h",
+      "include/linux/sysfs.h",
+      "include/linux/printk.h",
+      "include/linux/uaccess.h",
+      "include/linux/device/class.h",
+      "include/linux/kdev_t.h"
+    ] },
+    { "key": "ipc", "label": { "ko": "IPC — POSIX 메시지 큐" }, "files": [
+      "ipc/mqueue.c",
+      "include/uapi/linux/mqueue.h"
+    ] },
+    { "key": "futex", "label": { "ko": "뮤텍스 · 조건 변수 · futex" }, "files": [
+      "kernel/futex/syscalls.c",
+      "kernel/futex/core.c",
+      "kernel/futex/waitwake.c"
+    ] },
+    { "key": "net", "label": { "ko": "네트워크 — 소켓 · 유닉스 도메인 · TCP" }, "files": [
+      "net/socket.c",
+      "net/compat.c",
+      "net/unix/af_unix.c",
+      "net/ipv4/af_inet.c",
+      "net/ipv4/tcp.c",
+      "net/ipv4/tcp_ipv4.c",
+      "net/ipv4/inet_connection_sock.c",
+      "include/linux/net.h",
+      "include/linux/socket.h",
+      "include/net/sock.h",
+      "include/uapi/linux/socket.h"
+    ] },
+    { "key": "sysinfo", "label": { "ko": "시스템 정보 · 자원 한계" }, "files": [
+      "include/linux/resource.h",
+      "include/uapi/linux/resource.h",
+      "include/uapi/linux/sysinfo.h",
+      "include/linux/utsname.h",
+      "include/uapi/asm-generic/resource.h",
+      "arch/x86/include/uapi/asm/signal.h"
+    ] }
+  ]
+}

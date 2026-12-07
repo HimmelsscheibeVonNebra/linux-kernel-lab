@@ -79,7 +79,7 @@ if (n &gt; 0) {
 <p>0과 -1은 둘 다 반복을 끝내지만 서로 다른 종료 경로입니다. 0은 정상적으로 끝까지 읽은 것이고, -1은 실패입니다. <code>EINTR</code>이면 <code>continue</code>로 다시 시도합니다. 이 분기들을 모두 통과한 양수 n만 다음 단계(읽은 데이터의 처리)로 넘어갑니다.</p>
 
 <h3>실습 1 · 읽은 길이 관찰</h3>
-<p>실습 폴더에서 <code>make</code>를 실행한 뒤, <a href="read_chunks.html">read_chunks</a>로 10바이트 파일을 읽어 봅니다.</p>
+<p>실습 폴더에서 <code>make</code>를 실행한 뒤, <a href="#ex=read_chunks">read_chunks</a>로 10바이트 파일을 읽어 봅니다.</p>
 <pre><code>make
 RUN=$(mktemp -d ./run.XXXXXX)
 printf ABCDEFGHIJ &gt; "$RUN/in"
@@ -158,7 +158,7 @@ make test-student
 <p>처음 받은 상태의 함수는 <code>ENOSYS</code>를 반환하므로, 수정하기 전에 테스트가 실패하는 것은 정상입니다. 완성본은 <code>io_helpers.h</code>에 있습니다. 먼저 스스로 구현한 다음에 비교해 봅니다.</p>
 
 <h3>반환값을 정한 테스트</h3>
-<p>부분 쓰기나 <code>EINTR</code>은 평소의 일반 파일에서는 잘 일어나지 않아 실제로 재현하기 어렵습니다. 그래서 <a href="test_write_all.html">test_write_all</a>은 <code>write</code> 호출을 가짜 함수로 대체하고, 그 가짜 함수가 미리 정해 둔 결과를 차례로 돌려주게 합니다. 예를 들어 가짜 <code>write</code>가 4, -1/<code>EINTR</code>, 2, 4를 순서대로 반환하도록 해 두면 올바른 <code>write_all</code>은 다음과 같이 동작해야 합니다.</p>
+<p>부분 쓰기나 <code>EINTR</code>은 평소의 일반 파일에서는 잘 일어나지 않아 실제로 재현하기 어렵습니다. 그래서 <a href="#ex=test_write_all">test_write_all</a>은 <code>write</code> 호출을 가짜 함수로 대체하고, 그 가짜 함수가 미리 정해 둔 결과를 차례로 돌려주게 합니다. 예를 들어 가짜 <code>write</code>가 4, -1/<code>EINTR</code>, 2, 4를 순서대로 반환하도록 해 두면 올바른 <code>write_all</code>은 다음과 같이 동작해야 합니다.</p>
 <ul>
 <li>요청 길이는 10, 6, 6, 4가 되어야 합니다. 첫 호출에서 4바이트가 처리되어 6이 남고, <code>EINTR</code>에서는 진행이 없으므로 다시 6을 요청하며, 2바이트가 처리된 뒤 4를 요청합니다.</li>
 <li><code>EINTR</code> 앞뒤 호출의 포인터는 같아야 합니다.</li>
@@ -170,7 +170,7 @@ make test-student
 <p>이제 2부의 읽기 반복문과 3부의 <code>write_all</code>을 연결합니다. FD 두 개를 열고, EOF까지 복사한 뒤, 결과를 검증합니다.</p>
 
 <h3>file_copy의 구성</h3>
-<p><a href="file_copy.html">file_copy</a>는 다음 순서로 동작합니다.</p>
+<p><a href="#ex=file_copy">file_copy</a>는 다음 순서로 동작합니다.</p>
 <ul>
 <li>입력 파일을 <code>O_RDONLY</code>로 엽니다.</li>
 <li>출력 파일을 <code>O_WRONLY | O_CREAT | O_EXCL</code>로 엽니다.</li>

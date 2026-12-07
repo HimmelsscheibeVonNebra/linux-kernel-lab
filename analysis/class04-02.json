@@ -1,0 +1,113 @@
+{
+ "class": "class04-02",
+ "title": {
+  "ko": "소스 분석 — 권한 · 시각 · 링크 수는 inode 의 속성이다"
+ },
+ "intro": {
+  "ko": "<p>이 수업의 예제는 파일 내용이 아니라 파일의 <em>속성</em>을 다룬다. 트레이스에 보이는 호출은 <code>umask</code>, <code>fchmod</code>, <code>mkdirat</code>, <code>_llseek</code>, <code>utimensat_time64</code>, <code>unlink</code> 이다. 공통점은 모두 <code>struct iattr</code> 하나로 표현되는 inode 속성 변경이라는 것이다. 아래는 Linux 6.12.40 에서 umask 가 적용되는 지점과, 속성 변경의 공통 통로를 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "umask(2): 읽으면서 바꾼다"
+   },
+   "file": "kernel/sys.c",
+   "lines": "1906-1910",
+   "symbols": [
+    "__do_sys_umask"
+   ],
+   "text": {
+    "ko": "<p><code>mode_demo</code> 의 트레이스에 <code>umask</code> 가 되풀이된다. 이 시스템 콜은 <strong>이전 값</strong>을 돌려주며 새 값을 설정한다. umask 는 프로세스의 파일 시스템 정보(<code>current-&gt;fs-&gt;umask</code>)에 있고, 새 inode 를 만드는 경로에서 한 번 적용된다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "umask 가 적용되는 곳: vfs_prepare_mode"
+   },
+   "file": "fs/namei.c",
+   "lines": "3245-3262",
+   "symbols": [
+    "vfs_prepare_mode"
+   ],
+   "text": {
+    "ko": "<p><code>open(O_CREAT)</code>·<code>mkdir</code>·<code>mknod</code> 은 모두 새 inode 를 만들기 전에 이 함수를 거친다. <code>mode_strip_umask</code> 가 프로세스의 umask 비트를 빼고, 그룹이 맞지 않으면 setgid 도 떼어 버린다. 그래서 <code>umask 027</code> 아래에서 만든 <code>0666</code> 파일은 <code>0640</code> 이 된다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "fchmod(2): chmod_common"
+   },
+   "file": "fs/open.c",
+   "lines": "636-682",
+   "symbols": [
+    "__do_sys_fchmod",
+    "vfs_fchmod",
+    "chmod_common",
+    "notify_change"
+   ],
+   "text": {
+    "ko": "<p>umask 와 달리 <code>chmod</code>·<code>fchmod</code> 는 이미 있는 inode 의 권한을 <em>그대로</em> 바꾼다. fd 로 받으면 <code>file->f_path</code> 로 경로를 얻어 같은 <code>chmod_common</code> 에 넘기고, 이 함수는 <code>ATTR_MODE</code> 가 켜진 <code>struct iattr</code> 을 만들어 <code>notify_change</code> 를 부른다. 뒤의 이어지는 <code>statx</code> 에 바뀐 값이 보인다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "setattr_copy: 검사를 마친 값을 inode 로"
+   },
+   "file": "fs/attr.c",
+   "lines": "299-319",
+   "symbols": [
+    "setattr_copy",
+    "setattr_prepare",
+    "notify_change"
+   ],
+   "text": {
+    "ko": "<p><code>notify_change</code> 의 뒷부분이다. <code>setattr_prepare</code> 가 권한·소유자 변경의 허용 여부를 가린 뒤, 이 함수가 <code>ia_valid</code> 에 켜진 항목(모드·소유자·시각)만 inode 에 복사한다. <code>ATTR_FORCE</code> 면 권한 검사 같은 일반 규칙을 거치지 않고 사용자가 준 값을 그대로 쓴다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "futimens: utimensat(fd, NULL, …)"
+   },
+   "file": "fs/utimes.c",
+   "lines": "140-165",
+   "symbols": [
+    "__do_sys_utimensat",
+    "do_utimes",
+    "do_utimes_fd",
+    "vfs_utimes"
+   ],
+   "text": {
+    "ko": "<p><code>time_attrs</code> 의 <code>utimensat_time64</code> 가 그것이다. glibc 의 <code>futimens(fd, t)</code> 는 fd 를 <code>dirfd</code> 로, 경로를 <code>NULL</code> 로 준 <code>utimensat</code> 으로 만들어진다. 경로가 없으므로 <code>do_utimes_fd</code> 가 <code>fget</code> 으로 파일을 얻어 처리한다. 시각은 inode 의 필드이므로 열린 파일만으로 바꿀 수 있다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "unlink(2): 이름을 지울 뿐 내용은 남는다"
+   },
+   "file": "fs/namei.c",
+   "lines": "4446-4488",
+   "symbols": [
+    "__do_sys_unlinkat",
+    "vfs_unlink",
+    "may_delete"
+   ],
+   "text": {
+    "ko": "<p><code>fd_unlink_demo</code> 의 핵심이다. <code>unlink</code> 는 디렉터리 항목을 지우고 inode 의 링크 수(<code>i_nlink</code>)를 하나 줄인다. 링크 수가 0 이 되어도 <strong>누군가 열어 두었다면</strong> inode 는 살아 남는다. 트레이스에서 <code>unlink</code> 뒤에도 <code>_llseek read</code> 가 성공하는 이유다. 마지막 <code>close</code> 로 참조가 0 이 되면 그때 비로소 삭제가 완결된다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "희소 파일: 파일 끝을 넘어 쓰기"
+   },
+   "file": "fs/read_write.c",
+   "lines": "239-246",
+   "symbols": [
+    "generic_file_llseek",
+    "generic_file_llseek_size"
+   ],
+   "text": {
+    "ko": "<p><code>sparse_demo</code> 는 <code>_llseek</code> 으로 큰 위치로 옮긴 뒤 <code>write</code> 한 번을 한다. 위치 이동 자체는 아무것도 할당하지 않는다. 할당은 쓰기가 그 위치의 페이지 캐시를 처음 만들 때 일어나고, 건너뛴 앞부분은 페이지가 없는 <em>구멍</em>으로 남는다. 그래서 <code>statx</code> 의 논리 크기(<code>st_size</code>)와 실제 할당량(<code>st_blocks</code>)이 크게 달라진다.</p>"
+   }
+  }
+ ]
+}

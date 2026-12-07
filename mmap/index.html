@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="ko" data-lang="ko" data-langs="ko" data-lang-key="linux-kernel-lab-lang" data-title-en="11주차 · 메모리 매핑 — mmap · Linux Lab" data-title-ko="11주차 · 메모리 매핑 — mmap · Linux Lab">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>11주차 · 메모리 매핑 — mmap · Linux Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23306998'/%3E%3Ctext x='5' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%23ffd43b'%3E%3E_%3C/text%3E%3C/svg%3E">
+  <script src="../js/lang.js"></script>
+  <link rel="stylesheet" href="../css/style.css">
+<style>:root{--logo-bg: #1f2a36; --logo-fg: #ffc53d; --accent: #34527b; --accent-strong: #263e5c; --accent-soft: #e6edf5; --accent-text: #ffffff; --mark: #ffc53d;}@media (prefers-color-scheme: dark){:root{--accent: #8fb0dc; --accent-strong: #b0cbea; --accent-soft: #1c2735; --accent-text: #0d1520;}}</style>
+  <link rel="stylesheet" href="../vendor/xterm/xterm.css">
+  <script src="../vendor/xterm/xterm.js"></script>
+  <script src="../build/libv86.js"></script>
+  <script src="../js/vm.js"></script>
+</head>
+<body data-root="../" data-site="{&quot;sourceRoot&quot;:&quot;src&quot;,&quot;langs&quot;:[&quot;ko&quot;]}" data-vm="{&quot;memoryMb&quot;:256,&quot;vgaMemoryMb&quot;:2,&quot;display&quot;:&quot;serial&quot;,&quot;kernel&quot;:&quot;images/bzImage&quot;,&quot;initrd&quot;:&quot;images/rootfs.cpio.gz&quot;,&quot;cmdline&quot;:&quot;console=ttyS0 rdinit=/init&quot;,&quot;dirArg&quot;:&quot;loglevel=4 lab.dir={dir}&quot;,&quot;home&quot;:&quot;/home/student&quot;,&quot;cd&quot;:&quot;cd ~/{dir}&quot;,&quot;filesystem&quot;:{&quot;basefs&quot;:&quot;images/9p/fs.json&quot;,&quot;baseurl&quot;:&quot;images/9p/base/&quot;},&quot;liveSource&quot;:false,&quot;ready&quot;:&quot;Lab -- &quot;,&quot;prompt&quot;:&quot;(?:student@lab|kernel-lab):[^\\n]*[$#] $&quot;,&quot;bootSeconds&quot;:&quot;10–30&quot;,&quot;term&quot;:{&quot;cols&quot;:100,&quot;rows&quot;:30},&quot;termBar&quot;:&quot;Linux 6.12.40-kernellab · i686 · v86&quot;,&quot;dir&quot;:&quot;class11-01&quot;}">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html"><span class="logo" aria-hidden="true">&gt;_</span><span>Linux Lab</span></a>
+      <details class="toc">
+        <summary><span class="toc-num">10</span>11주차 · 메모리 매핑 — mmap<span class="toc-caret" aria-hidden="true">▾</span></summary>
+        <ol class="toc-menu">
+          <li><a href="../kernel-modules/index.html"><span class="toc-num">01</span>커널 모듈 실습 — insmod · proc · sys · dev</a></li>
+          <li><a href="../start/index.html"><span class="toc-num">02</span>2주차 · 프로그램을 실행하고 관찰하기</a></li>
+          <li><a href="../file-io/index.html"><span class="toc-num">03</span>3주차 · 파일 입출력 — open · read · write · lseek</a></li>
+          <li><a href="../filesystem/index.html"><span class="toc-num">04</span>4주차 · 리눅스 파일 시스템 — 디렉터리와 파일 속성</a></li>
+          <li><a href="../system/index.html"><span class="toc-num">05</span>5주차 · 시스템 정보 · 자원 한계 · 시간</a></li>
+          <li><a href="../process-id/index.html"><span class="toc-num">06</span>6주차 · 프로세스의 정체성 — 인자 · 환경 · 작업 디렉터리</a></li>
+          <li><a href="../process/index.html"><span class="toc-num">07</span>7주차 · 프로세스의 내부 — 주소 공간 · 상태 · 자원</a></li>
+          <li><a href="../signals/index.html"><span class="toc-num">08</span>9주차 · 시그널 — 처리 · 블록 · 전달</a></li>
+          <li><a href="../fork-exec/index.html"><span class="toc-num">09</span>10주차 · 프로세스 생성과 실행 — fork · exec · wait</a></li>
+          <li><a href="../mmap/index.html" aria-current="page"><span class="toc-num">10</span>11주차 · 메모리 매핑 — mmap</a></li>
+          <li><a href="../pipes/index.html"><span class="toc-num">11</span>12주차 · 파이프 — pipe · dup2 · FIFO</a></li>
+          <li><a href="../ipc/index.html"><span class="toc-num">12</span>13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화</a></li>
+          <li><a href="../sockets/index.html"><span class="toc-num">13</span>14주차 · 소켓 — 유닉스 도메인에서 TCP까지</a></li>
+
+        </ol>
+      </details>
+      <details class="toc src-toc" id="srctoc">
+        <summary>커널 소스<span class="toc-caret" aria-hidden="true">▾</span></summary>
+        <div class="toc-menu src-menu">
+          <input id="src-search" type="search" placeholder="심볼·파일 검색 (예: do_fork, fork.c)" autocomplete="off" spellcheck="false" aria-label="소스 검색">
+          <ol id="src-menu"></ol>
+        </div>
+      </details>
+      <nav class="chapnav" aria-label="장 바로가기">
+        <a href="../kernel-modules/index.html" title="커널 모듈 실습 — insmod · proc · sys · dev">커널 모듈</a>
+        <a href="../start/index.html" title="2주차 · 프로그램을 실행하고 관찰하기">시작</a>
+        <a href="../file-io/index.html" title="3주차 · 파일 입출력 — open · read · write · lseek">파일 I/O</a>
+        <a href="../filesystem/index.html" title="4주차 · 리눅스 파일 시스템 — 디렉터리와 파일 속성">파일 시스템</a>
+        <a href="../system/index.html" title="5주차 · 시스템 정보 · 자원 한계 · 시간">시스템</a>
+        <a href="../process-id/index.html" title="6주차 · 프로세스의 정체성 — 인자 · 환경 · 작업 디렉터리">프로세스 ID</a>
+        <a href="../process/index.html" title="7주차 · 프로세스의 내부 — 주소 공간 · 상태 · 자원">프로세스</a>
+        <a href="../signals/index.html" title="9주차 · 시그널 — 처리 · 블록 · 전달">시그널</a>
+        <a href="../fork-exec/index.html" title="10주차 · 프로세스 생성과 실행 — fork · exec · wait">fork·exec</a>
+        <a href="../mmap/index.html" aria-current="page" title="11주차 · 메모리 매핑 — mmap">mmap</a>
+        <a href="../pipes/index.html" title="12주차 · 파이프 — pipe · dup2 · FIFO">파이프</a>
+        <a href="../ipc/index.html" title="13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화">IPC</a>
+        <a href="../sockets/index.html" title="14주차 · 소켓 — 유닉스 도메인에서 TCP까지">소켓</a>
+      </nav>
+
+    </div>
+  </div>
+  <div class="page">
+  <header class="page-head">
+    <div class="page-head-top">
+      <span class="eyebrow">10장 · 예제 4개</span>
+      <nav class="pager" aria-label="Previous and next chapter / 이전·다음 장"><a class="prev" href="../fork-exec/index.html" title="10주차 · 프로세스 생성과 실행 — fork · exec · wait">← 09 fork·exec</a><a class="next" href="../pipes/index.html" title="12주차 · 파이프 — pipe · dup2 · FIFO">11 파이프 →</a></nav>
+    </div>
+    <h1>11주차 · 메모리 매핑 — mmap</h1>
+    <div class="lead"><p>mmap으로 익명·파일 매핑을 만들고, MAP_PRIVATE와 MAP_SHARED의 차이, fork 뒤의 공유와 경쟁 상태, read와 mmap의 page fault 차이를 확인하는 예제입니다. <span class="muted">·</span> <a href="#analysis-class11-01">소스 분석 ↓</a> · <a href="#notes-class11-01">강의 내용 ↓</a></p></div>
+  </header>
+  <main>
+    <section class="machine">
+      <div class="toolbar">
+        <button id="reset" type="button">재부팅</button>
+        <label class="upload">파일 올리기<input id="upload" type="file" multiple hidden></label>
+        <form id="download-form" class="download">
+          <input id="download-name" type="text" placeholder="/mnt/host/file name" aria-label="File to download (in /mnt/host)" spellcheck="false" autocomplete="off">
+          <button type="submit">받기</button>
+        </form>
+        <span id="status" role="status">준비 중…</span>
+      </div>
+      <div class="term-window">
+        <div class="term-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span>Linux 6.12.40-kernellab · i686 · v86</span></div>
+        <div class="terminal-wrap"><div id="terminal"></div></div>
+      </div>
+      <div class="hint">예제는 <code>~/&lt;수업&gt;/</code>에 소스와 실행 파일로 들어 있고, 고치면 <code>gcc</code>·<code>make</code>로 다시 빌드할 수 있습니다(처음 컴파일할 때 컴파일러를 내려받아 잠시 걸립니다). 편집기는 <code>vi</code>이고, 시스템 콜은 <code>strace</code>로 직접 확인할 수 있습니다. 파일 올리기·받기는 <code>/mnt/host</code>를 거칩니다. 새로고침하거나 재부팅하면 처음 상태로 돌아갑니다.</div>
+      <div class="hint">예제 코드는 모두 가상 머신의 홈 디렉터리에 있습니다. 이 페이지의 예제는 모두 한 가상 머신에서 실행합니다. 다른 예제를 고르면 같은 머신에서 그 디렉터리로 이동하며, 고친 파일은 그대로 남습니다 (처음 상태로 돌리려면 재부팅).</div>
+    </section>
+    <aside class="guide">
+      <nav class="ex-picker" aria-label="Examples / 예제">
+        <h2>예제</h2>
+      <div class="ex-group">
+        <div class="ex-buttons">
+          <button type="button" data-pick="mmap_basic" aria-pressed="true">mmap_basic</button>
+          <button type="button" data-pick="mapcat" aria-pressed="false">mapcat</button>
+          <button type="button" data-pick="mapmode" aria-pressed="false">mapmode</button>
+          <button type="button" data-pick="countnl" aria-pressed="false">countnl</button>
+        </div>
+      </div>
+      </nav>
+      <section class="ex-panel" data-ex="mmap_basic" data-dir="class11-01">
+        <h2>mmap_basic <span class="muted">~/class11-01</span></h2>
+        <p>파일 없이 정수 하나 크기의 익명 매핑(MAP_PRIVATE | MAP_ANONYMOUS)을 만들고 42를 쓰고 읽은 뒤 munmap으로 해제하는 입문 예제입니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./mmap_basic" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./mmap_basic">▶</button><code>./mmap_basic</code></div>
+          <p>*p = 42 가 출력된다. mmap이 돌려준 주소를 일반 포인터처럼 쓴다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="strace -e trace=mmap,mmap2,munmap ./mmap_basic 2&gt;&amp;1 | tail -5" title="Run in the terminal / 터미널에서 실행" aria-label="Run: strace -e trace=mmap,mmap2,munmap ./mmap_basic 2&gt;&amp;1 | tail -5">▶</button><code>strace -e trace=mmap,mmap2,munmap ./mmap_basic 2&gt;&amp;1 | tail -5</code></div>
+          <p>마지막 쪽에서 길이 4의 MAP_PRIVATE|MAP_ANONYMOUS 매핑과 munmap 호출을 찾는다. 그 앞의 mmap2는 동적 로더가 라이브러리를 올리는 호출이다.</p>
+        </li>
+      </ol>
+      <p class="callout">32비트(i686)에서는 mmap()이 mmap2 시스템 콜로 나갑니다. 4바이트를 요청해도 실제 매핑은 페이지(4096바이트) 단위입니다.</p>
+      </section>
+      <section class="ex-panel" data-ex="mapcat" data-dir="class11-01" hidden>
+        <h2>mapcat <span class="muted">~/class11-01</span></h2>
+        <p>파일을 open · fstat한 뒤 mmap(PROT_READ, MAP_PRIVATE)으로 매핑해 read 없이 write로 표준 출력에 내보냅니다. -p 옵션은 매핑을 유지한 채 기다려 /proc/PID/maps를 관찰하게 합니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="printf &apos;hello mmap\nsecond line\n&apos; &gt; hello.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: printf &apos;hello mmap\nsecond line\n&apos; &gt; hello.txt">▶</button><code>printf 'hello mmap\nsecond line\n' &gt; hello.txt</code></div>
+          <p>매핑할 23바이트짜리 파일을 만든다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./mapcat hello.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./mapcat hello.txt">▶</button><code>./mapcat hello.txt</code></div>
+          <p>파일 내용이 그대로 출력된다 (cat과 같은 결과).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd=": &gt; empty.txt; ./mapcat empty.txt; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: : &gt; empty.txt; ./mapcat empty.txt; echo &quot;exit=$?&quot;">▶</button><code>: &gt; empty.txt; ./mapcat empty.txt; echo &quot;exit=$?&quot;</code></div>
+          <p>길이 0은 매핑할 수 없으므로 empty file 안내만 하고 종료 코드 0으로 끝난다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./mapcat .; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./mapcat .; echo &quot;exit=$?&quot;">▶</button><code>./mapcat .; echo &quot;exit=$?&quot;</code></div>
+          <p>디렉터리는 not a regular file로 거절한다 (종료 코드 1).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="sleep 3 | ./mapcat -p hello.txt &gt; /dev/null &amp; sleep 1; grep hello.txt /proc/$!/maps; wait" title="Run in the terminal / 터미널에서 실행" aria-label="Run: sleep 3 | ./mapcat -p hello.txt &gt; /dev/null &amp; sleep 1; grep hello.txt /proc/$!/maps; wait">▶</button><code>sleep 3 | ./mapcat -p hello.txt &gt; /dev/null &amp; sleep 1; grep hello.txt /proc/$!/maps; wait</code></div>
+          <p>-p로 대기하는 동안 /proc/PID/maps에서 hello.txt가 r--p(읽기 전용, private)로 매핑된 줄을 본다. fd는 이미 닫혔지만 매핑은 남아 있다. 3초 뒤 표준 입력이 EOF가 되면 munmap하고 끝난다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="rm -f hello.txt empty.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: rm -f hello.txt empty.txt">▶</button><code>rm -f hello.txt empty.txt</code></div>
+          <p>실습 파일을 지운다.</p>
+        </li>
+      </ol>
+      <p class="callout">터미널이 하나뿐이라 -p의 Enter 대기를 sleep 3 파이프의 EOF로 대신했습니다. 직접 해 보려면 ./mapcat -p hello.txt 를 실행하고 Enter를 누르면 됩니다.</p>
+      </section>
+      <section class="ex-panel" data-ex="mapmode" data-dir="class11-01" hidden>
+        <h2>mapmode <span class="muted">~/class11-01</span></h2>
+        <p>매핑 플래그에 따라 수정이 어디까지 보이는지 확인합니다. private/shared는 첫 줄을 대문자로 바꾼 뒤 pread로 파일을 다시 읽고, anon은 fork 뒤 전역 변수와 익명 공유 매핑을 비교하며, race는 여러 자식이 공유 카운터를 잠금 없이 올립니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="printf &apos;hello mmap\nsecond line\n&apos; &gt; p.txt; cp p.txt s.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: printf &apos;hello mmap\nsecond line\n&apos; &gt; p.txt; cp p.txt s.txt">▶</button><code>printf 'hello mmap\nsecond line\n' &gt; p.txt; cp p.txt s.txt</code></div>
+          <p>같은 내용의 파일 두 개를 준비한다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./mapmode private p.txt; cat p.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./mapmode private p.txt; cat p.txt">▶</button><code>./mapmode private p.txt; cat p.txt</code></div>
+          <p>MAP_PRIVATE: 매핑에서는 HELLO MMAP이지만 파일(pread, cat)은 소문자 그대로다 (copy-on-write).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./mapmode shared s.txt; cat s.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./mapmode shared s.txt; cat s.txt">▶</button><code>./mapmode shared s.txt; cat s.txt</code></div>
+          <p>MAP_SHARED: 매핑을 고친 것이 파일에도 반영되어 첫 줄이 HELLO MMAP으로 바뀐다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./mapmode anon" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./mapmode anon">▶</button><code>./mapmode anon</code></div>
+          <p>자식이 고친 전역 변수는 부모에게 0으로 남고, 익명 공유 매핑의 값만 42로 보인다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./mapmode race 4 5000000" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./mapmode race 4 5000000">▶</button><code>./mapmode race 4 5000000</code></div>
+          <p>자식 4개가 공유 카운터를 500만 번씩 올린다. expected와 actual을 비교하고 lost가 0이 아닌지 본다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="rm -f p.txt s.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: rm -f p.txt s.txt">▶</button><code>rm -f p.txt s.txt</code></div>
+          <p>실습 파일을 지운다.</p>
+        </li>
+      </ol>
+      <p class="callout">이 VM은 CPU가 1개라서 경쟁은 타이머 인터럽트로 프로세스가 '읽기-더하기-쓰기' 중간에 교체될 때만 생깁니다. 그래서 반복 횟수를 교안(100만)보다 큰 500만으로 잡았습니다. 그래도 lost 0이 나올 수 있으니 몇 번 반복하거나 횟수를 늘려 보세요.</p>
+      </section>
+      <section class="ex-panel" data-ex="countnl" data-dir="class11-01" hidden>
+        <h2>countnl <span class="muted">~/class11-01</span></h2>
+        <p>같은 파일의 개행 수를 read(64 KiB 버퍼)와 mmap으로 세고, 경과 시간과 minor/major page fault 수(getrusage)를 출력합니다. drop은 posix_fadvise(DONTNEED)로 그 파일의 페이지 캐시를 비워 달라고 요청합니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="seq 1 1000000 &gt; lines.txt; ls -l lines.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: seq 1 1000000 &gt; lines.txt; ls -l lines.txt">▶</button><code>seq 1 1000000 &gt; lines.txt; ls -l lines.txt</code></div>
+          <p>100만 줄(약 6.9 MB)짜리 파일을 만든다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./countnl read lines.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./countnl read lines.txt">▶</button><code>./countnl read lines.txt</code></div>
+          <p>read 방식: lines=1000000, minflt는 거의 0이다 (커널이 버퍼로 복사해 준다).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./countnl mmap lines.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./countnl mmap lines.txt">▶</button><code>./countnl mmap lines.txt</code></div>
+          <p>mmap 방식: 같은 줄 수가 나오지만 페이지를 처음 만질 때마다 fault가 나서 minflt가 read보다 훨씬 많다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./countnl mmap lines.txt seq" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./countnl mmap lines.txt seq">▶</button><code>./countnl mmap lines.txt seq</code></div>
+          <p>madvise(MADV_SEQUENTIAL) 힌트를 준 경우의 시간과 fault 수를 비교한다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./countnl drop lines.txt; ./countnl read lines.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./countnl drop lines.txt; ./countnl read lines.txt">▶</button><code>./countnl drop lines.txt; ./countnl read lines.txt</code></div>
+          <p>drop 뒤 다시 읽는다. 이 VM에서는 majflt가 여전히 0이다 (notes 참고).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="rm -f lines.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: rm -f lines.txt">▶</button><code>rm -f lines.txt</code></div>
+          <p>실습 파일을 지운다 (tmpfs라서 파일이 곧 메모리다).</p>
+        </li>
+      </ol>
+      <p class="callout">루트 파일시스템이 tmpfs(RAM)라서 파일 데이터가 곧 페이지 캐시입니다. posix_fadvise(DONTNEED)는 성공(0)을 돌려주지만 실제로 비워지지 않으므로 cold/warm 차이와 major fault는 관찰되지 않습니다. 또 RAM이 256 MB이므로 README의 247 MB 파일(seq 1 30000000) 실험은 할 수 없어 크기를 줄였습니다.</p>
+      </section>
+
+    </aside>
+  </main>
+  <section class="sources">
+    <h2>소스</h2>
+    <div class="ex-sources" data-ex="mmap_basic">
+    <details class="source" open data-path="/home/student/class11-01/mmap_basic.c">
+      <summary>mmap_basic.c <span class="muted src-lines" data-lines="29">29줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* mmap_basic.c: 파일 없이 정수 하나를 매핑해 쓰고 읽는 입문 예제 */</span>
+<span class="ln">#define _GNU_SOURCE             /* Linux에서 MAP_ANONYMOUS 선언 사용 */</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;sys/mman.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">int main(void)</span>
+<span class="ln">{</span>
+<span class="ln">    size_t len = sizeof(int);    /* 요청 길이. 실제 매핑은 페이지 단위 */</span>
+<span class="ln"> </span>
+<span class="ln">    int *p = mmap(NULL, len,     /* 주소는 커널이 선택, 길이는 바이트 */</span>
+<span class="ln">                  PROT_READ | PROT_WRITE,   /* 읽기와 쓰기 허용 */</span>
+<span class="ln">                  MAP_PRIVATE | MAP_ANONYMOUS, /* 비공개, 파일 없음 */</span>
+<span class="ln">                  -1, 0);       /* 익명 매핑: fd는 -1, offset은 0 */</span>
+<span class="ln"> </span>
+<span class="ln">    if (p == MAP_FAILED) {       /* 실패는 NULL이 아니라 MAP_FAILED */</span>
+<span class="ln">        perror(&quot;mmap&quot;);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    /* 익명 매핑은 0으로 시작한다. 일반 포인터처럼 값을 쓴다. */</span>
+<span class="ln">    *p = 42;</span>
+<span class="ln">    printf(&quot;*p = %d\n&quot;, *p);     /* 같은 주소에서 값을 읽는다. */</span>
+<span class="ln"> </span>
+<span class="ln">    if (munmap(p, len) == -1) {  /* 매핑 해제. 이후 p로 접근하지 않는다. */</span>
+<span class="ln">        perror(&quot;munmap&quot;);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="mapcat" hidden>
+    <details class="source" open data-path="/home/student/class11-01/mapcat.c">
+      <summary>mapcat.c <span class="muted src-lines" data-lines="283">283줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln"> </span>
+<span class="ln">/*</span>
+<span class="ln"> * mapcat.c</span>
+<span class="ln"> *</span>
+<span class="ln"> * mmap()을 이용하여 파일을 메모리에 매핑하고</span>
+<span class="ln"> * 파일 내용을 표준 출력(stdout)으로 출력한다.</span>
+<span class="ln"> *</span>
+<span class="ln"> * 사용법:</span>
+<span class="ln"> *   ./mapcat FILE</span>
+<span class="ln"> *   ./mapcat -p FILE</span>
+<span class="ln"> *</span>
+<span class="ln"> * 옵션:</span>
+<span class="ln"> *   -p : 파일 출력 후 프로세스를 종료하지 않고</span>
+<span class="ln"> *        Enter 입력을 기다린다.</span>
+<span class="ln"> *</span>
+<span class="ln"> *        대기 중 다른 터미널에서</span>
+<span class="ln"> *        /proc/PID/maps를 확인할 수 있다.</span>
+<span class="ln"> *</span>
+<span class="ln"> * 주요 학습 내용:</span>
+<span class="ln"> *   1. open()과 파일 디스크립터</span>
+<span class="ln"> *   2. fstat()을 이용한 파일 정보 확인</span>
+<span class="ln"> *   3. mmap()을 이용한 가상 메모리 매핑</span>
+<span class="ln"> *   4. write()를 이용한 표준 출력</span>
+<span class="ln"> *   5. munmap()을 이용한 매핑 해제</span>
+<span class="ln"> *   6. /proc/PID/maps를 이용한 메모리 관찰</span>
+<span class="ln"> */</span>
+<span class="ln"> </span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &lt;string.h&gt;</span>
+<span class="ln">#include &lt;unistd.h&gt;</span>
+<span class="ln">#include &lt;fcntl.h&gt;</span>
+<span class="ln">#include &lt;errno.h&gt;</span>
+<span class="ln">#include &lt;sys/mman.h&gt;</span>
+<span class="ln">#include &lt;sys/stat.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">/*</span>
+<span class="ln"> * write_all()</span>
+<span class="ln"> *</span>
+<span class="ln"> * write()는 요청한 바이트 수를 한 번에</span>
+<span class="ln"> * 모두 기록한다는 보장이 없다.</span>
+<span class="ln"> *</span>
+<span class="ln"> * 따라서 남은 데이터가 없어질 때까지</span>
+<span class="ln"> * write()를 반복 호출한다.</span>
+<span class="ln"> *</span>
+<span class="ln"> * fd : 출력 대상 파일 디스크립터</span>
+<span class="ln"> * p  : 출력할 데이터의 시작 주소</span>
+<span class="ln"> * n  : 출력할 데이터의 전체 크기</span>
+<span class="ln"> *</span>
+<span class="ln"> * 반환값:</span>
+<span class="ln"> *    0 : 성공</span>
+<span class="ln"> *   -1 : 실패 (errno 설정)</span>
+<span class="ln"> */</span>
+<span class="ln">static int write_all(int fd, const char *p, size_t n)</span>
+<span class="ln">{</span>
+<span class="ln">    while (n &gt; 0) {</span>
+<span class="ln"> </span>
+<span class="ln">        // p에서 최대 n바이트를 fd에 출력</span>
+<span class="ln">        ssize_t k = write(fd, p, n);</span>
+<span class="ln"> </span>
+<span class="ln">        if (k &lt; 0) {</span>
+<span class="ln"> </span>
+<span class="ln">            /*</span>
+<span class="ln">             * EINTR:</span>
+<span class="ln">             * 시그널 때문에 시스템 콜이 중단된 경우</span>
+<span class="ln">             *</span>
+<span class="ln">             * 오류로 처리하지 않고 다시 시도한다.</span>
+<span class="ln">             */</span>
+<span class="ln">            if (errno == EINTR)</span>
+<span class="ln">                continue;</span>
+<span class="ln"> </span>
+<span class="ln">            return -1;</span>
+<span class="ln">        }</span>
+<span class="ln"> </span>
+<span class="ln">        // 진행이 없으면 무한 반복을 방지</span>
+<span class="ln">        if (k == 0) {</span>
+<span class="ln">            errno = EIO;</span>
+<span class="ln">            return -1;</span>
+<span class="ln">        }</span>
+<span class="ln"> </span>
+<span class="ln">        /*</span>
+<span class="ln">         * 출력한 바이트만큼 포인터 이동</span>
+<span class="ln">         *</span>
+<span class="ln">         * 예:</span>
+<span class="ln">         *   p = 0x1000</span>
+<span class="ln">         *   k = 100</span>
+<span class="ln">         *</span>
+<span class="ln">         *   새로운 p = 0x1064</span>
+<span class="ln">         */</span>
+<span class="ln">        p += k;</span>
+<span class="ln"> </span>
+<span class="ln">        // 남은 출력 크기 감소</span>
+<span class="ln">        n -= (size_t)k;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    /*</span>
+<span class="ln">     * -p 옵션 확인</span>
+<span class="ln">     *</span>
+<span class="ln">     * ./mapcat file.txt</span>
+<span class="ln">     *   argc = 2</span>
+<span class="ln">     *   pause_flag = 0</span>
+<span class="ln">     *</span>
+<span class="ln">     * ./mapcat -p file.txt</span>
+<span class="ln">     *   argc = 3</span>
+<span class="ln">     *   pause_flag = 1</span>
+<span class="ln">     */</span>
+<span class="ln">    int pause_flag =</span>
+<span class="ln">        (argc == 3 &amp;&amp; strcmp(argv[1], &quot;-p&quot;) == 0);</span>
+<span class="ln"> </span>
+<span class="ln">    // 잘못된 인자 개수 검사</span>
+<span class="ln">    if (argc != 2 + pause_flag) {</span>
+<span class="ln">        fprintf(stderr,</span>
+<span class="ln">                &quot;usage: %s [-p] FILE\n&quot;, argv[0]);</span>
+<span class="ln">        return 2;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    // -p 옵션 유무에 따라 파일 이름의 위치 결정</span>
+<span class="ln">    const char *path = argv[1 + pause_flag];</span>
+<span class="ln"> </span>
+<span class="ln">    /*</span>
+<span class="ln">     * 1. 파일 열기</span>
+<span class="ln">     *</span>
+<span class="ln">     * O_RDONLY: 읽기 전용</span>
+<span class="ln">     *</span>
+<span class="ln">     * 성공하면 파일 디스크립터(fd)를 반환한다.</span>
+<span class="ln">     * 실패하면 -1을 반환한다.</span>
+<span class="ln">     */</span>
+<span class="ln">    int fd = open(path, O_RDONLY);</span>
+<span class="ln"> </span>
+<span class="ln">    if (fd &lt; 0) {</span>
+<span class="ln">        perror(path);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    /*</span>
+<span class="ln">     * 2. 파일 정보 확인</span>
+<span class="ln">     *</span>
+<span class="ln">     * fstat()은 파일 크기, 종류, 권한 등의</span>
+<span class="ln">     * 메타데이터를 struct stat에 저장한다.</span>
+<span class="ln">     */</span>
+<span class="ln">    struct stat st;</span>
+<span class="ln"> </span>
+<span class="ln">    if (fstat(fd, &amp;st) &lt; 0) {</span>
+<span class="ln">        perror(&quot;fstat&quot;);</span>
+<span class="ln">        close(fd);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    /*</span>
+<span class="ln">     * 일반 파일(regular file)인지 검사</span>
+<span class="ln">     *</span>
+<span class="ln">     * 디렉터리, 파이프, 소켓 등은 제외한다.</span>
+<span class="ln">     */</span>
+<span class="ln">    if (!S_ISREG(st.st_mode)) {</span>
+<span class="ln">        fprintf(stderr,</span>
+<span class="ln">                &quot;%s: not a regular file\n&quot;, path);</span>
+<span class="ln">        close(fd);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    /*</span>
+<span class="ln">     * 3. 빈 파일 검사</span>
+<span class="ln">     *</span>
+<span class="ln">     * mmap()의 length는 0보다 커야 한다.</span>
+<span class="ln">     *</span>
+<span class="ln">     * 파일 크기가 0이면 매핑하지 않는다.</span>
+<span class="ln">     */</span>
+<span class="ln">    if (st.st_size == 0) {</span>
+<span class="ln">        fprintf(stderr,</span>
+<span class="ln">                &quot;%s: empty file, nothing to map\n&quot;, path);</span>
+<span class="ln">        close(fd);</span>
+<span class="ln">        return 0;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    // 파일 크기를 매핑 길이로 사용</span>
+<span class="ln">    size_t len = (size_t)st.st_size;</span>
+<span class="ln"> </span>
+<span class="ln">    /*</span>
+<span class="ln">     * 4. mmap() 호출</span>
+<span class="ln">     *</span>
+<span class="ln">     * 파일을 프로세스의 가상 주소 공간에 매핑</span>
+<span class="ln">     *</span>
+<span class="ln">     * NULL:</span>
+<span class="ln">     *   매핑 시작 주소는 커널이 결정한다.</span>
+<span class="ln">     *</span>
+<span class="ln">     * len:</span>
+<span class="ln">     *   매핑할 바이트 수</span>
+<span class="ln">     *</span>
+<span class="ln">     * PROT_READ:</span>
+<span class="ln">     *   읽기 권한만 허용한다.</span>
+<span class="ln">     *</span>
+<span class="ln">     * MAP_PRIVATE:</span>
+<span class="ln">     *   private 매핑을 생성한다.</span>
+<span class="ln">     *   수정 시 Copy-on-Write가 적용된다.</span>
+<span class="ln">     *</span>
+<span class="ln">     * fd:</span>
+<span class="ln">     *   매핑할 파일의 디스크립터</span>
+<span class="ln">     *</span>
+<span class="ln">     * 0:</span>
+<span class="ln">     *   파일 시작 위치부터 매핑한다.</span>
+<span class="ln">     *</span>
+<span class="ln">     * 성공:</span>
+<span class="ln">     *   매핑된 가상 메모리 주소 반환</span>
+<span class="ln">     *</span>
+<span class="ln">     * 실패:</span>
+<span class="ln">     *   MAP_FAILED 반환</span>
+<span class="ln">     */</span>
+<span class="ln">    char *p = mmap(</span>
+<span class="ln">        NULL,</span>
+<span class="ln">        len,</span>
+<span class="ln">        PROT_READ,</span>
+<span class="ln">        MAP_PRIVATE,</span>
+<span class="ln">        fd,</span>
+<span class="ln">        0</span>
+<span class="ln">    );</span>
+<span class="ln"> </span>
+<span class="ln">    if (p == MAP_FAILED) {</span>
+<span class="ln">        perror(&quot;mmap&quot;);</span>
+<span class="ln">        close(fd);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    /*</span>
+<span class="ln">     * 5. 파일 디스크립터 닫기</span>
+<span class="ln">     *</span>
+<span class="ln">     * mmap()이 성공한 이후에는</span>
+<span class="ln">     * fd를 닫아도 매핑이 유지된다.</span>
+<span class="ln">     *</span>
+<span class="ln">     * 파일 디스크립터와 메모리 매핑은</span>
+<span class="ln">     * 서로 별도로 관리되기 때문이다.</span>
+<span class="ln">     */</span>
+<span class="ln">    close(fd);</span>
+<span class="ln"> </span>
+<span class="ln">    /*</span>
+<span class="ln">     * 6. 매핑된 메모리에서 데이터 출력</span>
+<span class="ln">     *</span>
+<span class="ln">     * p는 파일 내용이 매핑된 가상 주소다.</span>
+<span class="ln">     *</span>
+<span class="ln">     * 별도의 read() 호출 없이</span>
+<span class="ln">     * 해당 메모리를 write()에 전달한다.</span>
+<span class="ln">     */</span>
+<span class="ln">    if (write_all(STDOUT_FILENO, p, len) &lt; 0) {</span>
+<span class="ln">        perror(&quot;write&quot;);</span>
+<span class="ln">        munmap(p, len);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    /*</span>
+<span class="ln">     * 7. -p 옵션이 있으면 대기</span>
+<span class="ln">     *</span>
+<span class="ln">     * 프로세스를 살아 있게 유지하여</span>
+<span class="ln">     * /proc/PID/maps를 관찰할 수 있도록 한다.</span>
+<span class="ln">     */</span>
+<span class="ln">    if (pause_flag) {</span>
+<span class="ln">        fprintf(stderr,</span>
+<span class="ln">                &quot;\n[mapcat] pid=%d &quot;</span>
+<span class="ln">                &quot;mapped %zu bytes at %p &quot;</span>
+<span class="ln">                &quot;- Enter to unmap\n&quot;,</span>
+<span class="ln">                (int)getpid(),</span>
+<span class="ln">                len,</span>
+<span class="ln">                (void *)p);</span>
+<span class="ln"> </span>
+<span class="ln">        getchar();</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    /*</span>
+<span class="ln">     * 8. 메모리 매핑 해제</span>
+<span class="ln">     *</span>
+<span class="ln">     * mmap()으로 생성한 가상 메모리 영역을</span>
+<span class="ln">     * 프로세스 주소 공간에서 제거한다.</span>
+<span class="ln">     */</span>
+<span class="ln">    if (munmap(p, len) &lt; 0) {</span>
+<span class="ln">        perror(&quot;munmap&quot;);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="mapmode" hidden>
+    <details class="source" open data-path="/home/student/class11-01/mapmode.c">
+      <summary>mapmode.c <span class="muted src-lines" data-lines="120">120줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* mapmode.c — 매핑 플래그에 따라 수정이 어디까지 보이는지 확인한다.</span>
+<span class="ln"> * 사용법:</span>
+<span class="ln"> *   ./mapmode private FILE        MAP_PRIVATE 로 첫 줄을 대문자로 바꾼다</span>
+<span class="ln"> *   ./mapmode shared  FILE        MAP_SHARED  로 첫 줄을 대문자로 바꾼다</span>
+<span class="ln"> *   ./mapmode anon                익명 공유 매핑 vs 전역 변수 (fork 뒤)</span>
+<span class="ln"> *   ./mapmode race NPROC LOOPS    여러 자식이 공유 카운터를 동시에 증가</span>
+<span class="ln"> */</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &lt;string.h&gt;</span>
+<span class="ln">#include &lt;ctype.h&gt;</span>
+<span class="ln">#include &lt;unistd.h&gt;</span>
+<span class="ln">#include &lt;fcntl.h&gt;</span>
+<span class="ln">#include &lt;sys/mman.h&gt;</span>
+<span class="ln">#include &lt;sys/stat.h&gt;</span>
+<span class="ln">#include &lt;sys/wait.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">static void die(const char *msg) { perror(msg); exit(1); }</span>
+<span class="ln"> </span>
+<span class="ln">/* 파일 매핑(map_file)과 익명 공유 매핑(shared_int) — 두 가지 매핑 함수 */</span>
+<span class="ln">static char *map_file(const char *path, int flags, size_t *len, int *fdp)</span>
+<span class="ln">{</span>
+<span class="ln">    int fd = open(path, O_RDWR);</span>
+<span class="ln">    if (fd &lt; 0) die(path);</span>
+<span class="ln">    struct stat st;</span>
+<span class="ln">    if (fstat(fd, &amp;st) &lt; 0) die(&quot;fstat&quot;);</span>
+<span class="ln">    if (st.st_size == 0) { fprintf(stderr, &quot;%s: empty\n&quot;, path); exit(1); }</span>
+<span class="ln">    *len = (size_t)st.st_size;</span>
+<span class="ln">    char *p = mmap(NULL, *len, PROT_READ | PROT_WRITE, flags, fd, 0);</span>
+<span class="ln">    if (p == MAP_FAILED) die(&quot;mmap&quot;);</span>
+<span class="ln">    *fdp = fd;</span>
+<span class="ln">    return p;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static int *shared_int(void)</span>
+<span class="ln">{</span>
+<span class="ln">    int *p = mmap(NULL, sizeof(int), PROT_READ | PROT_WRITE,</span>
+<span class="ln">                  MAP_SHARED | MAP_ANONYMOUS, -1, 0);</span>
+<span class="ln">    if (p == MAP_FAILED) die(&quot;mmap&quot;);</span>
+<span class="ln">    return p;                                          /* 0 으로 초기화됨 */</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static void print_line(const char *tag, const char *p, size_t len)</span>
+<span class="ln">{</span>
+<span class="ln">    size_t n = 0;</span>
+<span class="ln">    while (n &lt; len &amp;&amp; p[n] != '\n') n++;</span>
+<span class="ln">    printf(&quot;%-14s %.*s\n&quot;, tag, (int)n, p);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static int file_mode(const char *path, int shared)</span>
+<span class="ln">{</span>
+<span class="ln">    size_t len; int fd;</span>
+<span class="ln">    char *p = map_file(path, shared ? MAP_SHARED : MAP_PRIVATE, &amp;len, &amp;fd);</span>
+<span class="ln"> </span>
+<span class="ln">    for (size_t i = 0; i &lt; len &amp;&amp; p[i] != '\n'; i++)   /* 첫 줄 대문자 */</span>
+<span class="ln">        p[i] = (char)toupper((unsigned char)p[i]);</span>
+<span class="ln">    print_line(&quot;mapping:&quot;, p, len);</span>
+<span class="ln"> </span>
+<span class="ln">    if (shared &amp;&amp; msync(p, len, MS_SYNC) &lt; 0) die(&quot;msync&quot;);</span>
+<span class="ln">    if (munmap(p, len) &lt; 0) die(&quot;munmap&quot;);</span>
+<span class="ln"> </span>
+<span class="ln">    char buf[256];                                     /* 파일을 다시 읽는다 */</span>
+<span class="ln">    ssize_t n = pread(fd, buf, sizeof buf, 0);</span>
+<span class="ln">    if (n &lt; 0) die(&quot;pread&quot;);</span>
+<span class="ln">    print_line(&quot;file (pread):&quot;, buf, (size_t)n);</span>
+<span class="ln">    close(fd);</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static int global_value = 0;                           /* 일반 전역 변수 */</span>
+<span class="ln"> </span>
+<span class="ln">static int anon_mode(void)</span>
+<span class="ln">{</span>
+<span class="ln">    int *shared = shared_int();</span>
+<span class="ln">    pid_t pid = fork();</span>
+<span class="ln">    if (pid &lt; 0) die(&quot;fork&quot;);</span>
+<span class="ln">    if (pid == 0) {                                    /* 자식 */</span>
+<span class="ln">        global_value = 42;</span>
+<span class="ln">        *shared = 42;</span>
+<span class="ln">        printf(&quot;child : global=%d shared=%d\n&quot;, global_value, *shared);</span>
+<span class="ln">        fflush(stdout);</span>
+<span class="ln">        _exit(0);</span>
+<span class="ln">    }</span>
+<span class="ln">    if (waitpid(pid, NULL, 0) &lt; 0) die(&quot;waitpid&quot;);</span>
+<span class="ln">    printf(&quot;parent: global=%d shared=%d\n&quot;, global_value, *shared);</span>
+<span class="ln">    munmap(shared, sizeof(int));</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static int race_mode(int nproc, long loops)</span>
+<span class="ln">{</span>
+<span class="ln">    volatile int *counter = shared_int();</span>
+<span class="ln">    for (int i = 0; i &lt; nproc; i++) {</span>
+<span class="ln">        pid_t pid = fork();</span>
+<span class="ln">        if (pid &lt; 0) die(&quot;fork&quot;);</span>
+<span class="ln">        if (pid == 0) {</span>
+<span class="ln">            for (long j = 0; j &lt; loops; j++)</span>
+<span class="ln">                (*counter)++;                          /* 읽기-더하기-쓰기 */</span>
+<span class="ln">            _exit(0);</span>
+<span class="ln">        }</span>
+<span class="ln">    }</span>
+<span class="ln">    while (wait(NULL) &gt; 0)</span>
+<span class="ln">        ;</span>
+<span class="ln">    long expected = (long)nproc * loops;</span>
+<span class="ln">    printf(&quot;expected %ld  actual %d  lost %ld\n&quot;,</span>
+<span class="ln">           expected, *counter, expected - *counter);</span>
+<span class="ln">    munmap((void *)counter, sizeof(int));</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    if (argc == 3 &amp;&amp; strcmp(argv[1], &quot;private&quot;) == 0) return file_mode(argv[2], 0);</span>
+<span class="ln">    if (argc == 3 &amp;&amp; strcmp(argv[1], &quot;shared&quot;) == 0)  return file_mode(argv[2], 1);</span>
+<span class="ln">    if (argc == 2 &amp;&amp; strcmp(argv[1], &quot;anon&quot;) == 0)    return anon_mode();</span>
+<span class="ln">    if (argc == 4 &amp;&amp; strcmp(argv[1], &quot;race&quot;) == 0)</span>
+<span class="ln">        return race_mode(atoi(argv[2]), atol(argv[3]));</span>
+<span class="ln">    fprintf(stderr, &quot;usage: %s private|shared FILE | anon | race NPROC LOOPS\n&quot;, argv[0]);</span>
+<span class="ln">    return 2;</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="countnl" hidden>
+    <details class="source" open data-path="/home/student/class11-01/countnl.c">
+      <summary>countnl.c <span class="muted src-lines" data-lines="108">108줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">/* countnl.c — 같은 파일의 개행 수를 read 방식과 mmap 방식으로 세고</span>
+<span class="ln"> *             경과 시간과 page fault 수를 함께 보여 준다.</span>
+<span class="ln"> * 사용법:</span>
+<span class="ln"> *   ./countnl read FILE</span>
+<span class="ln"> *   ./countnl mmap FILE [seq]    seq: madvise(MADV_SEQUENTIAL)</span>
+<span class="ln"> *   ./countnl drop FILE          이 파일의 페이지 캐시를 비운다 (cold 상태)</span>
+<span class="ln"> */</span>
+<span class="ln">#define _GNU_SOURCE</span>
+<span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;stdlib.h&gt;</span>
+<span class="ln">#include &lt;string.h&gt;</span>
+<span class="ln">#include &lt;unistd.h&gt;</span>
+<span class="ln">#include &lt;fcntl.h&gt;</span>
+<span class="ln">#include &lt;time.h&gt;</span>
+<span class="ln">#include &lt;sys/mman.h&gt;</span>
+<span class="ln">#include &lt;sys/stat.h&gt;</span>
+<span class="ln">#include &lt;sys/resource.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">#define BUFSZ (64 * 1024)</span>
+<span class="ln"> </span>
+<span class="ln">static void die(const char *msg) { perror(msg); exit(1); }</span>
+<span class="ln"> </span>
+<span class="ln">static long count_buf(const char *p, size_t n)</span>
+<span class="ln">{</span>
+<span class="ln">    long c = 0;</span>
+<span class="ln">    const char *end = p + n;</span>
+<span class="ln">    while ((p = memchr(p, '\n', (size_t)(end - p))) != NULL) {</span>
+<span class="ln">        c++;</span>
+<span class="ln">        p++;</span>
+<span class="ln">    }</span>
+<span class="ln">    return c;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static long count_read(int fd)</span>
+<span class="ln">{</span>
+<span class="ln">    static char buf[BUFSZ];</span>
+<span class="ln">    long c = 0;</span>
+<span class="ln">    ssize_t n;</span>
+<span class="ln">    while ((n = read(fd, buf, sizeof buf)) &gt; 0)</span>
+<span class="ln">        c += count_buf(buf, (size_t)n);</span>
+<span class="ln">    if (n &lt; 0) die(&quot;read&quot;);</span>
+<span class="ln">    return c;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static long count_mmap(int fd, size_t len, int advice)</span>
+<span class="ln">{</span>
+<span class="ln">    if (len == 0) return 0;</span>
+<span class="ln">    char *p = mmap(NULL, len, PROT_READ, MAP_PRIVATE, fd, 0);</span>
+<span class="ln">    if (p == MAP_FAILED) die(&quot;mmap&quot;);</span>
+<span class="ln">    if (advice != MADV_NORMAL &amp;&amp; madvise(p, len, advice) &lt; 0) die(&quot;madvise&quot;);</span>
+<span class="ln">    long c = count_buf(p, len);</span>
+<span class="ln">    munmap(p, len);</span>
+<span class="ln">    return c;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static double now_ms(void)</span>
+<span class="ln">{</span>
+<span class="ln">    struct timespec ts;</span>
+<span class="ln">    clock_gettime(CLOCK_MONOTONIC, &amp;ts);</span>
+<span class="ln">    return ts.tv_sec * 1e3 + ts.tv_nsec / 1e6;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">int main(int argc, char *argv[])</span>
+<span class="ln">{</span>
+<span class="ln">    if (argc &lt; 3) {</span>
+<span class="ln">        fprintf(stderr, &quot;usage: %s read|mmap|drop FILE [seq]\n&quot;, argv[0]);</span>
+<span class="ln">        return 2;</span>
+<span class="ln">    }</span>
+<span class="ln">    const char *mode = argv[1];</span>
+<span class="ln">    int fd = open(argv[2], O_RDONLY);</span>
+<span class="ln">    if (fd &lt; 0) die(argv[2]);</span>
+<span class="ln">    struct stat st;</span>
+<span class="ln">    if (fstat(fd, &amp;st) &lt; 0) die(&quot;fstat&quot;);</span>
+<span class="ln"> </span>
+<span class="ln">    if (strcmp(mode, &quot;drop&quot;) == 0) {</span>
+<span class="ln">#ifdef POSIX_FADV_DONTNEED</span>
+<span class="ln">        int e = posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED);</span>
+<span class="ln">        if (e != 0) { fprintf(stderr, &quot;posix_fadvise: %s\n&quot;, strerror(e)); return 1; }</span>
+<span class="ln">        printf(&quot;dropped page cache of %s\n&quot;, argv[2]);</span>
+<span class="ln">        return 0;</span>
+<span class="ln">#else</span>
+<span class="ln">        fprintf(stderr, &quot;drop: posix_fadvise is not available on this OS\n&quot;);</span>
+<span class="ln">        return 1;</span>
+<span class="ln">#endif</span>
+<span class="ln">    }</span>
+<span class="ln"> </span>
+<span class="ln">    int seq = (argc == 4 &amp;&amp; strcmp(argv[3], &quot;seq&quot;) == 0);</span>
+<span class="ln">    int advice = seq ? MADV_SEQUENTIAL : MADV_NORMAL;</span>
+<span class="ln">    const char *tag = seq ? &quot;+seq&quot; : &quot;&quot;;</span>
+<span class="ln">    struct rusage r0, r1;</span>
+<span class="ln">    getrusage(RUSAGE_SELF, &amp;r0);</span>
+<span class="ln">    double t0 = now_ms();</span>
+<span class="ln"> </span>
+<span class="ln">    long lines;</span>
+<span class="ln">    if (strcmp(mode, &quot;read&quot;) == 0)</span>
+<span class="ln">        lines = count_read(fd);</span>
+<span class="ln">    else if (strcmp(mode, &quot;mmap&quot;) == 0)</span>
+<span class="ln">        lines = count_mmap(fd, (size_t)st.st_size, advice);</span>
+<span class="ln">    else { fprintf(stderr, &quot;unknown mode %s\n&quot;, mode); return 2; }</span>
+<span class="ln"> </span>
+<span class="ln">    double t1 = now_ms();</span>
+<span class="ln">    getrusage(RUSAGE_SELF, &amp;r1);</span>
+<span class="ln">    printf(&quot;%-4s%-4s lines=%ld  %8.1f ms  minflt=%ld  majflt=%ld\n&quot;,</span>
+<span class="ln">           mode, tag, lines, t1 - t0,</span>
+<span class="ln">           r1.ru_minflt - r0.ru_minflt, r1.ru_majflt - r0.ru_majflt);</span>
+<span class="ln">    close(fd);</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+  </section>
+    <section class="analysis" id="analysis-class11-01">
+      <h2>소스 분석 — 매핑은 목록 항목이고, 페이지는 나중에 온다</h2>
+      <div class="analysis-intro"><p>트레이스에서 <code>./mmap_basic</code> 은 <code>mmap2 … munmap</code> 두 호출뿐이고, <code>mapmode shared</code> 에는 <code>msync</code>, <code>mapmode anon</code> 에는 <code>clone</code>(fork 뒤 공유 확인), <code>countnl</code> 에는 <code>madvise</code>·<code>fadvise64</code> 가 보인다. 페이지 폴트는 시스템 콜이 아니므로 strace 에 보이지 않는다. 아래는 Linux 6.12.40 의 <code>mm/mmap.c</code> 와 <code>mm/memory.c</code> 에서 <code>mmap</code> 이 만드는 것과 쓰기 순간에 일어나는 일을 본다.</p></div>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">1</span>
+          <h3>mmap2(2): __do_sys_mmap_pgoff</h3>
+          <a class="read-where" href="#src=mm/mmap.c:508" title="소스 뷰어에서 열기"><code>mm/mmap.c</code> 508–558 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_mmap_pgoff"><code>__do_sys_mmap_pgoff</code></a><a href="#sym=ksys_mmap_pgoff"><code>ksys_mmap_pgoff</code></a><a href="#sym=vm_mmap_pgoff"><code>vm_mmap_pgoff</code></a><a href="#sym=do_mmap"><code>do_mmap</code></a></span>
+        </div>
+        <div class="read-text"><p>이 게스트(32비트)에서 <code>mmap</code> 은 오프셋을 페이지 단위로 나누어 넘기는 <code>mmap2</code> 로 나간다. 껍데기는 오프셋에 페이지 크기를 곱해 64비트 오프셋을 만들어 <code>vm_mmap_pgoff</code> 에 넘길 뿐이다. 실제 일은 <code>do_mmap</code> 이 한다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 508–558 · 51줄</summary>
+          <pre class="code excerpt" data-src="mm/mmap.c" data-from="508" data-to="558"><code><span class="ln" data-n="508">unsigned long ksys_mmap_pgoff(unsigned long addr, unsigned long len,</span>
+<span class="ln" data-n="509">			      unsigned long prot, unsigned long flags,</span>
+<span class="ln" data-n="510">			      unsigned long fd, unsigned long pgoff)</span>
+<span class="ln" data-n="511">{</span>
+<span class="ln" data-n="512">	struct file *file = NULL;</span>
+<span class="ln" data-n="513">	unsigned long retval;</span>
+<span class="ln" data-n="514"> </span>
+<span class="ln" data-n="515">	if (!(flags &amp; MAP_ANONYMOUS)) {</span>
+<span class="ln" data-n="516">		audit_mmap_fd(fd, flags);</span>
+<span class="ln" data-n="517">		file = fget(fd);</span>
+<span class="ln" data-n="518">		if (!file)</span>
+<span class="ln" data-n="519">			return -EBADF;</span>
+<span class="ln" data-n="520">		if (is_file_hugepages(file)) {</span>
+<span class="ln" data-n="521">			len = ALIGN(len, huge_page_size(hstate_file(file)));</span>
+<span class="ln" data-n="522">		} else if (unlikely(flags &amp; MAP_HUGETLB)) {</span>
+<span class="ln" data-n="523">			retval = -EINVAL;</span>
+<span class="ln" data-n="524">			goto out_fput;</span>
+<span class="ln" data-n="525">		}</span>
+<span class="ln" data-n="526">	} else if (flags &amp; MAP_HUGETLB) {</span>
+<span class="ln" data-n="527">		struct hstate *hs;</span>
+<span class="ln" data-n="528"> </span>
+<span class="ln" data-n="529">		hs = hstate_sizelog((flags &gt;&gt; MAP_HUGE_SHIFT) &amp; MAP_HUGE_MASK);</span>
+<span class="ln" data-n="530">		if (!hs)</span>
+<span class="ln" data-n="531">			return -EINVAL;</span>
+<span class="ln" data-n="532"> </span>
+<span class="ln" data-n="533">		len = ALIGN(len, huge_page_size(hs));</span>
+<span class="ln" data-n="534">		/*</span>
+<span class="ln" data-n="535">		 * VM_NORESERVE is used because the reservations will be</span>
+<span class="ln" data-n="536">		 * taken when vm_ops-&gt;mmap() is called</span>
+<span class="ln" data-n="537">		 */</span>
+<span class="ln" data-n="538">		file = hugetlb_file_setup(HUGETLB_ANON_FILE, len,</span>
+<span class="ln" data-n="539">				VM_NORESERVE,</span>
+<span class="ln" data-n="540">				HUGETLB_ANONHUGE_INODE,</span>
+<span class="ln" data-n="541">				(flags &gt;&gt; MAP_HUGE_SHIFT) &amp; MAP_HUGE_MASK);</span>
+<span class="ln" data-n="542">		if (IS_ERR(file))</span>
+<span class="ln" data-n="543">			return PTR_ERR(file);</span>
+<span class="ln" data-n="544">	}</span>
+<span class="ln" data-n="545"> </span>
+<span class="ln" data-n="546">	retval = vm_mmap_pgoff(file, addr, len, prot, flags, pgoff);</span>
+<span class="ln" data-n="547">out_fput:</span>
+<span class="ln" data-n="548">	if (file)</span>
+<span class="ln" data-n="549">		fput(file);</span>
+<span class="ln" data-n="550">	return retval;</span>
+<span class="ln" data-n="551">}</span>
+<span class="ln" data-n="552"> </span>
+<span class="ln" data-n="553">SYSCALL_DEFINE6(mmap_pgoff, unsigned long, addr, unsigned long, len,</span>
+<span class="ln" data-n="554">		unsigned long, prot, unsigned long, flags,</span>
+<span class="ln" data-n="555">		unsigned long, fd, unsigned long, pgoff)</span>
+<span class="ln" data-n="556">{</span>
+<span class="ln" data-n="557">	return ksys_mmap_pgoff(addr, len, prot, flags, fd, pgoff);</span>
+<span class="ln" data-n="558">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">2</span>
+          <h3>do_mmap ① 플래그 검사와 자리 찾기</h3>
+          <a class="read-where" href="#src=mm/mmap.c:348" title="소스 뷰어에서 열기"><code>mm/mmap.c</code> 348–433 ↗</a>
+          <span class="read-syms"><a href="#sym=do_mmap"><code>do_mmap</code></a></span>
+        </div>
+        <div class="read-text"><p><code>flags &amp; MAP_TYPE</code> 을 <code>MAP_SHARED</code>(<code>MAP_SHARED_VALIDATE</code>)와 <code>MAP_PRIVATE</code> 로 가른다(그 밖은 <code>-EINVAL</code>). 파일을 매핑할 때는 쓰기 공유 매핑이 파일의 쓰기 모드와 맞는지도 본다. 주소 힌트가 주어지면 반올림하고, 적당한 빈 구간은 <code>__get_unmapped_area</code> 이 찾는다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 348–433 · 86줄</summary>
+          <pre class="code excerpt" data-src="mm/mmap.c" data-from="348" data-to="433"><code><span class="ln" data-n="348">	vm_flags |= calc_vm_prot_bits(prot, pkey) | calc_vm_flag_bits(file, flags) |</span>
+<span class="ln" data-n="349">			mm-&gt;def_flags | VM_MAYREAD | VM_MAYWRITE | VM_MAYEXEC;</span>
+<span class="ln" data-n="350"> </span>
+<span class="ln" data-n="351">	/* Obtain the address to map to. we verify (or select) it and ensure</span>
+<span class="ln" data-n="352">	 * that it represents a valid section of the address space.</span>
+<span class="ln" data-n="353">	 */</span>
+<span class="ln" data-n="354">	addr = __get_unmapped_area(file, addr, len, pgoff, flags, vm_flags);</span>
+<span class="ln" data-n="355">	if (IS_ERR_VALUE(addr))</span>
+<span class="ln" data-n="356">		return addr;</span>
+<span class="ln" data-n="357"> </span>
+<span class="ln" data-n="358">	if (flags &amp; MAP_FIXED_NOREPLACE) {</span>
+<span class="ln" data-n="359">		if (find_vma_intersection(mm, addr, addr + len))</span>
+<span class="ln" data-n="360">			return -EEXIST;</span>
+<span class="ln" data-n="361">	}</span>
+<span class="ln" data-n="362"> </span>
+<span class="ln" data-n="363">	if (flags &amp; MAP_LOCKED)</span>
+<span class="ln" data-n="364">		if (!can_do_mlock())</span>
+<span class="ln" data-n="365">			return -EPERM;</span>
+<span class="ln" data-n="366"> </span>
+<span class="ln" data-n="367">	if (!mlock_future_ok(mm, vm_flags, len))</span>
+<span class="ln" data-n="368">		return -EAGAIN;</span>
+<span class="ln" data-n="369"> </span>
+<span class="ln" data-n="370">	if (file) {</span>
+<span class="ln" data-n="371">		struct inode *inode = file_inode(file);</span>
+<span class="ln" data-n="372">		unsigned int seals = memfd_file_seals(file);</span>
+<span class="ln" data-n="373">		unsigned long flags_mask;</span>
+<span class="ln" data-n="374"> </span>
+<span class="ln" data-n="375">		if (!file_mmap_ok(file, inode, pgoff, len))</span>
+<span class="ln" data-n="376">			return -EOVERFLOW;</span>
+<span class="ln" data-n="377"> </span>
+<span class="ln" data-n="378">		flags_mask = LEGACY_MAP_MASK;</span>
+<span class="ln" data-n="379">		if (file-&gt;f_op-&gt;fop_flags &amp; FOP_MMAP_SYNC)</span>
+<span class="ln" data-n="380">			flags_mask |= MAP_SYNC;</span>
+<span class="ln" data-n="381"> </span>
+<span class="ln" data-n="382">		switch (flags &amp; MAP_TYPE) {</span>
+<span class="ln" data-n="383">		case MAP_SHARED:</span>
+<span class="ln" data-n="384">			/*</span>
+<span class="ln" data-n="385">			 * Force use of MAP_SHARED_VALIDATE with non-legacy</span>
+<span class="ln" data-n="386">			 * flags. E.g. MAP_SYNC is dangerous to use with</span>
+<span class="ln" data-n="387">			 * MAP_SHARED as you don't know which consistency model</span>
+<span class="ln" data-n="388">			 * you will get. We silently ignore unsupported flags</span>
+<span class="ln" data-n="389">			 * with MAP_SHARED to preserve backward compatibility.</span>
+<span class="ln" data-n="390">			 */</span>
+<span class="ln" data-n="391">			flags &amp;= LEGACY_MAP_MASK;</span>
+<span class="ln" data-n="392">			fallthrough;</span>
+<span class="ln" data-n="393">		case MAP_SHARED_VALIDATE:</span>
+<span class="ln" data-n="394">			if (flags &amp; ~flags_mask)</span>
+<span class="ln" data-n="395">				return -EOPNOTSUPP;</span>
+<span class="ln" data-n="396">			if (prot &amp; PROT_WRITE) {</span>
+<span class="ln" data-n="397">				if (!(file-&gt;f_mode &amp; FMODE_WRITE))</span>
+<span class="ln" data-n="398">					return -EACCES;</span>
+<span class="ln" data-n="399">				if (IS_SWAPFILE(file-&gt;f_mapping-&gt;host))</span>
+<span class="ln" data-n="400">					return -ETXTBSY;</span>
+<span class="ln" data-n="401">			}</span>
+<span class="ln" data-n="402"> </span>
+<span class="ln" data-n="403">			/*</span>
+<span class="ln" data-n="404">			 * Make sure we don't allow writing to an append-only</span>
+<span class="ln" data-n="405">			 * file..</span>
+<span class="ln" data-n="406">			 */</span>
+<span class="ln" data-n="407">			if (IS_APPEND(inode) &amp;&amp; (file-&gt;f_mode &amp; FMODE_WRITE))</span>
+<span class="ln" data-n="408">				return -EACCES;</span>
+<span class="ln" data-n="409"> </span>
+<span class="ln" data-n="410">			vm_flags |= VM_SHARED | VM_MAYSHARE;</span>
+<span class="ln" data-n="411">			if (!(file-&gt;f_mode &amp; FMODE_WRITE))</span>
+<span class="ln" data-n="412">				vm_flags &amp;= ~(VM_MAYWRITE | VM_SHARED);</span>
+<span class="ln" data-n="413">			else if (is_readonly_sealed(seals, vm_flags))</span>
+<span class="ln" data-n="414">				vm_flags &amp;= ~VM_MAYWRITE;</span>
+<span class="ln" data-n="415">			fallthrough;</span>
+<span class="ln" data-n="416">		case MAP_PRIVATE:</span>
+<span class="ln" data-n="417">			if (!(file-&gt;f_mode &amp; FMODE_READ))</span>
+<span class="ln" data-n="418">				return -EACCES;</span>
+<span class="ln" data-n="419">			if (path_noexec(&amp;file-&gt;f_path)) {</span>
+<span class="ln" data-n="420">				if (vm_flags &amp; VM_EXEC)</span>
+<span class="ln" data-n="421">					return -EPERM;</span>
+<span class="ln" data-n="422">				vm_flags &amp;= ~VM_MAYEXEC;</span>
+<span class="ln" data-n="423">			}</span>
+<span class="ln" data-n="424"> </span>
+<span class="ln" data-n="425">			if (!file-&gt;f_op-&gt;mmap)</span>
+<span class="ln" data-n="426">				return -ENODEV;</span>
+<span class="ln" data-n="427">			if (vm_flags &amp; (VM_GROWSDOWN|VM_GROWSUP))</span>
+<span class="ln" data-n="428">				return -EINVAL;</span>
+<span class="ln" data-n="429">			break;</span>
+<span class="ln" data-n="430"> </span>
+<span class="ln" data-n="431">		default:</span>
+<span class="ln" data-n="432">			return -EINVAL;</span>
+<span class="ln" data-n="433">		}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">3</span>
+          <h3>mmap_region: 공유 쓰기 매핑의 허가를 세고 __mmap_region 에 넘긴다</h3>
+          <a class="read-where" href="#src=mm/mmap.c:1595" title="소스 뷰어에서 열기"><code>mm/mmap.c</code> 1595–1627 ↗</a>
+          <span class="read-syms"><a href="#sym=mmap_region"><code>mmap_region</code></a><a href="#sym=__mmap_region"><code>__mmap_region</code></a><a href="#sym=mapping_map_writable"><code>mapping_map_writable</code></a></span>
+        </div>
+        <div class="read-text"><p>6.12 에서 이 함수는 짧은 겉함수다. <code>MAP_SHARED</code> 이면서 쓰기 가능한 파일 매핑이면 파일의 <em>쓰기 매핑 수</em>를 올린다(<code>mapping_map_writable</code>). 그 수가 0 이 아니면 그 사이에 실행되는 <code>exec</code> 는 <code>ETXTBSY</code> 로 거부된다. 실제 작업은 <code>__mmap_region</code> 이 한다: 겹치는 매핑 밀어내기, <code>RLIMIT_AS</code> 검사(<code>may_expand_vm</code>), 이웃과 합치기, 파일의 <code>-&gt;mmap</code> 호출, 목록에 붙이기. 이때까지 물리 페이지는 하나도 없다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1595–1627 · 33줄</summary>
+          <pre class="code excerpt" data-src="mm/mmap.c" data-from="1595" data-to="1627"><code><span class="ln" data-n="1595">unsigned long mmap_region(struct file *file, unsigned long addr,</span>
+<span class="ln" data-n="1596">			  unsigned long len, vm_flags_t vm_flags, unsigned long pgoff,</span>
+<span class="ln" data-n="1597">			  struct list_head *uf)</span>
+<span class="ln" data-n="1598">{</span>
+<span class="ln" data-n="1599">	unsigned long ret;</span>
+<span class="ln" data-n="1600">	bool writable_file_mapping = false;</span>
+<span class="ln" data-n="1601"> </span>
+<span class="ln" data-n="1602">	/* Check to see if MDWE is applicable. */</span>
+<span class="ln" data-n="1603">	if (map_deny_write_exec(vm_flags, vm_flags))</span>
+<span class="ln" data-n="1604">		return -EACCES;</span>
+<span class="ln" data-n="1605"> </span>
+<span class="ln" data-n="1606">	/* Allow architectures to sanity-check the vm_flags. */</span>
+<span class="ln" data-n="1607">	if (!arch_validate_flags(vm_flags))</span>
+<span class="ln" data-n="1608">		return -EINVAL;</span>
+<span class="ln" data-n="1609"> </span>
+<span class="ln" data-n="1610">	/* Map writable and ensure this isn't a sealed memfd. */</span>
+<span class="ln" data-n="1611">	if (file &amp;&amp; is_shared_maywrite(vm_flags)) {</span>
+<span class="ln" data-n="1612">		int error = mapping_map_writable(file-&gt;f_mapping);</span>
+<span class="ln" data-n="1613"> </span>
+<span class="ln" data-n="1614">		if (error)</span>
+<span class="ln" data-n="1615">			return error;</span>
+<span class="ln" data-n="1616">		writable_file_mapping = true;</span>
+<span class="ln" data-n="1617">	}</span>
+<span class="ln" data-n="1618"> </span>
+<span class="ln" data-n="1619">	ret = __mmap_region(file, addr, len, vm_flags, pgoff, uf);</span>
+<span class="ln" data-n="1620"> </span>
+<span class="ln" data-n="1621">	/* Clear our write mapping regardless of error. */</span>
+<span class="ln" data-n="1622">	if (writable_file_mapping)</span>
+<span class="ln" data-n="1623">		mapping_unmap_writable(file-&gt;f_mapping);</span>
+<span class="ln" data-n="1624"> </span>
+<span class="ln" data-n="1625">	validate_mm(current-&gt;mm);</span>
+<span class="ln" data-n="1626">	return ret;</span>
+<span class="ln" data-n="1627">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">4</span>
+          <h3>MAP_SHARED 로 쓰기: do_shared_fault</h3>
+          <a class="read-where" href="#src=mm/memory.c:5355" title="소스 뷰어에서 열기"><code>mm/memory.c</code> 5355–5395 ↗</a>
+          <span class="read-syms"><a href="#sym=do_shared_fault"><code>do_shared_fault</code></a><a href="#sym=finish_fault"><code>finish_fault</code></a></span>
+        </div>
+        <div class="read-text"><p><code>mapmode shared s.txt</code> 는 쓰기 뒤 <code>msync</code> 를 부른다. 공유 매핑에 쓰기 폴트가 나면 이 함수가 실행된다. 페이지를 읽기 전용으로 연결해 두지 않고 파일 쪽에 <em>쓰기가 시작됨</em>을 알린다(<code>page_mkwrite</code>). 그 뒤의 쓰기는 페이지 캐시의 페이지에 직접 들어가므로, 같은 파일을 매핑한 다른 프로세스도 그 변경을 보고 페이지 캐시에서 읽는 <code>read</code> 도 같은 내용을 본다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 5355–5395 · 41줄</summary>
+          <pre class="code excerpt" data-src="mm/memory.c" data-from="5355" data-to="5395"><code><span class="ln" data-n="5355">static vm_fault_t do_shared_fault(struct vm_fault *vmf)</span>
+<span class="ln" data-n="5356">{</span>
+<span class="ln" data-n="5357">	struct vm_area_struct *vma = vmf-&gt;vma;</span>
+<span class="ln" data-n="5358">	vm_fault_t ret, tmp;</span>
+<span class="ln" data-n="5359">	struct folio *folio;</span>
+<span class="ln" data-n="5360"> </span>
+<span class="ln" data-n="5361">	ret = vmf_can_call_fault(vmf);</span>
+<span class="ln" data-n="5362">	if (ret)</span>
+<span class="ln" data-n="5363">		return ret;</span>
+<span class="ln" data-n="5364"> </span>
+<span class="ln" data-n="5365">	ret = __do_fault(vmf);</span>
+<span class="ln" data-n="5366">	if (unlikely(ret &amp; (VM_FAULT_ERROR | VM_FAULT_NOPAGE | VM_FAULT_RETRY)))</span>
+<span class="ln" data-n="5367">		return ret;</span>
+<span class="ln" data-n="5368"> </span>
+<span class="ln" data-n="5369">	folio = page_folio(vmf-&gt;page);</span>
+<span class="ln" data-n="5370"> </span>
+<span class="ln" data-n="5371">	/*</span>
+<span class="ln" data-n="5372">	 * Check if the backing address space wants to know that the page is</span>
+<span class="ln" data-n="5373">	 * about to become writable</span>
+<span class="ln" data-n="5374">	 */</span>
+<span class="ln" data-n="5375">	if (vma-&gt;vm_ops-&gt;page_mkwrite) {</span>
+<span class="ln" data-n="5376">		folio_unlock(folio);</span>
+<span class="ln" data-n="5377">		tmp = do_page_mkwrite(vmf, folio);</span>
+<span class="ln" data-n="5378">		if (unlikely(!tmp ||</span>
+<span class="ln" data-n="5379">				(tmp &amp; (VM_FAULT_ERROR | VM_FAULT_NOPAGE)))) {</span>
+<span class="ln" data-n="5380">			folio_put(folio);</span>
+<span class="ln" data-n="5381">			return tmp;</span>
+<span class="ln" data-n="5382">		}</span>
+<span class="ln" data-n="5383">	}</span>
+<span class="ln" data-n="5384"> </span>
+<span class="ln" data-n="5385">	ret |= finish_fault(vmf);</span>
+<span class="ln" data-n="5386">	if (unlikely(ret &amp; (VM_FAULT_ERROR | VM_FAULT_NOPAGE |</span>
+<span class="ln" data-n="5387">					VM_FAULT_RETRY))) {</span>
+<span class="ln" data-n="5388">		folio_unlock(folio);</span>
+<span class="ln" data-n="5389">		folio_put(folio);</span>
+<span class="ln" data-n="5390">		return ret;</span>
+<span class="ln" data-n="5391">	}</span>
+<span class="ln" data-n="5392"> </span>
+<span class="ln" data-n="5393">	ret |= fault_dirty_shared_page(vmf);</span>
+<span class="ln" data-n="5394">	return ret;</span>
+<span class="ln" data-n="5395">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">5</span>
+          <h3>MAP_PRIVATE 로 쓰기: do_cow_fault</h3>
+          <a class="read-where" href="#src=mm/memory.c:5313" title="소스 뷰어에서 열기"><code>mm/memory.c</code> 5313–5353 ↗</a>
+          <span class="read-syms"><a href="#sym=do_cow_fault"><code>do_cow_fault</code></a><a href="#sym=finish_fault"><code>finish_fault</code></a></span>
+        </div>
+        <div class="read-text"><p><code>mapmode private p.txt</code> 가 이 길이다. 쓰기가 시작되면 원본 페이지를 복사한 사본을 만들어 그 프로세스의 페이지 표가 사본을 가리키게 한다(쓰기 시 복사). 그래서 뒤이은 <code>pread64</code> 로 파일을 읽으면 원래 내용이 그대로다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 5313–5353 · 41줄</summary>
+          <pre class="code excerpt" data-src="mm/memory.c" data-from="5313" data-to="5353"><code><span class="ln" data-n="5313">static vm_fault_t do_cow_fault(struct vm_fault *vmf)</span>
+<span class="ln" data-n="5314">{</span>
+<span class="ln" data-n="5315">	struct vm_area_struct *vma = vmf-&gt;vma;</span>
+<span class="ln" data-n="5316">	struct folio *folio;</span>
+<span class="ln" data-n="5317">	vm_fault_t ret;</span>
+<span class="ln" data-n="5318"> </span>
+<span class="ln" data-n="5319">	ret = vmf_can_call_fault(vmf);</span>
+<span class="ln" data-n="5320">	if (!ret)</span>
+<span class="ln" data-n="5321">		ret = vmf_anon_prepare(vmf);</span>
+<span class="ln" data-n="5322">	if (ret)</span>
+<span class="ln" data-n="5323">		return ret;</span>
+<span class="ln" data-n="5324"> </span>
+<span class="ln" data-n="5325">	folio = folio_prealloc(vma-&gt;vm_mm, vma, vmf-&gt;address, false);</span>
+<span class="ln" data-n="5326">	if (!folio)</span>
+<span class="ln" data-n="5327">		return VM_FAULT_OOM;</span>
+<span class="ln" data-n="5328"> </span>
+<span class="ln" data-n="5329">	vmf-&gt;cow_page = &amp;folio-&gt;page;</span>
+<span class="ln" data-n="5330"> </span>
+<span class="ln" data-n="5331">	ret = __do_fault(vmf);</span>
+<span class="ln" data-n="5332">	if (unlikely(ret &amp; (VM_FAULT_ERROR | VM_FAULT_NOPAGE | VM_FAULT_RETRY)))</span>
+<span class="ln" data-n="5333">		goto uncharge_out;</span>
+<span class="ln" data-n="5334">	if (ret &amp; VM_FAULT_DONE_COW)</span>
+<span class="ln" data-n="5335">		return ret;</span>
+<span class="ln" data-n="5336"> </span>
+<span class="ln" data-n="5337">	if (copy_mc_user_highpage(vmf-&gt;cow_page, vmf-&gt;page, vmf-&gt;address, vma)) {</span>
+<span class="ln" data-n="5338">		ret = VM_FAULT_HWPOISON;</span>
+<span class="ln" data-n="5339">		goto unlock;</span>
+<span class="ln" data-n="5340">	}</span>
+<span class="ln" data-n="5341">	__folio_mark_uptodate(folio);</span>
+<span class="ln" data-n="5342"> </span>
+<span class="ln" data-n="5343">	ret |= finish_fault(vmf);</span>
+<span class="ln" data-n="5344">unlock:</span>
+<span class="ln" data-n="5345">	unlock_page(vmf-&gt;page);</span>
+<span class="ln" data-n="5346">	put_page(vmf-&gt;page);</span>
+<span class="ln" data-n="5347">	if (unlikely(ret &amp; (VM_FAULT_ERROR | VM_FAULT_NOPAGE | VM_FAULT_RETRY)))</span>
+<span class="ln" data-n="5348">		goto uncharge_out;</span>
+<span class="ln" data-n="5349">	return ret;</span>
+<span class="ln" data-n="5350">uncharge_out:</span>
+<span class="ln" data-n="5351">	folio_put(folio);</span>
+<span class="ln" data-n="5352">	return ret;</span>
+<span class="ln" data-n="5353">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">6</span>
+          <h3>madvise(2): 지금은 힌트일 뿐</h3>
+          <a class="read-where" href="#src=mm/madvise.c:1423" title="소스 뷰어에서 열기"><code>mm/madvise.c</code> 1423–1473 ↗</a>
+          <span class="read-syms"><a href="#sym=do_madvise"><code>do_madvise</code></a><a href="#sym=madvise_walk_vmas"><code>madvise_walk_vmas</code></a></span>
+        </div>
+        <div class="read-text"><p><code>countnl mmap lines.txt seq</code> 의 <code>madvise</code> 다. 이 겉장(껍데기)은 주소 범위에 걸친 VMA 들을 차례로 돌며 각각에 행동을 적용한다. <code>MADV_SEQUENTIAL</code> 은 읽기 미리 가져오기가 앞으로만 하게 하는 힌트이고, <code>MADV_DONTNEED</code> 는 페이지를 버리는 요청이다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1423–1473 · 51줄</summary>
+          <pre class="code excerpt" data-src="mm/madvise.c" data-from="1423" data-to="1473"><code><span class="ln" data-n="1423">int do_madvise(struct mm_struct *mm, unsigned long start, size_t len_in, int behavior)</span>
+<span class="ln" data-n="1424">{</span>
+<span class="ln" data-n="1425">	unsigned long end;</span>
+<span class="ln" data-n="1426">	int error;</span>
+<span class="ln" data-n="1427">	int write;</span>
+<span class="ln" data-n="1428">	size_t len;</span>
+<span class="ln" data-n="1429">	struct blk_plug plug;</span>
+<span class="ln" data-n="1430"> </span>
+<span class="ln" data-n="1431">	if (!madvise_behavior_valid(behavior))</span>
+<span class="ln" data-n="1432">		return -EINVAL;</span>
+<span class="ln" data-n="1433"> </span>
+<span class="ln" data-n="1434">	if (!PAGE_ALIGNED(start))</span>
+<span class="ln" data-n="1435">		return -EINVAL;</span>
+<span class="ln" data-n="1436">	len = PAGE_ALIGN(len_in);</span>
+<span class="ln" data-n="1437"> </span>
+<span class="ln" data-n="1438">	/* Check to see whether len was rounded up from small -ve to zero */</span>
+<span class="ln" data-n="1439">	if (len_in &amp;&amp; !len)</span>
+<span class="ln" data-n="1440">		return -EINVAL;</span>
+<span class="ln" data-n="1441"> </span>
+<span class="ln" data-n="1442">	end = start + len;</span>
+<span class="ln" data-n="1443">	if (end &lt; start)</span>
+<span class="ln" data-n="1444">		return -EINVAL;</span>
+<span class="ln" data-n="1445"> </span>
+<span class="ln" data-n="1446">	if (end == start)</span>
+<span class="ln" data-n="1447">		return 0;</span>
+<span class="ln" data-n="1448"> </span>
+<span class="ln" data-n="1449">#ifdef CONFIG_MEMORY_FAILURE</span>
+<span class="ln" data-n="1450">	if (behavior == MADV_HWPOISON || behavior == MADV_SOFT_OFFLINE)</span>
+<span class="ln" data-n="1451">		return madvise_inject_error(behavior, start, start + len_in);</span>
+<span class="ln" data-n="1452">#endif</span>
+<span class="ln" data-n="1453"> </span>
+<span class="ln" data-n="1454">	write = madvise_need_mmap_write(behavior);</span>
+<span class="ln" data-n="1455">	if (write) {</span>
+<span class="ln" data-n="1456">		if (mmap_write_lock_killable(mm))</span>
+<span class="ln" data-n="1457">			return -EINTR;</span>
+<span class="ln" data-n="1458">	} else {</span>
+<span class="ln" data-n="1459">		mmap_read_lock(mm);</span>
+<span class="ln" data-n="1460">	}</span>
+<span class="ln" data-n="1461"> </span>
+<span class="ln" data-n="1462">	start = untagged_addr_remote(mm, start);</span>
+<span class="ln" data-n="1463">	end = start + len;</span>
+<span class="ln" data-n="1464"> </span>
+<span class="ln" data-n="1465">	blk_start_plug(&amp;plug);</span>
+<span class="ln" data-n="1466">	switch (behavior) {</span>
+<span class="ln" data-n="1467">	case MADV_POPULATE_READ:</span>
+<span class="ln" data-n="1468">	case MADV_POPULATE_WRITE:</span>
+<span class="ln" data-n="1469">		error = madvise_populate(mm, start, end, behavior);</span>
+<span class="ln" data-n="1470">		break;</span>
+<span class="ln" data-n="1471">	default:</span>
+<span class="ln" data-n="1472">		error = madvise_walk_vmas(mm, start, end, behavior,</span>
+<span class="ln" data-n="1473">					  madvise_vma_behavior);</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">7</span>
+          <h3>fadvise64: 파일 쪽에 주는 힌트</h3>
+          <a class="read-where" href="#src=mm/fadvise.c:191" title="소스 뷰어에서 열기"><code>mm/fadvise.c</code> 191–208 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_fadvise64_64"><code>__do_sys_fadvise64_64</code></a><a href="#sym=ksys_fadvise64_64"><code>ksys_fadvise64_64</code></a></span>
+        </div>
+        <div class="read-text"><p><code>countnl drop lines.txt</code> 의 <code>fadvise64</code> 다. <code>posix_fadvise(POSIX_FADV_DONTNEED)</code> 는 파일의 페이지 캐시를 비우도록 커널에 요청한다. 바로 뒤에 파일을 다시 읽으면 페이지 폴트가 다시 나므로, <code>read</code> 와 <code>mmap</code> 의 차이를 측정하는 실험에서 기준점을 만드는 데 쓰인다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 191–208 · 18줄</summary>
+          <pre class="code excerpt" data-src="mm/fadvise.c" data-from="191" data-to="208"><code><span class="ln" data-n="191">int ksys_fadvise64_64(int fd, loff_t offset, loff_t len, int advice)</span>
+<span class="ln" data-n="192">{</span>
+<span class="ln" data-n="193">	struct fd f = fdget(fd);</span>
+<span class="ln" data-n="194">	int ret;</span>
+<span class="ln" data-n="195"> </span>
+<span class="ln" data-n="196">	if (!fd_file(f))</span>
+<span class="ln" data-n="197">		return -EBADF;</span>
+<span class="ln" data-n="198"> </span>
+<span class="ln" data-n="199">	ret = vfs_fadvise(fd_file(f), offset, len, advice);</span>
+<span class="ln" data-n="200"> </span>
+<span class="ln" data-n="201">	fdput(f);</span>
+<span class="ln" data-n="202">	return ret;</span>
+<span class="ln" data-n="203">}</span>
+<span class="ln" data-n="204"> </span>
+<span class="ln" data-n="205">SYSCALL_DEFINE4(fadvise64_64, int, fd, loff_t, offset, loff_t, len, int, advice)</span>
+<span class="ln" data-n="206">{</span>
+<span class="ln" data-n="207">	return ksys_fadvise64_64(fd, offset, len, advice);</span>
+<span class="ln" data-n="208">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">8</span>
+          <h3>mmap 대신 read: filemap_read</h3>
+          <a class="read-where" href="#src=mm/filemap.c:2622" title="소스 뷰어에서 열기"><code>mm/filemap.c</code> 2622–2660 ↗</a>
+          <span class="read-syms"><a href="#sym=filemap_read"><code>filemap_read</code></a></span>
+        </div>
+        <div class="read-text"><p><code>countnl read lines.txt</code> 가 쓰는 길이다. <code>read</code> 는 커널이 페이지 캐시에서 사용자 버퍼로 <em>복사</em>한다. 트레이스에 <code>read×3</code> 만 보이는 이유는 한 번에 큰 덩어리를 처리하기 때문이고, <code>mmap</code> 은 복사가 없는 대신 페이지마다 폴트가 난다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 2622–2660 · 39줄</summary>
+          <pre class="code excerpt" data-src="mm/filemap.c" data-from="2622" data-to="2660"><code><span class="ln" data-n="2622">ssize_t filemap_read(struct kiocb *iocb, struct iov_iter *iter,</span>
+<span class="ln" data-n="2623">		ssize_t already_read)</span>
+<span class="ln" data-n="2624">{</span>
+<span class="ln" data-n="2625">	struct file *filp = iocb-&gt;ki_filp;</span>
+<span class="ln" data-n="2626">	struct file_ra_state *ra = &amp;filp-&gt;f_ra;</span>
+<span class="ln" data-n="2627">	struct address_space *mapping = filp-&gt;f_mapping;</span>
+<span class="ln" data-n="2628">	struct inode *inode = mapping-&gt;host;</span>
+<span class="ln" data-n="2629">	struct folio_batch fbatch;</span>
+<span class="ln" data-n="2630">	int i, error = 0;</span>
+<span class="ln" data-n="2631">	bool writably_mapped;</span>
+<span class="ln" data-n="2632">	loff_t isize, end_offset;</span>
+<span class="ln" data-n="2633">	loff_t last_pos = ra-&gt;prev_pos;</span>
+<span class="ln" data-n="2634"> </span>
+<span class="ln" data-n="2635">	if (unlikely(iocb-&gt;ki_pos &gt;= inode-&gt;i_sb-&gt;s_maxbytes))</span>
+<span class="ln" data-n="2636">		return 0;</span>
+<span class="ln" data-n="2637">	if (unlikely(!iov_iter_count(iter)))</span>
+<span class="ln" data-n="2638">		return 0;</span>
+<span class="ln" data-n="2639"> </span>
+<span class="ln" data-n="2640">	iov_iter_truncate(iter, inode-&gt;i_sb-&gt;s_maxbytes - iocb-&gt;ki_pos);</span>
+<span class="ln" data-n="2641">	folio_batch_init(&amp;fbatch);</span>
+<span class="ln" data-n="2642"> </span>
+<span class="ln" data-n="2643">	do {</span>
+<span class="ln" data-n="2644">		cond_resched();</span>
+<span class="ln" data-n="2645"> </span>
+<span class="ln" data-n="2646">		/*</span>
+<span class="ln" data-n="2647">		 * If we've already successfully copied some data, then we</span>
+<span class="ln" data-n="2648">		 * can no longer safely return -EIOCBQUEUED. Hence mark</span>
+<span class="ln" data-n="2649">		 * an async read NOWAIT at that point.</span>
+<span class="ln" data-n="2650">		 */</span>
+<span class="ln" data-n="2651">		if ((iocb-&gt;ki_flags &amp; IOCB_WAITQ) &amp;&amp; already_read)</span>
+<span class="ln" data-n="2652">			iocb-&gt;ki_flags |= IOCB_NOWAIT;</span>
+<span class="ln" data-n="2653"> </span>
+<span class="ln" data-n="2654">		if (unlikely(iocb-&gt;ki_pos &gt;= i_size_read(inode)))</span>
+<span class="ln" data-n="2655">			break;</span>
+<span class="ln" data-n="2656"> </span>
+<span class="ln" data-n="2657">		error = filemap_get_pages(iocb, iter-&gt;count, &amp;fbatch, false);</span>
+<span class="ln" data-n="2658">		if (error &lt; 0)</span>
+<span class="ln" data-n="2659">			break;</span>
+<span class="ln" data-n="2660"> </span></code></pre>
+        </details>
+      </article>
+    </section>
+    <article class="notes" id="notes-class11-01">
+      <h2 class="notes-title">메모리 매핑 (mmap)</h2>
+<p>이번 차시의 주제는 메모리 매핑입니다. <code>mmap</code>은 파일 또는 익명 메모리를 프로세스의 가상 주소 범위에 연결하는 시스템 호출입니다. 먼저 메모리 구조를 복습한 뒤, 1부에서 주소 공간과 <code>mmap</code>의 기본을, 2부에서 공유·비공개·익명 매핑을, 3부에서 활용과 성능, 한계를 다룹니다. 입문 예제 <a href="#ex=mmap_basic">mmap_basic</a>과 본 예제 <a href="#ex=mapcat">mapcat</a>, <a href="#ex=mapmode">mapmode</a>, <a href="#ex=countnl">countnl</a>이 각 부에 하나씩 연결됩니다.</p>
+
+<h2>메모리 구조 복습과 수업 지도</h2>
+
+<h3>메모리를 보는 세 가지 좌표</h3>
+<p>메모리를 이야기할 때는 세 가지 좌표를 구분해야 합니다. 첫째는 프로세스의 가상 주소로, 포인터가 사용하는 좌표입니다. 둘째는 RAM, 곧 물리 메모리로, 실제 데이터가 놓이는 곳입니다. 셋째는 저장장치로, 파일 안의 바이트 위치(offset)가 여기에 해당합니다.</p>
+<p>파일 매핑에서는 예를 들어 포인터 <code>p = 0x70000000</code>이 MMU의 주소 변환을 거쳐 페이지 캐시에 있는 파일 페이지를 가리키고, 그 페이지의 내용은 파일 I/O로 <code>data.bin</code>의 <code>offset = 8192</code> 위치에서 읽어 온 것입니다. 익명 매핑에서는 <code>q = 0x71000000</code>이 0으로 시작하는 익명 메모리를 가리키며, 여기에 대응하는 사용자 파일은 없습니다. 이 주소와 offset은 설명을 위한 예시입니다. 또한 실제 페이지 연결과 메모리 할당은 첫 접근까지 미뤄질 수 있습니다.</p>
+
+<h3>프로세스의 가상 주소 공간</h3>
+<p>프로세스의 주소 공간은 낮은 주소부터 text(기계어 코드, <code>r-x</code>), data·bss(전역 변수), 위로 자라는 heap(작은 <code>malloc</code>, <code>brk</code>), mmap 영역, 그리고 높은 주소에서 아래로 자라는 stack(지역 변수와 함수 호출)으로 배치됩니다. mmap 영역에는 <code>libc.so.6</code>, 파일 매핑, 익명 매핑, 큰 <code>malloc</code>이 놓이며, 이곳이 오늘 수업의 무대입니다.</p>
+<p>이 주소들은 모두 가상 주소입니다. 프로세스마다 자기 주소 공간이 있으므로, 같은 주소라도 프로세스가 다르면 다른 물리 메모리를 가리킵니다. 주소 배치는 ASLR 때문에 실행할 때마다 달라집니다. 교안의 aarch64 컨테이너에서 실제로 본 주소는 실행 파일이 <code>0xaaaa…</code>, mmap 영역이 <code>0xffff…</code>였습니다. 이 배치는 <code>/proc/PID/maps</code>에서 직접 볼 수 있으며, 한 줄이 한 구간입니다.</p>
+
+<h3>C 코드의 변수는 어느 영역에 놓이는가</h3>
+<ul>
+<li><strong>text·data·bss — 코드와 정적 수명의 객체.</strong> 함수의 기계어는 text에, <code>int g = 7;</code> 같은 초기화된 전역은 보통 data에, <code>int z;</code> 같은 0 초기화 전역은 bss에 놓입니다.</li>
+<li><strong>stack — 함수 호출과 자동 변수.</strong> 함수 안의 <code>int x = 3;</code>은 보통 스택에 놓입니다. 다만 최적화에 따라 레지스터에 남거나 없어질 수도 있습니다.</li>
+<li><strong>heap 또는 익명 매핑 — <code>malloc</code>이 얻는 공간.</strong> <code>char *q = malloc(100);</code>에서 <code>q</code>라는 포인터 변수와 <code>q</code>가 가리키는 할당 공간은 서로 다른 객체입니다.</li>
+<li><strong>파일 매핑 — <code>mmap</code>이 반환한 주소가 가리키는 공간.</strong> <code>char *p = mmap(...);</code>에서 지역 변수 <code>p</code>는 보통 스택에, 파일 데이터는 별도의 매핑 영역에 놓입니다.</li>
+</ul>
+<p>이것은 일반적인 Linux ELF·C 구현의 개념도입니다. <code>const</code> 객체, TLS, 최적화, 할당기 정책에 따라 실제 배치는 달라질 수 있습니다.</p>
+
+<h3>malloc·free에서 mmap·munmap으로</h3>
+<p>익숙한 <code>malloc</code>·<code>free</code>와 나란히 놓고 보면 <code>mmap</code>·<code>munmap</code>의 역할이 분명해집니다.</p>
+<ul>
+<li><code>malloc(n)</code>은 프로그램이 쓸 메모리 블록을 요청합니다. libc의 할당기가 n바이트를 사용할 포인터를 돌려주며, 일반 <code>malloc</code> 메모리의 초기값은 정해져 있지 않습니다.</li>
+<li><code>free(q)</code>는 할당기에 사용이 끝났다고 돌려줍니다. <code>malloc</code> 계열로 받은 포인터를 넘겨야 하며, <code>free</code>마다 곧바로 OS에 메모리를 반환하는 것은 아닙니다.</li>
+<li><code>mmap(...)</code>은 주소 범위와 연결 대상을 커널에 요청합니다. 파일 매핑은 파일 내용을, 익명 매핑은 0으로 시작하는 메모리를 연결합니다. <code>malloc</code>도 내부적으로 <code>mmap</code>을 쓸 수 있습니다.</li>
+<li><code>munmap(p, len)</code>은 프로세스의 주소 매핑을 해제합니다. 여기서 <code>p</code>는 물리 주소가 아니라 <code>mmap</code>이 반환한 가상 주소입니다. <code>mmap</code>으로 직접 만든 매핑은 <code>free</code>가 아니라 <code>munmap</code>으로 해제합니다.</li>
+</ul>
+
+<h3>페이지와 페이지 테이블</h3>
+<p>매핑, 보호, fault는 모두 페이지 단위로 일어납니다. 교안의 Ubuntu 24.04 컨테이너(aarch64)에서 <code>getconf PAGESIZE</code>는 4096, 곧 4 KiB였습니다. 그러나 일부 ARM 리눅스는 16 KiB나 64 KiB 페이지를 쓰므로, 코드에서는 값을 고정하지 말고 <code>sysconf(_SC_PAGESIZE)</code>로 얻어야 합니다.</p>
+<p>페이지 테이블은 가상 페이지를 물리 프레임으로 번역하는 표입니다. CPU의 MMU가 이 표로 가상 주소를 물리 주소로 바꾸며, 표는 프로세스마다 따로 있습니다. 표에 빈 칸이 있는 것도 정상입니다. 아직 연결되지 않은 페이지에 접근하면 page fault가 일어나고, 커널이 프레임을 채워 연결합니다. 한 물리 프레임이 여러 곳에서 공유될 수도 있습니다.</p>
+
+<h3>프로세스가 달라도 같은 데이터를 볼 수 있는가</h3>
+<ul>
+<li><strong>기본 — 프로세스마다 자기 주소 공간.</strong> 다른 프로세스의 포인터 값을 받아도 바로 사용할 수 없습니다. 주소의 의미는 각자의 페이지 테이블에서 정해지기 때문입니다.</li>
+<li><strong>fork — 같은 값으로 시작하고 쓰기에서 갈라진다.</strong> 일반 전역·힙·스택은 부모와 자식이 독립적으로 바꿉니다. Linux는 보통 COW(copy-on-write)로 물리 페이지 복사를 늦춥니다.</li>
+<li><strong>공유 매핑 — 서로 다른 주소가 같은 페이지를 가리킨다.</strong> <code>MAP_SHARED</code>로 같은 대상을 매핑하면 같은 데이터를 함께 볼 수 있습니다. 부모와 자식은 fork 전에 익명 공유 매핑을 만들어 둘 수 있습니다.</li>
+</ul>
+<p>오늘 확인할 질문은 세 가지입니다. 파일을 포인터로 읽을 수 있는가, 쓴 내용은 누가 보는가, 첫 접근과 반복 접근에는 어떤 비용이 드는가입니다. 전역 변수와 공유 매핑의 차이는 <code>mapmode anon</code>에서 확인합니다.</p>
+
+<h3>오늘의 목표와 10주차에서 이어지는 질문</h3>
+<p>수업은 세 부로 나뉘고, 각 부에서 개념, 예제의 목적, 코드, 결과 해석을 연결합니다.</p>
+<table>
+<thead><tr><th>부</th><th>목표</th><th>다루는 내용</th><th>예제</th></tr></thead>
+<tbody>
+<tr><td>1부 주소 공간과 mmap 기본</td><td>매핑의 OS 경로를 설명하고 파일을 붙인다</td><td>VMA · 페이지 테이블 · MMU, page fault · 페이지 캐시, 인자 · 규칙 · 크기 경계</td><td>mapcat</td></tr>
+<tr><td>2부 공유 · 비공개 · 익명</td><td>수정이 어디까지 보이는지 고른다</td><td>SHARED와 PRIVATE · COW, msync · ftruncate · 익명, malloc · mprotect</td><td>mapmode</td></tr>
+<tr><td>3부 활용 · 성능 · 한계</td><td>재 보고 read와 mmap 중 고른다</td><td>demand paging · fault, 페이지 캐시 · madvise, 실행 파일도 매핑</td><td>countnl</td></tr>
+</tbody>
+</table>
+<p>10주차에서 본 것처럼 fork는 부모와 자식을 갈라 놓습니다. 자식이 전역 변수 <code>x</code>를 42로 바꿔도 부모는 여전히 <code>x = 0</code>을 봅니다. 페이지가 쓰는 순간 복사되기 때문입니다. 한편 <code>read</code>는 복사합니다. 데이터가 파일에서 커널로, 다시 내 버퍼로 옮겨지고, 바꾸려면 다시 <code>write</code>해야 하며 오프셋도 관리해야 합니다. 여기서 두 질문이 나옵니다. 파일을 배열처럼 다룰 수는 없는가, 부모와 자식이 같은 메모리를 볼 수는 없는가입니다. <code>mmap</code>이 이 둘을 잇습니다. 파일이나 공유 페이지를 주소 공간에 붙여 포인터로 읽고 쓰게 합니다. 1부는 파일을 주소 공간에 붙이는 일을, 2부는 공유 페이지를, 3부는 그 페이지가 언제 올라오는지를 다룹니다.</p>
+
+<h2>1부 주소 공간과 mmap 기본</h2>
+<p>앞에서 본 주소 공간에 파일을 붙이는 <code>mmap</code>의 OS 처리 과정, 인자와 규칙, 크기 경계를 익힙니다.</p>
+
+<h3>/proc/PID/maps 한 줄 읽기</h3>
+<pre><code>ffff9d0a3000-ffff9d0a4000 r--p 00000000 fe:01 94923    /home/lab/class11-01/hello.txt</code></pre>
+<table>
+<thead><tr><th>필드</th><th>이 줄의 값</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td>주소 범위</td><td><code>ffff9d0a3000-ffff9d0a4000</code></td><td>시작–끝. 0x1000 = 4096바이트 = 1페이지입니다. 23바이트 파일이라도 1페이지를 차지합니다.</td></tr>
+<tr><td>권한</td><td><code>r--p</code></td><td>읽기만 되고 쓰기와 실행은 안 됩니다. <code>p</code>는 private 매핑(<code>MAP_PRIVATE</code>)입니다.</td></tr>
+<tr><td>offset</td><td><code>00000000</code></td><td>파일의 몇 바이트째부터 붙였는가(<code>mmap</code>의 마지막 인자)</td></tr>
+<tr><td>장치</td><td><code>fe:01</code></td><td>파일이 있는 장치 번호(major:minor)</td></tr>
+<tr><td>inode</td><td><code>94923</code></td><td>파일의 inode 번호. 5주차 <code>stat</code>의 <code>st_ino</code>입니다.</td></tr>
+<tr><td>경로</td><td><code>/home/lab/class11-01/hello.txt</code></td><td>매핑된 파일. 익명 매핑이면 비어 있습니다.</td></tr>
+</tbody>
+</table>
+<p>권한의 넷째 글자는 <code>p</code>면 private(COW), <code>s</code>면 shared입니다. 경로 자리의 <code>[heap]</code>, <code>[stack]</code>, <code>[vdso]</code>는 특수 영역을 뜻합니다.</p>
+
+<h3>read 경로와 mmap 경로</h3>
+<p>두 경로 모두 페이지 캐시를 거칩니다(<code>O_DIRECT</code>는 다루지 않습니다). <code>read</code> 경로에서는 디스크의 <code>hello.txt</code>가 커널 메모리인 페이지 캐시에 올라오고, 거기서 <code>char buf[65536]</code> 같은 사용자 버퍼로 복사됩니다. <code>read</code>를 부를 때마다 커널에서 사용자로 복사가 한 번 일어나고, 버퍼는 재사용하며, 오프셋은 커널이 관리합니다.</p>
+<p><code>mmap</code> 경로에서는 같은 페이지 캐시의 페이지를 페이지 테이블로 연결만 합니다. <code>mmap</code>으로 범위를 등록하고, page fault에서 페이지가 연결되며, 연결과 권한이 유효한 동안에는 CPU가 <code>p[0] … p[len-1]</code>에 직접 접근합니다. 두 경로는 같은 페이지 캐시를 쓰므로, 차이는 "복사하느냐, 연결하느냐"입니다.</p>
+
+<h3>OS 안에서 mmap이 놓이는 자리</h3>
+<ul>
+<li><strong>사용자 공간 — 프로그램과 libc.</strong> 프로그램이 <code>mmap()</code>을 호출하면 libc의 래퍼가 시스템 호출로 커널에 요청합니다.</li>
+<li><strong>커널 — 가상 메모리 관리(MM).</strong> 주소 범위와 권한, 연결할 대상을 등록합니다. 파일 매핑은 VFS·파일시스템과 협력합니다.</li>
+<li><strong>하드웨어 — CPU의 MMU와 TLB.</strong> <code>p[i]</code>는 CPU의 메모리 접근 명령입니다. MMU가 주소와 권한을 검사하고, 필요하면 예외를 냅니다.</li>
+<li><strong>데이터 — RAM과 저장장치.</strong> 일반 파일은 페이지 캐시를 통해 연결됩니다. 저장장치 I/O는 데이터가 없을 때 필요해집니다.</li>
+</ul>
+<p>이 수업의 범위는 Linux의 일반 파일 매핑과 익명 매핑입니다. 장치 매핑, DAX, <code>MAP_POPULATE</code> 등은 제외합니다.</p>
+
+<h3>VMA와 페이지 테이블은 서로 다른 정보다</h3>
+<p>VMA는 "이 주소 범위를 어떻게 사용할까"에 대한 기록입니다. 커널의 <code>vm_area_struct</code>에 범위, 권한, 공유 방식, 파일과 offset 등이 들어갑니다. 페이지 테이블은 "지금 어느 물리 페이지에 연결됐나"를 담습니다. 페이지별 연결과 하드웨어 권한이 여기에 있고, CPU는 TLB와 페이지 테이블로 주소를 변환합니다.</p>
+<p>따라서 VMA는 있어도 페이지 연결은 없을 수 있습니다. 아직 접근하지 않은 파일 페이지는 보통 첫 접근에서 연결됩니다. maps에 보인다고 해서 그 내용이 RAM에 전부 있는 것은 아닙니다. 또 VMA의 쓰기 허용과 현재 페이지 테이블의 쓰기 허용은 다를 수 있는데, COW가 대표 사례입니다.</p>
+<p>프로세스의 주소 공간은 <code>mm_struct</code>로 표현됩니다. 커널이 VMA들과 페이지 테이블을 관리하며, 같은 프로세스의 스레드들은 이 주소 공간을 공유합니다.</p>
+
+<h3>mmap 호출이 반환할 때까지</h3>
+<ol>
+<li><strong>커널 진입과 검사.</strong> length, offset, flags와 fd의 접근 권한을 확인합니다. 잘못된 요청은 <code>MAP_FAILED</code>로 돌아옵니다.</li>
+<li><strong>가상 주소 범위 선택.</strong> <code>addr</code>가 <code>NULL</code>이면 빈 범위를 고릅니다. VMA를 만들거나 기존 VMA와 병합해 매핑 정보를 기록합니다.</li>
+<li><strong>파일 또는 익명 메모리와 연결.</strong> 파일 매핑은 파일 참조와 offset을 보관합니다. 익명 매핑은 파일 없이 0으로 시작하는 메모리를 제공합니다.</li>
+<li><strong>시작 주소 p 반환.</strong> 기본적인 지연 매핑에서는 이때 파일 전체를 읽지 않습니다. 각 페이지의 실제 준비는 접근할 때 진행될 수 있습니다.</li>
+</ol>
+<p><code>mmap</code>의 성공은 주소 범위의 매핑이 성공했다는 뜻입니다. 이후의 모든 메모리 접근이 성공한다는 보장은 아닙니다.</p>
+
+<h3>p[i]를 처음 읽을 때 커널이 하는 일</h3>
+<ol>
+<li><strong>CPU가 가상 주소 p+i를 읽는다.</strong> TLB에 변환이 없으면 페이지 테이블을 확인합니다. 페이지 연결이 없으면 page fault 예외로 커널에 진입합니다.</li>
+<li><strong>커널이 VMA와 접근 권한을 확인한다.</strong> 유효한 범위인지, 읽기가 허용되는지를 봅니다. 해결할 수 없는 범위·권한 위반이면 <code>SIGSEGV</code>를 전달합니다.</li>
+<li><strong>필요한 데이터를 준비한다.</strong> 일반 파일은 페이지 캐시를 찾고, 없으면 파일시스템을 통해 읽습니다. 익명 메모리는 0인 내용을 제공합니다.</li>
+<li><strong>페이지 테이블을 갱신하고 명령을 재개한다.</strong> 같은 load 명령을 다시 실행합니다. 변환과 권한이 유효한 동안 다음 접근은 사용자 모드에서 진행됩니다.</li>
+</ol>
+<p>TLB miss만으로 커널에 진입하는 것은 아닙니다. 여기서는 하드웨어가 페이지 테이블을 탐색하는 일반적인 CPU를 가정합니다.</p>
+
+<h3>파일 매핑의 흐름: 등록에서 기록까지</h3>
+<ol>
+<li><strong>mmap — 가상 주소 범위를 파일 구간과 연결한다.</strong> 커널이 VMA에 권한, 공유 방식, 파일 offset을 기록합니다. 보통 이 시점에 파일 전체를 RAM으로 읽지는 않습니다.</li>
+<li><strong>첫 접근 — page fault에서 페이지를 준비한다.</strong> 페이지 캐시에 내용이 있으면 연결하고, 없으면 파일시스템을 통해 읽습니다. page fault는 CPU의 동기적 예외입니다.</li>
+<li><strong>읽기·쓰기 — 페이지를 통해 데이터를 사용한다.</strong> 유효한 연결은 CPU가 직접 사용합니다. SHARED 쓰기는 파일 페이지를 dirty로 만들고, PRIVATE 쓰기는 COW 사본으로 갑니다.</li>
+<li><strong>기록·해제 — 각 연산의 역할을 구분한다.</strong> 커널의 writeback이 공유 수정을 기록합니다. <code>MS_SYNC</code>는 기록 완료를 기다리고, <code>close</code>는 fd를, <code>munmap</code>은 매핑을 해제합니다.</li>
+</ol>
+
+<h3>주소·물리 메모리·파일 위치를 구분한다</h3>
+<p>구체적인 숫자로 세 좌표를 구분해 봅니다. <code>p</code>가 <code>0x70000000</code>이고 <code>i</code>가 5000이면 접근하는 가상 주소는 <code>0x70001388</code>입니다. 프로세스마다 주소 배치는 다릅니다. 파일 위치는 매핑 offset에 <code>i</code>를 더한 값이므로, offset이 8192라면 <code>p[5000]</code>은 파일의 13192바이트 위치에 대응합니다. 페이지 크기를 4096바이트로 가정하면 5000 = 4096 + 904이므로, 매핑의 두 번째 가상 페이지에서 904바이트째를 읽는 것입니다.</p>
+<p>그 페이지가 놓인 RAM 위치, 곧 물리 프레임은 커널과 MMU가 연결하며, 가상 주소나 파일 offset과는 다른 값입니다. 페이지 캐시의 같은 페이지를 여럿이 함께 볼 수도 있습니다. 여기서 <code>p</code>의 주소와 페이지 크기는 설명용 가정이고, 파일 크기는 해당 접근을 포함할 만큼 충분하다고 가정했습니다.</p>
+
+<h3>파일 매핑과 익명 매핑의 실제 데이터</h3>
+<ul>
+<li><strong>파일 매핑 — 페이지 캐시가 파일 내용을 보관한다.</strong> 일반적인 <code>read</code>와 <code>mmap</code>은 같은 페이지 캐시를 이용합니다. 캐시는 RAM의 일부이며, 디스크와 별개의 하드웨어가 아닙니다.</li>
+<li><strong>익명 매핑 — 사용자 파일이 없다.</strong> 처음에는 0을 읽습니다. 실제 페이지 할당은 지연될 수 있고, 필요할 때 swap으로 내보낼 수도 있습니다.</li>
+<li><strong>메모리 회수 — 같은 주소, 달라질 수 있는 상주 상태.</strong> 깨끗한(clean) 파일 페이지는 버린 뒤 다시 읽을 수 있습니다. 수정한(dirty) 공유 파일 페이지는 writeback으로 파일에 기록합니다. 익명 메모리의 회수는 swap 설정 등에 영향을 받습니다.</li>
+<li><strong>관찰 — 가상 크기와 RAM 사용량은 다르다.</strong> smaps의 <code>Size</code>는 매핑 크기, <code>Rss</code>는 현재 상주량입니다. 큰 매핑을 만들었다고 같은 크기의 RAM을 즉시 독점하는 것은 아닙니다.</li>
+</ul>
+
+<h3>mmap의 시그니처와 인자 여섯 개</h3>
+<pre><code>#include &lt;sys/mman.h&gt;
+
+void *mmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset);
+int munmap(void *addr, size_t length);      /* 성공 0, 실패 -1 */</code></pre>
+<p><code>mmap</code>은 매핑의 시작 주소를 반환하고, 실패하면 <code>MAP_FAILED</code>(<code>(void *) -1</code>)를 반환합니다.</p>
+<table>
+<thead><tr><th>인자</th><th>묻는 것</th><th>규칙</th></tr></thead>
+<tbody>
+<tr><td><code>addr</code></td><td>어디에 붙일까</td><td><code>NULL</code>이면 커널이 고릅니다. 오늘은 항상 <code>NULL</code>입니다.</td></tr>
+<tr><td><code>length</code></td><td>몇 바이트</td><td>0이면 <code>EINVAL</code>. 페이지 단위로 올림됩니다.</td></tr>
+<tr><td><code>prot</code></td><td>무엇을 허락할까</td><td><code>PROT_READ</code> · <code>PROT_WRITE</code> · <code>PROT_EXEC</code> · <code>PROT_NONE</code></td></tr>
+<tr><td><code>flags</code></td><td>누구와 나눌까</td><td><code>MAP_SHARED</code> · <code>MAP_PRIVATE</code>, 여기에 <code>MAP_ANONYMOUS</code></td></tr>
+<tr><td><code>fd</code></td><td>어느 파일</td><td><code>open</code>한 fd. 익명이면 -1입니다.</td></tr>
+<tr><td><code>offset</code></td><td>파일의 어디부터</td><td>페이지 크기의 배수. 익명이면 0입니다.</td></tr>
+</tbody>
+</table>
+
+<h3>prot과 flags 한눈에 보기</h3>
+<p><code>prot</code>은 <code>|</code>로 묶고, <code>flags</code>는 <code>MAP_SHARED</code>와 <code>MAP_PRIVATE</code> 중 정확히 하나를 고른 뒤 필요하면 <code>MAP_ANONYMOUS</code>를 더합니다.</p>
+<table>
+<thead><tr><th>이름</th><th>뜻</th><th>오늘 쓰는 곳</th></tr></thead>
+<tbody>
+<tr><td><code>PROT_READ</code></td><td>읽기 가능</td><td>mapcat · countnl</td></tr>
+<tr><td><code>PROT_WRITE</code></td><td>쓰기 가능(보통 READ와 함께)</td><td>mapmode의 모든 모드</td></tr>
+<tr><td><code>PROT_EXEC</code></td><td>실행 가능</td><td>실행 파일 · libc의 코드</td></tr>
+<tr><td><code>PROT_NONE</code></td><td>접근 금지 — 닿으면 <code>SIGSEGV</code></td><td>libc의 <code>---p</code> 가드 구간</td></tr>
+<tr><td><code>MAP_SHARED</code></td><td>수정이 파일과 다른 프로세스에 보인다</td><td>mapmode shared · anon · race</td></tr>
+<tr><td><code>MAP_PRIVATE</code></td><td>수정은 내 사본에만(copy-on-write)</td><td>mapcat · mapmode private · countnl</td></tr>
+<tr><td><code>MAP_ANONYMOUS</code></td><td>파일 없이 0으로 채운 메모리(fd -1)</td><td>mapmode anon · race · 큰 malloc</td></tr>
+<tr><td><code>MAP_FIXED</code></td><td>addr를 강제 — 있던 매핑을 덮어쓴다</td><td>오늘은 쓰지 않는다</td></tr>
+</tbody>
+</table>
+
+<h3>규칙 세 가지: 정렬 · MAP_FAILED · 수명</h3>
+<p><strong>첫째, offset은 페이지 크기의 배수여야 합니다.</strong> <code>mmap(…, fd, 1)</code>은 실제로 <code>EINVAL</code>로 실패했고, <code>mmap(…, fd, 4096)</code>은 가능합니다. 파일 중간부터 보고 싶으면 offset을 페이지 경계로 내리고, 그 차이만큼 건너뛰어 읽습니다(실습 과제 ①이 이 내용입니다).</p>
+<p><strong>둘째, 실패는 <code>MAP_FAILED</code>로 검사합니다.</strong></p>
+<pre><code>p = mmap(…);
+if (p == MAP_FAILED)
+    perror("mmap");</code></pre>
+<p><code>MAP_FAILED</code>는 <code>(void *) -1</code>이므로, <code>NULL</code>과 비교하면 실패를 놓칩니다.</p>
+<p><strong>셋째, 매핑은 fd와 별개입니다.</strong></p>
+<pre><code>p = mmap(…, fd, 0);
+close(fd);   /* 괜찮다 */
+putchar(p[0]);
+munmap(p, len);</code></pre>
+<p>매핑이 파일을 따로 붙잡고 있으므로 <code>close(fd)</code> 뒤에도 <code>p</code>를 쓸 수 있습니다. 매핑은 <code>munmap</code>으로 해제하며, 프로세스가 종료하면 자동으로 해제됩니다.</p>
+<p><code>mmap</code>의 오류로는 <code>EINVAL</code>(length 0, offset 비정렬), <code>EACCES</code>(<code>O_RDONLY</code>로 연 fd에 SHARED+WRITE), <code>ENODEV</code>(파이프처럼 매핑할 수 없는 파일)가 있으며, 교안은 이 셋을 모두 컨테이너에서 확인했습니다.</p>
+
+<h3>매핑 범위와 파일 크기: EINVAL과 SIGBUS</h3>
+<p>23바이트 파일 <code>hello.txt</code>를 length 8192(2페이지)로 매핑했을 때의 실측 결과는 다음과 같습니다.</p>
+<table>
+<thead><tr><th>범위</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td>0 – 22</td><td>파일 내용</td></tr>
+<tr><td>23 – 4095</td><td>0으로 채워짐. 읽어도, 쓰기만 해도 괜찮지만 파일에는 가지 않습니다. 여기까지가 파일 끝이 들어 있는 마지막 페이지(1페이지)입니다.</td></tr>
+<tr><td>4096 – 8191</td><td>뒤에 파일이 없는 페이지(2페이지). 접근하면 <code>SIGBUS</code>입니다.</td></tr>
+</tbody>
+</table>
+<pre><code>p[22]   = 10      ('\n')
+p[100]  = 0
+p[4095] = 0
+p[4096] → Bus error (SIGBUS)</code></pre>
+<p>매뉴얼은 <code>SIGBUS</code>의 조건을 "매핑된 파일의 끝을 넘어선 버퍼 페이지에 접근을 시도한 경우"로 적고 있습니다. 반대쪽 경계로, length가 0이면 <code>EINVAL</code>입니다. 빈 파일은 <code>st_size</code>가 0이므로 그대로 넘기면 <code>mmap</code>이 실패합니다. 그래서 mapcat은 <code>fstat</code>로 크기를 먼저 보고 0이면 매핑하지 않습니다. 또 매핑한 뒤 파일이 줄어들어도 같은 <code>SIGBUS</code>가 납니다. 다른 프로세스의 truncate를 막을 방법은 없습니다.</p>
+
+<h3>입문 예제: mmap_basic</h3>
+<p><a href="#ex=mmap_basic">mmap_basic</a>은 파일 없이 정수 하나를 매핑하고, 42를 쓰고 읽는 예제입니다. 파일 처리와 fork 없이 <code>mmap</code>의 기본 사용법부터 확인하는 것이 목적입니다. 실행하고 나면 <code>mmap</code>으로 받은 주소를 일반 포인터처럼 사용할 수 있다는 점, 익명 매핑의 인자와 <code>MAP_FAILED</code> 검사, 매핑의 생성·사용·해제 순서를 이해하게 됩니다.</p>
+<p>매핑을 만드는 부분은 다음과 같습니다. Linux에서 <code>MAP_ANONYMOUS</code> 선언을 쓰기 위해 소스 맨 위에 <code>#define _GNU_SOURCE</code>를 둡니다.</p>
+<pre><code>size_t len = sizeof(int);    /* 요청 길이. 실제 매핑은 페이지 단위 */
+
+int *p = mmap(NULL, len,     /* 주소는 커널이 선택, 길이는 바이트 */
+              PROT_READ | PROT_WRITE,   /* 읽기와 쓰기 허용 */
+              MAP_PRIVATE | MAP_ANONYMOUS, /* 비공개, 파일 없음 */
+              -1, 0);       /* 익명 매핑: fd는 -1, offset은 0 */
+
+if (p == MAP_FAILED) {       /* 실패는 NULL이 아니라 MAP_FAILED */
+    perror("mmap");
+    return 1;
+}</code></pre>
+<p>익명 매핑은 파일 없이 0으로 시작합니다. 그다음 일반 포인터처럼 값을 쓰고 읽은 뒤 해제합니다.</p>
+<pre><code>*p = 42;
+printf("*p = %d\n", *p);     /* 같은 주소에서 값을 읽는다. */
+
+if (munmap(p, len) == -1) {  /* 매핑 해제. 이후 p로 접근하지 않는다. */
+    perror("munmap");
+    return 1;
+}</code></pre>
+<p><code>*p = 42</code>는 매핑된 메모리에 쓰고, <code>printf</code>의 <code>*p</code>는 같은 값을 읽습니다. <code>mmap</code>으로 만든 매핑은 <code>munmap</code>으로 해제하며, <code>munmap</code> 이후에는 그 주소로 다시 접근하지 않습니다.</p>
+<pre><code>$ make mmap_basic
+$ ./mmap_basic
+*p = 42</code></pre>
+<p>이 출력은 <code>mmap</code>이 반환한 주소에 쓰고 같은 주소에서 읽었다는 것을 보여 줍니다. 파일도 자식 프로세스도 필요하지 않았습니다. 주소값은 출력하지 않으며, 성공하면 종료 코드는 0입니다. 다음 예제 mapcat에서는 이 주소 범위를 파일 내용에 연결합니다.</p>
+
+<h3>예제 ① mapcat: 무엇을 확인하는가</h3>
+<p><a href="#ex=mapcat">mapcat</a>은 파일을 매핑하고 포인터로 내용을 출력합니다. 이 예제로 파일 데이터와 매핑된 주소 <code>p</code>의 관계를 설명하고, 파일 크기·빈 파일·매핑 실패를 구분해 처리하며, <code>close(fd)</code>와 <code>munmap(p, len)</code>의 역할을 구분할 수 있게 됩니다.</p>
+<p>질문은 "<code>read</code> 없이 파일을 출력할 수 있을까"입니다. <code>mmap</code>이 돌려준 <code>p</code>를 파일 내용의 시작 주소처럼 사용하고, <code>PROT_READ</code>·<code>MAP_PRIVATE</code>로 읽기 전용 매핑을 만듭니다. 준비는 실습 폴더에서 빌드하고 작은 파일을 만드는 것입니다.</p>
+<pre><code>make
+printf 'hello mmap\nsecond line\n' &gt; hello.txt
+./mapcat hello.txt</code></pre>
+<p>두 줄의 파일 내용이 그대로 출력됩니다. 파일 길이만큼을 <code>write_all</code>에 넘기므로 문자열 끝의 NUL 문자는 필요 없습니다. OS 관점에서 볼 지점은 fd와 매핑의 수명입니다. <code>mmap</code> 뒤 <code>close(fd)</code>를 해도 <code>p</code>는 남습니다. <code>-p</code>로 실행하면 출력 뒤 멈추므로 다른 터미널에서 maps를 확인할 수 있습니다.</p>
+
+<h3>mapcat의 흐름과 코드</h3>
+<p>사용법은 <code>./mapcat [-p] FILE</code>입니다. 흐름은 <code>open(path, O_RDONLY)</code> → <code>fstat</code>로 정규 파일인지(<code>S_ISREG</code>)와 크기가 0인지 검사 → <code>mmap(PROT_READ, MAP_PRIVATE)</code> → <code>close(fd)</code>(매핑은 남는다) → <code>write_all(1, p, len)</code>으로 전부 출력 → <code>-p</code>면 PID를 알리고 Enter 대기 → <code>munmap(p, len)</code> → <code>return 0</code>입니다. <code>write_all</code>은 3주차의 부분 쓰기 루프입니다.</p>
+<p>실패 경로도 단계마다 다릅니다. <code>open</code>이 <code>ENOENT</code> 등으로 실패하면 <code>perror</code> 뒤 1, 디렉터리면 1, 빈 파일이면 0, <code>mmap</code>이 <code>MAP_FAILED</code>면 <code>perror</code> 뒤 1로 끝납니다. 인자가 틀리면 usage를 stderr로 내고 2로 끝납니다. 실패는 모두 stderr와 0이 아닌 종료 코드로 알립니다.</p>
+<p>크기 검사 부분에서 눈여겨볼 줄은 다음입니다.</p>
+<pre><code>if (!S_ISREG(st.st_mode)) {
+    fprintf(stderr, "%s: not a regular file\n", path);
+    return 1;
+}
+if (st.st_size == 0) {          /* length 0 은 mmap 이 EINVAL */
+    fprintf(stderr, "%s: empty file, nothing to map\n", path);
+    close(fd);
+    return 0;
+}</code></pre>
+<p><code>S_ISREG</code> 검사는 디렉터리와 장치를 거릅니다. 이런 대상은 크기가 의미가 없기 때문입니다. 크기 0 검사는 <code>mmap</code>에 length 0을 넘기면 <code>EINVAL</code>이 되는 상황을 피하며, 빈 파일은 오류가 아니므로 성공 코드 0으로 끝냅니다.</p>
+<p>매핑과 해제 부분의 핵심은 다음입니다.</p>
+<pre><code>size_t len = (size_t)st.st_size;
+char *p = mmap(NULL, len, PROT_READ, MAP_PRIVATE, fd, 0);
+if (p == MAP_FAILED) { perror("mmap"); return 1; }
+close(fd);                      /* 매핑은 fd 와 별개로 남는다 */
+
+if (write_all(STDOUT_FILENO, p, len) &lt; 0) { perror("write"); return 1; }</code></pre>
+<p>이후 <code>-p</code> 옵션이 켜져 있으면 PID, 매핑한 바이트 수, 주소를 stderr로 알리고 <code>getchar()</code>로 Enter를 기다린 다음, <code>munmap(p, len)</code>으로 해제합니다.</p>
+
+<h3>mapcat 실행 결과</h3>
+<p><strong>파일 출력.</strong> 23바이트가 그대로 나옵니다. <code>ls -l</code>의 크기와 <code>wc -c</code>의 결과가 같고, 매핑한 바이트가 그대로 출력됩니다. 데이터는 <code>read</code> 없이, <code>open</code>·<code>mmap</code>·<code>close</code> 뒤 주소 <code>p</code>로 읽혀 <code>write</code>로 나갔습니다. 인자 없이 실행하면 usage를 stderr로 내고 <code>$?</code>는 2입니다. 10주차에서 본 셸 관례입니다.</p>
+<p><strong>매핑은 maps에, fd는 이미 닫힘.</strong> <code>-p</code>로 멈춰 둔 상태에서 maps를 보면 <code>hello.txt</code> 한 줄이 <code>r--p</code>, offset 0, 1페이지(<code>…3000–…4000</code>)로 보입니다. 23바이트도 4 KiB를 차지합니다. mapcat 실행 파일 자신도 세 줄로 매핑되어 있습니다. <code>r-xp</code> 코드, <code>r--p</code> 상수, <code>rw-p</code> 데이터입니다. 반면 열린 fd는 0·1·2뿐입니다. <code>hello.txt</code>의 fd는 <code>close(fd)</code>에서 닫혔고, 매핑이 파일을 따로 붙잡고 있습니다. 교안은 이 관찰을 위해 <code>sleep 60 |</code>을 앞에 붙여 실행했는데, 이는 mapcat의 stdin을 열어 두어 Enter 대기(<code>getchar</code>)에서 멈추게 하는 장치입니다.</p>
+<p><strong>세 가지 오류 경로.</strong> 없는 파일은 <code>open</code>의 <code>ENOENT</code>를 <code>perror</code>로 알리고 1로 끝납니다. 디렉터리는 <code>S_ISREG</code> 검사에 걸려 1로 끝납니다. 빈 파일은 <code>mmap</code> 전에 걸러 <code>EINVAL</code>을 피하고 0으로 끝납니다.</p>
+
+<h3>mapcat 실행 결과를 코드와 연결한다</h3>
+<ul>
+<li><strong>파일 내용이 그대로 나왔다 — <code>p</code>와 <code>len</code>이 데이터 범위다.</strong> <code>write_all(1, p, len)</code>이 <code>p</code>부터 정확히 <code>len</code>바이트를 출력합니다. 파일 데이터에 NUL이 있어도 전체 바이트 수로 다룹니다.</li>
+<li><strong>close 뒤에도 출력된다 — 매핑은 파일 참조를 유지한다.</strong> fd는 파일을 여는 손잡이입니다. <code>close</code>는 그 손잡이를 닫고, <code>munmap</code>은 프로세스의 주소 연결을 해제합니다.</li>
+<li><strong>빈 파일 — 오류 없이 출력할 내용이 없다.</strong> <code>st_size == 0</code>이면 안내 후 성공 코드 0으로 끝납니다.</li>
+<li><strong>없는 파일·디렉터리 — 실패한 단계가 다르다.</strong> 없는 파일은 <code>open</code>에서 실패합니다. 디렉터리는 이 프로그램의 <code>S_ISREG</code> 검사에서 거절합니다. 둘 다 <code>mmap</code>의 오류와는 구분해야 합니다.</li>
+</ul>
+<p>생각해 볼 질문: <code>close(fd)</code>를 지우면 출력 내용이 바뀔까요? <code>munmap</code> 뒤 <code>p</code>를 다시 사용하면 왜 안 될까요?</p>
+
+<h3>1부 정리: 파일 한 구간 → 주소 공간 한 구간</h3>
+<p><code>mmap</code>은 파일(디스크·페이지 캐시)의 offset부터 length만큼의 구간을 프로세스 주소 공간의 <code>p … p+length</code> 구간에 붙이고, <code>munmap</code>이 이를 뗍니다.</p>
+<ul>
+<li><strong>페이지 단위.</strong> 길이는 4096의 배수로 올림되고, offset은 4096의 배수여야 합니다. 23바이트도 1페이지입니다.</li>
+<li><strong>크기 경계.</strong> length 0은 <code>EINVAL</code>입니다. 파일 끝이 들어 있는 페이지의 나머지는 0이고, 그다음 페이지는 <code>SIGBUS</code>입니다.</li>
+<li><strong>fd와 별개의 수명.</strong> <code>close(fd)</code> 뒤에도 매핑은 유지되고, <code>munmap</code>이나 종료로 해제됩니다. maps에서 확인할 수 있습니다.</li>
+</ul>
+
+<h2>2부 공유 · 비공개 · 익명 매핑</h2>
+<p>같은 파일을 <code>MAP_SHARED</code>와 <code>MAP_PRIVATE</code>로 매핑했을 때 수정이 어디까지 보이는지, 그리고 파일 없는 익명 매핑으로 fork한 프로세스끼리 메모리를 나누는 방법을 봅니다.</p>
+
+<h3>MAP_SHARED와 MAP_PRIVATE</h3>
+<p><code>MAP_SHARED</code>에서는 프로세스 A와, 같은 파일을 매핑한 프로세스 B가 페이지 캐시의 한 페이지를 공유합니다. A가 <code>p[0] = 'H'</code>를 쓰면 그 쓰기가 페이지 캐시에 그대로 들어가므로, 파일 <code>hello.txt</code>도 "Hello…"가 되고 B에게도 보입니다. 매뉴얼의 표현으로는 매핑에 대한 갱신이 같은 영역을 매핑한 다른 프로세스에 보이고, 바탕 파일까지 전달됩니다.</p>
+<p><code>MAP_PRIVATE</code>에서는 A가 <code>p[0] = 'H'</code>를 쓰는 순간 A만의 사본 페이지가 만들어지고 거기에 "Hello…"가 들어갑니다. 페이지 캐시는 "hello…" 그대로이고 파일도 "hello…" 그대로입니다. 파일과 다른 프로세스는 이 수정을 모릅니다. 매뉴얼은 이를 copy-on-write 매핑이며 바탕 파일로 전달되지 않는다고 적습니다.</p>
+
+<h3>copy-on-write: 쓰는 순간에만 복사</h3>
+<ol>
+<li><strong>매핑 직후.</strong> 내 페이지는 캐시 페이지를 가리키며, 쓰기 금지로 표시되어 있습니다.</li>
+<li><strong>쓰기 시도.</strong> <code>p[0] = 'H'</code>가 page fault를 일으킵니다.</li>
+<li><strong>커널이 복사.</strong> 새 페이지에 내용을 복사하고, 연결을 바꾼 뒤 쓰기를 다시 실행합니다.</li>
+<li><strong>이후.</strong> 그 페이지는 내 것이며, 다시 fault가 나지 않습니다.</li>
+</ol>
+<p>복사되는 것은 쓴 페이지뿐입니다. 읽기만 하면 복사는 0번이고, 1000페이지 중 1페이지에 쓰면 1페이지만 복사됩니다. 이것은 10주차에서 본 fork와 같은 원리입니다. fork 뒤 부모와 자식은 페이지를 공유하다가 쓰는 순간 갈라집니다. 파일은 그대로 남습니다. <code>mapmode private</code>에서 매핑 안은 HELLO인데 파일은 hello인 것이 그 결과입니다. 사본은 익명 메모리이지만 maps에서는 여전히 파일 경로로 보입니다.</p>
+
+<h3>SHARED와 PRIVATE가 갈라지는 지점</h3>
+<ul>
+<li><strong>읽기 — 같은 파일 페이지를 볼 수 있다.</strong> 서로 다른 프로세스라도 같은 파일 페이지 캐시를 연결할 수 있습니다. 가상 주소가 같을 필요는 없습니다.</li>
+<li><strong>SHARED 쓰기 — 공유 파일 페이지를 수정한다.</strong> 페이지가 dirty 상태가 되고 파일에 기록할 대상이 됩니다. 다른 매핑과 데이터를 주고받을 때의 동기화는 별도로 필요합니다.</li>
+<li><strong>PRIVATE 쓰기 — COW 사본을 준비한다.</strong> 쓰기 fault에서 자기 사본으로 갈라집니다. 수정한 사본은 익명 메모리로 관리되며 원본 파일에 기록하지 않습니다.</li>
+<li><strong>가시성과 디스크 반영은 다른 문제다.</strong> <code>msync(MS_SYNC)</code>는 파일 기록 완료를 기다릴 뿐입니다. 잠금이나 원자 연산의 역할을 대신하지 않고, PRIVATE 사본을 저장하지도 않습니다.</li>
+</ul>
+<p>한 가지 주의할 점은 <code>MAP_PRIVATE</code>가 파일의 고정된 스냅샷을 보장하지 않는다는 것입니다. 매핑 뒤에 외부에서 파일이 바뀌었을 때 그것이 보일지는 보장되지 않습니다.</p>
+
+<h3>msync와 ftruncate: 반영 시점과 파일 크기</h3>
+<p><strong>msync — 언제 디스크에 가는가.</strong> <code>p[i] = …</code>는 메모리 쓰기이고, 그 결과는 공유된 페이지 캐시에 들어갑니다(접근 순서의 동기화는 별도 문제입니다). 디스크에는 커널이 나중에 dirty 페이지를 기록합니다. <code>msync(p, len, MS_SYNC)</code>는 기록이 끝날 때까지 기다립니다. <code>MS_ASYNC</code>는 비동기 요청이며 현대 Linux에서는 no-op입니다. <code>munmap</code>이나 프로세스 종료는 동기 기록 완료를 보장하지 않습니다.</p>
+<p><strong>ftruncate — 파일 크기는 먼저 정한다.</strong> 23바이트 파일을 length 4096으로 매핑하면 23–4095 범위에도 쓸 수는 있지만 그 내용은 파일에 가지 않습니다. <code>ftruncate(fd, 4096)</code>으로 파일을 먼저 키운 뒤 <code>mmap</code>하면 4096바이트 모두가 파일에 반영됩니다. 파일보다 한 페이지 이상 넘어 접근하면 앞에서 본 <code>SIGBUS</code>입니다. 요컨대 <code>mmap</code>은 파일을 키우지 않습니다. 크기는 <code>ftruncate</code>나 <code>write</code>로 정합니다.</p>
+
+<h3>익명 매핑: 파일 없는 공유 메모리</h3>
+<pre><code>shared = mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_SHARED|MAP_ANONYMOUS, -1, 0);</code></pre>
+<p><code>MAP_ANONYMOUS</code> 매핑은 어떤 파일에도 바탕을 두지 않으며 내용은 0으로 초기화됩니다. fd는 -1, offset은 0입니다. fork 뒤에도 매핑은 그대로 물려받습니다. 그래서 fork 뒤 전역 변수(<code>global</code>)의 페이지는 부모 것과 자식 사본으로 갈라지지만, <code>shared</code> 페이지는 하나를 둘이 같이 봅니다.</p>
+<p>공유하려면 <code>MAP_SHARED</code>여야 합니다. <code>MAP_ANONYMOUS|MAP_PRIVATE</code>는 fork 뒤 COW로 갈라집니다(큰 <code>malloc</code>이 이 조합입니다). 또 익명 매핑은 이름이 없으므로, fork로 물려받은 관계 있는 프로세스끼리만 공유할 수 있습니다. 이름 있는 공유는 13–14주차에 다룹니다.</p>
+
+<h3>malloc도 큰 블록은 mmap으로 받는다</h3>
+<p><code>malloc(1000)</code>, <code>malloc(100 KiB)</code>, <code>malloc(200 KiB)</code>, <code>free(200 KiB)</code>를 차례로 하는 프로그램을 <code>strace</code>로 본 결과입니다(glibc 2.39 컨테이너 실측이며, 시작부에 나오는 동적 링커의 mmap 줄은 생략했습니다).</p>
+<pre><code>$ strace -e trace=brk,mmap,munmap ./malloctest
+brk(NULL)                               = 0xaaaaff991000
+brk(0xaaaaff9b2000)                     = 0xaaaaff9b2000
+mmap(NULL, 208896, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0xffff9f32d000
+munmap(0xffff9f32d000, 208896)          = 0</code></pre>
+<p><code>malloc(1000)</code>과 <code>malloc(100 KiB)</code>는 <code>brk</code>로 heap을 늘려(0x21000 = 132 KiB) 그 안에서 잘라 줍니다. 이런 블록은 <code>free</code>해도 heap에 남습니다. 반면 <code>malloc(200 KiB)</code>는 익명 PRIVATE <code>mmap</code>으로 208896바이트를 받고, <code>free</code>하면 <code>munmap</code>으로 커널에 바로 반납됩니다. 기준값은 <code>M_MMAP_THRESHOLD</code>로 기본 128 KiB이며 동적으로 조정됩니다. 익명 매핑은 우리 코드만의 것이 아닙니다. <code>malloc</code>, 스레드 스택, 동적 링커가 모두 씁니다.</p>
+
+<h3>권한 위반은 SIGSEGV, 권한 변경은 mprotect</h3>
+<p><code>mmap(PROT_READ)</code>로 만든 매핑에 <code>p[0] = 1</code>처럼 쓰면 <code>SIGSEGV</code>(Segmentation fault)가 납니다. <code>mprotect(p, 4096, READ|WRITE)</code>로 권한을 바꾼 뒤에는 <code>p[0] = 'X'</code>가 성공합니다. <code>mprotect</code>도 페이지 단위로 동작하며, 주소는 페이지 경계여야 합니다.</p>
+<table>
+<thead><tr><th>시그널</th><th>언제</th><th>오늘의 예</th></tr></thead>
+<tbody>
+<tr><td><code>SIGSEGV</code>(11)</td><td>매핑이 없는 주소, 또는 권한에 없는 접근(읽기 전용에 쓰기)</td><td><code>PROT_READ</code> 매핑에 쓰기</td></tr>
+<tr><td><code>SIGBUS</code>(7)</td><td>매핑은 있는데 그 페이지 뒤에 파일이 없음</td><td>파일 끝 다음 페이지</td></tr>
+</tbody>
+</table>
+
+<h3>오류가 발생한 단계로 원인을 찾는다</h3>
+<ul>
+<li><strong>매핑 요청 단계 — 함수가 실패한다.</strong> length 0과 offset 비정렬은 <code>EINVAL</code>, 공유 쓰기 권한 부족은 <code>EACCES</code>, 매핑을 지원하지 않는 대상은 <code>ENODEV</code>입니다. 반환값과 <code>errno</code>를 확인합니다.</li>
+<li><strong>주소·권한 검사 단계 — <code>SIGSEGV</code>.</strong> 유효한 매핑이 없거나 읽기 전용 영역에 쓰는 경우입니다. 단, COW처럼 커널이 해결할 수 있는 쓰기 fault는 정상 처리됩니다.</li>
+<li><strong>파일 페이지 준비 단계 — <code>SIGBUS</code>.</strong> 파일 끝을 완전히 넘어선 페이지에 접근하는 경우입니다. <code>mmap</code>이 성공한 뒤 파일이 잘려도 접근할 때 이 문제가 생길 수 있습니다.</li>
+<li><strong>프로그램이 나눈 수명 — <code>close</code>와 <code>munmap</code>.</strong> <code>close(fd)</code>는 fd를 닫고 <code>munmap</code>은 주소 매핑을 해제합니다. 해제한 주소를 계속 쓰면 잘못된 메모리 접근이 됩니다.</li>
+</ul>
+<p>이것은 이 시그널들의 모든 원인을 나열한 표가 아니라, 오늘의 일반 파일 매핑 예제에서 원인을 찾는 기준입니다.</p>
+
+<h3>예제 ② mapmode: 매핑과 파일을 따로 읽는다</h3>
+<p><a href="#ex=mapmode">mapmode</a>는 같은 메모리에 쓴 값이 누구에게 보이는지를 비교합니다. PRIVATE·SHARED의 수정 결과를 파일 내용과 비교하고, fork 뒤 전역 변수와 익명 공유 매핑의 차이를 설명하며, 경쟁 상태를 관찰해 별도의 동기화가 필요한 이유를 말할 수 있게 되는 것이 목표입니다. 사용법은 <code>./mapmode private|shared FILE</code>, <code>./mapmode anon</code>, <code>./mapmode race NPROC LOOPS</code>입니다.</p>
+<p>먼저 같은 입력에서 두 파일 모드를 비교합니다.</p>
+<pre><code>printf 'hello mmap\nsecond line\n' &gt; hello.txt
+cp hello.txt p.txt
+cp hello.txt s.txt
+./mapmode private p.txt
+./mapmode shared s.txt</code></pre>
+<ul>
+<li><code>private</code>: <code>mapping: HELLO MMAP</code>, <code>file (pread): hello mmap</code>. 내 매핑의 수정은 파일로 돌아가지 않습니다.</li>
+<li><code>shared</code>: <code>mapping: HELLO MMAP</code>, <code>file (pread): HELLO MMAP</code>. 공유 수정이 파일 데이터에 반영됩니다. 이 모드는 <code>s.txt</code>를 실제로 수정합니다.</li>
+</ul>
+<p>이 비교가 가능한 이유는 같은 코드를 쓰고 flags만 바꾸기 때문입니다. <code>file_mode</code>가 첫 줄만 대문자로 바꾸고, 매핑을 해제한 뒤 <code>pread</code>로 파일을 다시 읽어 두 결과를 구분합니다.</p>
+
+<h3>mapmode의 코드: 두 매핑 함수와 file_mode</h3>
+<p><code>main</code>은 모드에 따라 <code>file_mode</code>(private · shared), <code>anon_mode</code>, <code>race_mode</code>를 부릅니다. 매핑을 만드는 함수는 둘입니다. <code>map_file</code>은 파일을 <code>O_RDWR</code>로 열고 크기를 확인한 뒤 읽기·쓰기 매핑을 만들며, 호출하는 쪽이 flags만 바꿔 부릅니다.</p>
+<pre><code>int fd = open(path, O_RDWR);
+...
+char *p = mmap(NULL, *len, PROT_READ | PROT_WRITE, flags, fd, 0);</code></pre>
+<p><code>O_RDWR</code>로 여는 이유는 SHARED+WRITE 매핑에는 쓰기로 연 fd가 필요하기 때문입니다. 그렇지 않으면 <code>EACCES</code>가 납니다(실측). <code>shared_int</code>는 fd -1에 <code>MAP_SHARED | MAP_ANONYMOUS</code>로, 0으로 채워진 <code>int</code> 하나를 만듭니다.</p>
+<pre><code>int *p = mmap(NULL, sizeof(int), PROT_READ | PROT_WRITE,
+              MAP_SHARED | MAP_ANONYMOUS, -1, 0);</code></pre>
+<p><code>file_mode</code>의 핵심 흐름은 다음과 같습니다.</p>
+<pre><code>char *p = map_file(path, shared ? MAP_SHARED : MAP_PRIVATE, &amp;len, &amp;fd);
+
+for (size_t i = 0; i &lt; len &amp;&amp; p[i] != '\n'; i++)   /* 첫 줄 대문자 */
+    p[i] = (char)toupper((unsigned char)p[i]);
+print_line("mapping:", p, len);
+
+if (shared &amp;&amp; msync(p, len, MS_SYNC) &lt; 0) die("msync");
+if (munmap(p, len) &lt; 0) die("munmap");
+
+char buf[256];                                     /* 파일을 다시 읽는다 */
+ssize_t n = pread(fd, buf, sizeof buf, 0);</code></pre>
+<p>첫 줄만 <code>toupper</code>로 바꾸고 매핑 안의 내용을 바로 출력합니다. shared면 <code>MS_SYNC</code>로 기록을 기다린 뒤 해제합니다. 마지막으로 매핑이 아니라 파일을 <code>pread</code>로 다시 읽습니다. 이것이 파일에 실제로 무엇이 남았는지를 보여 주는 진짜 결과입니다.</p>
+
+<h3>mapmode anon: 전역 변수와 공유 정수를 비교한다</h3>
+<p>초기 상태는 <code>global_value = 0</code>, <code>*shared = 0</code>입니다. <code>shared_int()</code>가 <code>MAP_SHARED|MAP_ANONYMOUS</code>로 정수 하나를 만든 뒤 fork합니다. 파일은 사용하지 않습니다.</p>
+<pre><code>int *shared = shared_int();
+pid_t pid = fork();
+if (pid &lt; 0) die("fork");
+if (pid == 0) {                                    /* 자식 */
+    global_value = 42;
+    *shared = 42;
+    printf("child : global=%d shared=%d\n", global_value, *shared);
+    fflush(stdout);
+    _exit(0);
+}
+if (waitpid(pid, NULL, 0) &lt; 0) die("waitpid");
+printf("parent: global=%d shared=%d\n", global_value, *shared);</code></pre>
+<p>자식은 두 곳 모두에 42를 저장하므로 child 출력은 <code>global=42 shared=42</code>가 됩니다. 자식은 <code>fflush</code> 뒤 <code>_exit</code>로 끝납니다(10주차). 부모는 <code>waitpid</code>로 순서를 맞춘 뒤 두 값을 읽고, 출력은 <code>global=0 shared=42</code>입니다. 전역 변수는 독립적이고 <code>shared</code>는 같은 데이터를 봅니다. 주소 공간으로 설명하면, 자식의 전역 변수 쓰기는 COW로 갈라져 사본에 쓰였으므로 부모는 모릅니다. 익명 공유 매핑은 fork 뒤에도 부모와 자식이 같은 공유 대상을 유지하므로, 페이지가 하나이고 부모도 그 값을 봅니다.</p>
+<p>생각해 볼 질문: <code>shared_int()</code>를 fork 뒤에 각자 호출하면 두 프로세스가 같은 공유 정수를 얻을까요?</p>
+
+<h3>mapmode race: 같은 메모리만으로는 부족하다</h3>
+<p><code>./mapmode race 4 1000000</code>은 자식 4개가 각각 공유 카운터를 100만 번 증가시킵니다. 목표 합계 expected는 4000000입니다.</p>
+<pre><code>volatile int *counter = shared_int();
+for (int i = 0; i &lt; nproc; i++) {
+    pid_t pid = fork();
+    if (pid &lt; 0) die("fork");
+    if (pid == 0) {
+        for (long j = 0; j &lt; loops; j++)
+            (*counter)++;                          /* 읽기-더하기-쓰기 */
+        _exit(0);
+    }
+}
+while (wait(NULL) &gt; 0)
+    ;</code></pre>
+<p>핵심은 <code>(*counter)++</code>입니다. 이것은 일반적인 읽기·더하기·쓰기의 세 단계이며 원자적 증가가 아닙니다. 그 사이에 다른 자식이 끼어들 수 있어서, 두 자식이 같은 값을 읽고 같은 다음 값을 덮어쓸 수 있습니다. 그러면 증가 한 번이 사라집니다.</p>
+<p>출력은 <code>expected</code>, <code>actual</code>, <code>lost</code>를 함께 읽습니다. <code>lost</code>는 <code>expected - actual</code>입니다. 실제 손실량은 실행마다 달라질 수 있고, 손실이 안 보인 실행이 있었다고 해서 원자성이 증명되는 것도 아닙니다.</p>
+<p><code>volatile</code>과 <code>wait</code>는 이 경쟁을 해결하지 않습니다. <code>volatile</code>은 매번 메모리에서 읽고 쓰게 할 뿐 원자성을 보장하지 않습니다. <code>wait</code>는 자식의 종료만 기다립니다. 공유 데이터를 갱신하려면 동기화 수단이 별도로 필요합니다. 수업에서는 <code>./mapmode race 1 1000000</code>과 비교합니다.</p>
+
+<h3>mapmode 실행 결과</h3>
+<p><strong>private와 shared — 파일은 누가 바꾸는가.</strong> private에서는 매핑 안만 <code>HELLO MMAP</code>이고, <code>pread</code>와 <code>cat</code>은 <code>hello mmap</code>을 보여 줍니다. 사본에만 썼기 때문입니다. shared에서는 <code>pread</code>와 <code>cat</code> 모두 HELLO입니다. 둘째 줄은 그대로인데, 바꾼 바이트만 반영되기 때문입니다. <code>MAP_SHARED</code>냐 <code>MAP_PRIVATE</code>냐, 플래그 하나의 차이가 결과를 가릅니다.</p>
+<p><strong>anon — 전역 변수는 갈라지고 공유 매핑은 하나.</strong> 자식 안에서는 두 변수 모두 42로 바뀌었습니다. 부모에서는 <code>global=0</code>, <code>shared=42</code>입니다.</p>
+<p><strong>race — 넷이 동시에 쓰면 값이 사라진다.</strong> 자식이 1개면 1000000 그대로 정확합니다. 혼자면 경쟁이 없기 때문입니다. 자식이 4개면 값이 사라집니다. 교안의 실행(CPU 10개)에서는 400만 중 129만~232만으로 기록되어 있고 실행마다 달랐습니다. CPU가 하나뿐인 환경에서는 손실이 거의 없을 수 있습니다. 동기화는 13–14주차에 다룹니다.</p>
+
+<h3>2부 정리: 상황별 플래그 고르기</h3>
+<table>
+<thead><tr><th>상황</th><th>조합</th><th>수정이 보이는 곳</th><th>오늘 예제</th></tr></thead>
+<tbody>
+<tr><td>파일 읽기만</td><td><code>PROT_READ</code> + <code>MAP_PRIVATE</code></td><td>(수정 없음)</td><td>mapcat · countnl</td></tr>
+<tr><td>파일을 고쳐 저장</td><td><code>PROT_READ|WRITE</code> + <code>MAP_SHARED</code>, fd는 <code>O_RDWR</code></td><td>파일 · 같은 파일을 매핑한 모든 프로세스</td><td>mapmode shared</td></tr>
+<tr><td>고치되 원본 보존</td><td><code>PROT_READ|WRITE</code> + <code>MAP_PRIVATE</code></td><td>내 사본만(COW)</td><td>mapmode private</td></tr>
+<tr><td>부모 · 자식 공유</td><td><code>MAP_SHARED|MAP_ANONYMOUS</code>, fd -1, fork 전에 매핑</td><td>fork로 이어진 프로세스</td><td>mapmode anon</td></tr>
+<tr><td>큰 임시 메모리</td><td><code>MAP_PRIVATE|MAP_ANONYMOUS</code></td><td>나만</td><td>malloc</td></tr>
+</tbody>
+</table>
+<p>공유했다면 동기화가 필요합니다. race에서 400만 번의 증가 중 많은 부분이 사라진 것이 그 증거입니다. 관계없는 프로세스와의 공유(<code>shm_open</code>)와 동기화는 13–14주차에 다룹니다.</p>
+
+<h2>3부 활용 · 성능 · 한계</h2>
+<p>매핑한 페이지가 실제로 언제 올라오는지(page fault)와 그 비용을 재 보고, <code>mmap</code>이 맞는 곳과 맞지 않는 곳을 고릅니다.</p>
+
+<h3>demand paging: 닿을 때 올라온다</h3>
+<ol>
+<li><code>mmap(…)</code> — VMA에 범위와 권한을 등록합니다. 페이지 연결은 지연될 수 있습니다.</li>
+<li><code>c = p[i]</code> — 처음 닿는 페이지에 접근합니다.</li>
+<li>page fault — CPU가 커널로 넘어갑니다.</li>
+<li>커널이 연결 — 캐시에 있으면 연결만 하고, 없으면 디스크에서 읽고 연결합니다.</li>
+<li>다시 실행 — 같은 명령을 다시 실행합니다. 이후에도 페이지 회수나 COW 등으로 다시 fault가 날 수 있습니다.</li>
+</ol>
+<p><code>mmap</code>은 보통 범위만 등록하고 페이지 준비는 미룹니다(선행 적재 옵션은 별도입니다). 그래서 접근이 곧 읽기가 됩니다. 프로그램은 이 과정을 모릅니다. fault는 투명하게 처리되며, 그 횟수는 <code>getrusage</code>의 <code>ru_minflt</code>·<code>ru_majflt</code>로 셉니다. 2부의 copy-on-write도 같은 page fault 장치를 씁니다.</p>
+
+<h3>minor fault와 major fault</h3>
+<p><strong>minor fault</strong>는 처리에 저장장치 I/O가 필요 없는 fault입니다. 연결, 페이지 할당, COW 등을 처리하며 비용은 작업에 따라 다릅니다. 파일 캐시 페이지를 연결하는 경우, 익명 페이지의 첫 쓰기, PRIVATE 매핑의 COW가 그 예입니다.</p>
+<p><strong>major fault</strong>는 페이지가 캐시에 없는 경우입니다. 디스크에서 읽어 올 때까지 기다려야 하므로 느립니다. 부팅 뒤 처음 여는 큰 파일(cold)이나 스왑으로 나간 페이지가 그 예입니다.</p>
+<p>커널에는 미리 읽기(readahead)가 있습니다. 순차 접근을 보면 다음 페이지들을 미리 캐시에 올립니다. 그래서 순차로 훑으면 major는 드물고 대부분 minor가 됩니다. 3부의 실측에서도 캐시를 비운 직후 247 MB를 <code>mmap</code>으로 훑었는데 <code>majflt</code>는 1이었습니다.</p>
+
+<h3>페이지 캐시: cold와 warm</h3>
+<p>첫 실행(cold)에서는 디스크에서 읽어 페이지 캐시를 채워야 하므로 디스크 읽기를 기다리게 되어 느립니다. 다시 실행(warm)하면 페이지 캐시에 이미 있으므로 디스크에 가지 않고 메모리에서 바로 읽어 빠릅니다. 파일 데이터는 프로세스가 끝나도 페이지 캐시에 남기 때문입니다.</p>
+<pre><code>$ ./countnl drop big.txt          # 이 파일의 캐시를 비운다
+$ ./countnl read big.txt          # cold
+$ ./countnl read big.txt          # warm</code></pre>
+<p>따라서 재기 전에 조건을 맞춰야 합니다. cold끼리, warm끼리 비교합니다. 섞으면 결론이 뒤집힙니다. <code>countnl drop</code>은 <code>posix_fadvise</code>의 <code>POSIX_FADV_DONTNEED</code>로 그 파일의 캐시만 비우며, root 없이 가능합니다. 교안의 컨테이너에서는 overlayfs 위 파일의 캐시가 비워지지 않아 실습 폴더를 ext4 볼륨에 두었습니다.</p>
+
+<h3>기존 예제로 OS의 세 층을 관찰한다</h3>
+<ul>
+<li><strong>maps — 등록된 가상 주소 범위.</strong> <code>./mapcat -p hello.txt</code>를 실행해 PID를 얻고, 다른 터미널에서 <code>/proc/PID/maps</code>의 파일 경로와 권한을 찾습니다.</li>
+<li><strong>smaps — 실제 상주한 페이지.</strong> <code>/proc/PID/smaps</code>에서 같은 매핑의 <code>Size</code>·<code>Rss</code>·<code>Pss</code>·<code>Private_Dirty</code>를 읽습니다. 전체 파일의 합계와 혼동하지 않습니다.</li>
+<li><strong>countnl — 접근하면서 발생한 fault.</strong> <code>read</code>·<code>mmap</code>·<code>mmap seq</code> 결과의 <code>minflt</code>와 <code>majflt</code>를 비교합니다. 캐시가 따뜻해도 페이지 연결을 위한 minor fault는 생길 수 있습니다.</li>
+</ul>
+<p>관찰 시점에 주의합니다. <code>mapcat -p</code>는 출력한 뒤에 멈추므로, 그때는 이미 파일을 읽은 상태입니다. 첫 접근 전후를 비교하려면 대기 지점을 <code>mmap</code> 직후와 읽기 직후에 각각 두어야 합니다. 이 항목은 관찰 절차와 예상 해석이며, 권한이 있는 동일한 Linux 환경에서 비교합니다.</p>
+
+<h3>madvise: 접근 패턴을 커널에 알린다</h3>
+<table>
+<thead><tr><th>조언</th><th>뜻</th><th>커널의 반응</th></tr></thead>
+<tbody>
+<tr><td><code>MADV_NORMAL</code></td><td>특별한 패턴 없음(기본)</td><td>보통 크기로 미리 읽기</td></tr>
+<tr><td><code>MADV_SEQUENTIAL</code></td><td>앞에서부터 차례로 읽는다</td><td>미리 읽기를 늘리고, 지나간 페이지는 빨리 놓아 준다</td></tr>
+<tr><td><code>MADV_RANDOM</code></td><td>여기저기 띄엄띄엄 읽는다</td><td>미리 읽기를 줄인다(낭비 방지)</td></tr>
+<tr><td><code>MADV_WILLNEED</code></td><td>곧 이 범위를 쓴다</td><td>지금 미리 읽어 둔다</td></tr>
+<tr><td><code>MADV_DONTNEED</code></td><td>당분간 안 쓴다</td><td>페이지를 놓는다 — 다음 접근 때 파일에서 다시 읽는다(익명이면 0)</td></tr>
+</tbody>
+</table>
+<p>조언은 힌트일 뿐이어서 결과가 크게 바뀌지 않을 수도 있습니다. 넣기 전과 후를 재서 확인해야 합니다. fd 기반 I/O에서는 <code>posix_fadvise</code>가 같은 역할을 합니다. countnl은 <code>seq</code> 인자를 주면 <code>MADV_SEQUENTIAL</code>을 줍니다.</p>
+
+<h3>실행 파일과 libc도 매핑이다</h3>
+<p>커널(<code>execve</code>)이 실행 파일을, 동적 링커(<code>ld.so</code>)가 공유 라이브러리를 <code>mmap</code>으로 붙입니다. 다음은 aarch64 컨테이너에서 본 실측의 일부입니다.</p>
+<pre><code>$ cat /proc/self/maps        # 일부
+aaaab7b00000-aaaab7b07000 r-xp 00000000 00:37 82233   /usr/bin/cat
+aaaab7b1f000-aaaab7b20000 r--p 0000f000 00:37 82233   /usr/bin/cat
+aaaab7b20000-aaaab7b21000 rw-p 00010000 00:37 82233   /usr/bin/cat
+ffffa4250000-ffffa43ea000 r-xp 00000000 00:37 82796   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffffa43ea000-ffffa43fd000 ---p 0019a000 00:37 82796   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffffa43fd000-ffffa4400000 r--p 0019d000 00:37 82796   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffffa4400000-ffffa4402000 rw-p 001a0000 00:37 82796   /usr/lib/aarch64-linux-gnu/libc.so.6</code></pre>
+<table>
+<thead><tr><th>권한</th><th>무엇</th><th>어떤 mmap인가</th></tr></thead>
+<tbody>
+<tr><td><code>r-xp</code></td><td>기계어 코드</td><td><code>PROT_READ|EXEC</code> · PRIVATE — 모든 프로세스가 같은 페이지를 공유</td></tr>
+<tr><td><code>r--p</code></td><td>읽기 전용 데이터 · 재배치 뒤 보호</td><td><code>PROT_READ</code> · <code>MAP_PRIVATE</code></td></tr>
+<tr><td><code>rw-p</code></td><td>전역 변수(data)</td><td><code>PROT_READ|WRITE</code> · PRIVATE — 쓰면 COW, 파일은 그대로</td></tr>
+<tr><td><code>---p</code></td><td>가드 구간</td><td><code>PROT_NONE</code> — 닿으면 <code>SIGSEGV</code></td></tr>
+</tbody>
+</table>
+
+<h3>mmap이 맞는 경우, 맞지 않는 경우</h3>
+<p><strong>맞는 경우</strong></p>
+<ul>
+<li>큰 파일을 여기저기 읽는 임의 접근. <code>lseek</code> + <code>read</code>를 반복하는 대신 <code>p[off]</code>로 접근합니다.</li>
+<li>같은 파일을 여러 프로세스가 읽는 경우. 페이지 캐시 한 벌을 공유합니다.</li>
+<li>파일을 자료구조처럼 다루는 경우. 구조체 배열이나 인덱스 파일이 그 예입니다.</li>
+<li>fork한 프로세스끼리 메모리를 나누는 경우.</li>
+</ul>
+<p><strong>맞지 않는 경우</strong></p>
+<ul>
+<li>작은 파일. 매핑과 fault 비용이 복사보다 큽니다.</li>
+<li>파이프 · 소켓 · 터미널. 매핑할 수 없어 <code>ENODEV</code>가 납니다.</li>
+<li>다른 프로세스가 크기를 바꾸는 파일. 줄어들면 <code>SIGBUS</code>입니다.</li>
+<li>한 번 처음부터 끝까지 훑기. <code>read</code>와 비슷합니다.</li>
+</ul>
+
+<h3>예제 ③ countnl: 무엇을 같게 하고 비교하는가</h3>
+<p><a href="#ex=countnl">countnl</a>은 같은 파일을 <code>read</code>와 <code>mmap</code>으로 읽고 비용을 비교합니다. 같은 개행 수를 세어 비교 조건을 맞추고, 시간·minor fault·major fault의 의미를 해석하며, 캐시 상태를 구분해 측정하고 성능 결론의 범위를 정하는 것이 목표입니다. 사용법은 <code>./countnl read|mmap FILE [seq]</code>와 <code>./countnl drop FILE</code>입니다.</p>
+<p>같게 하는 것은 파일과 개행 세기 함수입니다. 두 방식 모두 같은 <code>count_buf</code>로 개행 문자 <code>\n</code>의 수를 셉니다. 세는 것은 개행이므로, 마지막 줄에 개행이 없으면 줄 수와 다를 수 있습니다. 바꾸는 것은 데이터가 들어오는 경로입니다. <code>read</code> 방식은 64 KiB 버퍼를 반복해서 사용하고, <code>mmap</code> 방식은 파일 전체를 매핑하고 매핑 범위에서 개행을 찾습니다.</p>
+<p>작은 입력으로 결과부터 확인합니다.</p>
+<pre><code>printf 'a\nb\nlast' &gt; tiny.txt
+./countnl read tiny.txt
+./countnl mmap tiny.txt</code></pre>
+<p>두 방식 모두 <code>lines=2</code>가 나와야 합니다. 같은 답이 나오는지 먼저 본 뒤 큰 파일에서 시간과 fault를 비교합니다. <code>tiny.txt</code>는 성능 결론을 내릴 입력이 아닙니다.</p>
+
+<h3>countnl의 흐름과 코드</h3>
+<p>흐름은 <code>open</code>·<code>fstat</code> → 모드 분기(<code>drop</code>이면 <code>posix_fadvise(DONTNEED)</code> 뒤 끝) → 측정 시작(<code>getrusage</code>, <code>clock_gettime</code>) → <code>count_read</code> 또는 <code>count_mmap</code> → 측정 끝(ms · minflt · majflt 출력)입니다. <code>count_buf</code>는 <code>memchr</code>로 <code>\n</code>을 셉니다. 세는 코드는 하나이고, 바뀌는 것은 "데이터가 버퍼로 복사되어 오느냐, 매핑으로 연결되느냐"뿐입니다. 그래서 시간과 fault의 차이는 데이터 경로의 차이로 읽을 수 있습니다.</p>
+<pre><code>static long count_read(int fd)
+{
+    static char buf[BUFSZ];
+    long c = 0;
+    ssize_t n;
+    while ((n = read(fd, buf, sizeof buf)) &gt; 0)
+        c += count_buf(buf, (size_t)n);
+    if (n &lt; 0) die("read");
+    return c;
+}
+
+static long count_mmap(int fd, size_t len, int advice)
+{
+    if (len == 0) return 0;
+    char *p = mmap(NULL, len, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (p == MAP_FAILED) die("mmap");
+    if (advice != MADV_NORMAL &amp;&amp; madvise(p, len, advice) &lt; 0) die("madvise");
+    long c = count_buf(p, len);
+    munmap(p, len);
+    return c;
+}</code></pre>
+<p><code>read</code> 방식은 64 KiB 버퍼 하나를 재사용하며 <code>read</code>마다 복사가 일어납니다. <code>mmap</code> 방식은 파일 전체를 한 번 매핑하고 같은 <code>count_buf</code>로 셉니다. <code>seq</code>를 주면 <code>madvise</code>로 <code>MADV_SEQUENTIAL</code> 힌트를 줍니다.</p>
+<p>측정 도구는 둘입니다. 하나는 <code>CLOCK_MONOTONIC</code>으로, 시계가 바뀌어도 거꾸로 가지 않는 경과 시간입니다. 다른 하나는 <code>getrusage(RUSAGE_SELF)</code>의 <code>ru_minflt</code>·<code>ru_majflt</code> 증가분입니다. 세기 전후에 각각 값을 얻어 차이를 출력합니다.</p>
+<pre><code>printf("%-4s%-4s lines=%ld  %8.1f ms  minflt=%ld  majflt=%ld\n",
+       mode, tag, lines, t1 - t0,
+       r1.ru_minflt - r0.ru_minflt, r1.ru_majflt - r0.ru_majflt);</code></pre>
+
+<h3>countnl 실행 결과: read와 mmap, 캐시를 비운 직후와 다시</h3>
+<ul>
+<li><strong>시간은 비슷하다.</strong> 다시 실행(warm)했을 때 <code>read</code>는 272 ms, <code>mmap</code>은 267 ms였습니다. 한 번 훑기에는 <code>mmap</code>이 특별히 빠르지 않습니다.</li>
+<li><strong>fault는 19 대 533.</strong> <code>read</code>는 버퍼 한 개만 쓰기 때문입니다. <code>mmap</code>은 63,206페이지를 533번의 fault로 연결했습니다.</li>
+<li><strong>major는 1번.</strong> 캐시를 비운 직후에도 <code>majflt=1</code>이었습니다. 나머지는 미리 읽기 덕분에 minor가 되었습니다.</li>
+</ul>
+<p>이 측정은 ext4 볼륨에 둔 실습 폴더에서 한 것이며, Mac 호스트 캐시 때문에 cold(360 ms)와 warm(272 ms)의 차이가 실제 디스크보다 작게 나왔습니다.</p>
+
+<h3>countnl의 숫자를 읽고 결론을 제한한다</h3>
+<ul>
+<li><strong><code>lines</code> — 먼저 두 방식의 결과가 같은지 본다.</strong> 개행 수가 다르면 시간 비교를 중단하고 입력 파일과 실행 조건을 확인합니다. 출력된 <code>lines</code>는 바이트 수가 아닙니다.</li>
+<li><strong><code>ms</code> — 측정 구간의 경과 시간.</strong> 측정은 <code>open</code>·<code>fstat</code> 뒤에 시작합니다. <code>mmap</code> 방식은 매핑·탐색·해제를, <code>read</code> 방식은 읽기 반복·탐색을 포함합니다.</li>
+<li><strong><code>minflt</code>·<code>majflt</code> — 측정 전후의 누적값 차이.</strong> minor는 I/O 없이 해결한 fault, major는 I/O가 필요한 fault입니다. fault 수는 바이트 수나 디스크 읽기 횟수가 아닙니다.</li>
+<li><strong>cold·warm·seq — 조건을 맞춰 비교한다.</strong> <code>drop</code>은 캐시 제거 요청이며 완전한 cold를 보장하지 않습니다. <code>seq</code>는 힌트입니다. warm끼리 비교하고 여러 번 측정합니다.</li>
+</ul>
+<p>실행 화면의 시간은 그 환경의 측정값입니다. <code>mmap</code>이 항상 빠르다는 결론으로 일반화하지 않습니다.</p>
+
+<h2>실습 과제와 다음 주제</h2>
+
+<h3>실습 과제: 세 예제를 넓힌다</h3>
+<ol>
+<li><strong>mapcat 범위 출력</strong> — <code>./mapcat FILE OFFSET LEN</code>. <code>base</code>를 OFFSET을 페이지 경계로 내린 값(<code>off &amp; ~(pagesz - 1)</code>)으로 잡고, <code>mmap(…, base)</code> 뒤 <code>p + (OFFSET - base)</code>부터 출력합니다. <code>OFFSET+LEN</code>이 파일 크기보다 크면 거절합니다.</li>
+<li><strong>mapmode struct 모드</strong> — <code>./mapmode struct</code>. 다음 구조체를 공유 매핑에 두고, 자식이 채운 뒤 <code>_exit</code>, 부모가 <code>wait</code> 뒤 출력합니다. 크기는 <code>sizeof</code>로 정합니다.
+<pre><code>struct msg {
+    int count;
+    char text[32];
+};</code></pre></li>
+<li><strong>countnl 크기별 표</strong> — 1 MB · 50 MB · 200 MB 파일 각각에서 drop → read → read, drop → mmap → mmap을 실행해 시간 · minflt · majflt 표를 만들고, 어느 크기부터 어떤 상태에서 차이가 나는지 결론을 한 줄로 씁니다.</li>
+</ol>
+<p>제출물은 소스, Makefile, 실행 기록 <code>lab.txt</code>이며, 과제마다 "관찰한 것 한 줄"을 적습니다.</p>
+
+<h3>IPC 지도에서 mmap의 자리</h3>
+<ul>
+<li><strong>9주차 시그널</strong> — 사건이 있었다는 것만 알립니다(데이터 없음).</li>
+<li><strong>11주차 mmap</strong> — 같은 메모리를 봅니다. 크고 빠르지만 동기화는 따로 해야 합니다.</li>
+<li><strong>12주차 파이프</strong> — 바이트가 흐릅니다. 순서와 대기를 커널이 맡습니다.</li>
+<li><strong>13–14주차 IPC</strong> — 메시지 큐, 세마포어, <code>shm_open</code>(이름 있는 공유).</li>
+</ul>
+<p>오늘의 race가 보여 준 것처럼 공유 메모리에는 "누가 언제 쓰나"를 정하는 장치가 없으며, 이것이 13–14주차의 세마포어로 이어집니다. IPC를 고르는 기준은 관계(부모·자식인가), 데이터량, 동기화, 수명(누가 언제 지우나)이며, 13–14주차에 완성합니다. 다음 주(12주차)에는 <code>pipe</code>와 <code>dup2</code>로, 10주차 미니 셸의 다음 단계인 <code>ls | wc</code>를 다룹니다.</p>
+
+<h2>정리</h2>
+<ul>
+<li><code>mmap</code>은 파일(또는 0으로 채운 익명 메모리)의 한 구간을 주소 공간에 붙입니다. 단위는 페이지이고, 실패는 <code>MAP_FAILED</code>, 길이 0은 <code>EINVAL</code>, 파일 끝 다음 페이지는 <code>SIGBUS</code>입니다.</li>
+<li><code>MAP_SHARED</code>는 수정이 페이지 캐시를 거쳐 파일과 다른 프로세스로 가고, <code>MAP_PRIVATE</code>는 쓰는 순간 복사(COW)되어 나만 봅니다.</li>
+<li><code>MAP_SHARED|MAP_ANONYMOUS</code>를 fork 전에 만들면 부모와 자식이 같은 메모리를 봅니다. 그리고 동시에 쓰면 값이 사라집니다.</li>
+<li>커널은 VMA에 정책을 등록하고 page fault에서 페이지를 준비합니다. CPU는 페이지 테이블로 주소를 변환합니다. minor fault는 I/O 없이 해결되고, major fault는 I/O가 필요합니다.</li>
+<li><code>mmap</code>이 항상 빠르지는 않습니다. 한 번 순차로 훑는 일은 <code>read</code>와 비슷했습니다. 재서 고릅니다.</li>
+</ul>
+    </article>
+  </div>
+  <div id="code-modal" hidden>
+    <div class="code-win" role="dialog" aria-modal="true" aria-label="소스 뷰어">
+      <div class="term-bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span id="code-title">src/</span>
+        <span id="code-meta"></span>
+        <button id="code-close" class="ghost-btn" type="button" aria-label="닫기">✕ 닫기</button>
+      </div>
+      <div class="code-main">
+        <div id="code-scroll"><pre id="code-body"></pre></div>
+        <aside id="sym-panel" hidden>
+          <header><b id="sym-name"></b><button id="sym-close" class="ghost-btn" type="button" aria-label="닫기">✕</button></header>
+          <div id="sym-body"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  <script src="../js/lab.js"></script>
+  <script src="../js/codeview.js"></script>
+</body>
+</html>

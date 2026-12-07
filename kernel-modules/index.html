@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="ko" data-lang="ko" data-langs="ko" data-lang-key="linux-kernel-lab-lang" data-title-en="커널 모듈 실습 — insmod · proc · sys · dev · Linux Lab" data-title-ko="커널 모듈 실습 — insmod · proc · sys · dev · Linux Lab">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>커널 모듈 실습 — insmod · proc · sys · dev · Linux Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23306998'/%3E%3Ctext x='5' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%23ffd43b'%3E%3E_%3C/text%3E%3C/svg%3E">
+  <script src="../js/lang.js"></script>
+  <link rel="stylesheet" href="../css/style.css">
+<style>:root{--logo-bg: #1f2a36; --logo-fg: #ffc53d; --accent: #34527b; --accent-strong: #263e5c; --accent-soft: #e6edf5; --accent-text: #ffffff; --mark: #ffc53d;}@media (prefers-color-scheme: dark){:root{--accent: #8fb0dc; --accent-strong: #b0cbea; --accent-soft: #1c2735; --accent-text: #0d1520;}}</style>
+  <link rel="stylesheet" href="../vendor/xterm/xterm.css">
+  <script src="../vendor/xterm/xterm.js"></script>
+  <script src="../build/libv86.js"></script>
+  <script src="../js/vm.js"></script>
+</head>
+<body data-root="../" data-site="{&quot;sourceRoot&quot;:&quot;src&quot;,&quot;langs&quot;:[&quot;ko&quot;]}" data-vm="{&quot;memoryMb&quot;:256,&quot;vgaMemoryMb&quot;:2,&quot;display&quot;:&quot;serial&quot;,&quot;kernel&quot;:&quot;images/bzImage&quot;,&quot;initrd&quot;:&quot;images/rootfs.cpio.gz&quot;,&quot;cmdline&quot;:&quot;console=ttyS0 rdinit=/init&quot;,&quot;dirArg&quot;:&quot;loglevel=4 lab.dir={dir}&quot;,&quot;home&quot;:&quot;/root&quot;,&quot;cd&quot;:&quot;cd ~/{dir}&quot;,&quot;filesystem&quot;:{&quot;basefs&quot;:&quot;images/9p/fs.json&quot;,&quot;baseurl&quot;:&quot;images/9p/base/&quot;},&quot;liveSource&quot;:false,&quot;ready&quot;:&quot;Lab -- &quot;,&quot;prompt&quot;:&quot;(?:student@lab|kernel-lab):[^\\n]*[$#] $&quot;,&quot;bootSeconds&quot;:&quot;10–30&quot;,&quot;term&quot;:{&quot;cols&quot;:100,&quot;rows&quot;:30},&quot;termBar&quot;:&quot;kernel-lab (root) · Linux 6.12.40-kernellab · v86&quot;,&quot;dir&quot;:&quot;&quot;}">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html"><span class="logo" aria-hidden="true">&gt;_</span><span>Linux Lab</span></a>
+      <details class="toc">
+        <summary><span class="toc-num">01</span>커널 모듈 실습 — insmod · proc · sys · dev<span class="toc-caret" aria-hidden="true">▾</span></summary>
+        <ol class="toc-menu">
+          <li><a href="../kernel-modules/index.html" aria-current="page"><span class="toc-num">01</span>커널 모듈 실습 — insmod · proc · sys · dev</a></li>
+          <li><a href="../start/index.html"><span class="toc-num">02</span>2주차 · 프로그램을 실행하고 관찰하기</a></li>
+          <li><a href="../file-io/index.html"><span class="toc-num">03</span>3주차 · 파일 입출력 — open · read · write · lseek</a></li>
+          <li><a href="../filesystem/index.html"><span class="toc-num">04</span>4주차 · 리눅스 파일 시스템 — 디렉터리와 파일 속성</a></li>
+          <li><a href="../system/index.html"><span class="toc-num">05</span>5주차 · 시스템 정보 · 자원 한계 · 시간</a></li>
+          <li><a href="../process-id/index.html"><span class="toc-num">06</span>6주차 · 프로세스의 정체성 — 인자 · 환경 · 작업 디렉터리</a></li>
+          <li><a href="../process/index.html"><span class="toc-num">07</span>7주차 · 프로세스의 내부 — 주소 공간 · 상태 · 자원</a></li>
+          <li><a href="../signals/index.html"><span class="toc-num">08</span>9주차 · 시그널 — 처리 · 블록 · 전달</a></li>
+          <li><a href="../fork-exec/index.html"><span class="toc-num">09</span>10주차 · 프로세스 생성과 실행 — fork · exec · wait</a></li>
+          <li><a href="../mmap/index.html"><span class="toc-num">10</span>11주차 · 메모리 매핑 — mmap</a></li>
+          <li><a href="../pipes/index.html"><span class="toc-num">11</span>12주차 · 파이프 — pipe · dup2 · FIFO</a></li>
+          <li><a href="../ipc/index.html"><span class="toc-num">12</span>13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화</a></li>
+          <li><a href="../sockets/index.html"><span class="toc-num">13</span>14주차 · 소켓 — 유닉스 도메인에서 TCP까지</a></li>
+
+        </ol>
+      </details>
+      <details class="toc src-toc" id="srctoc">
+        <summary>커널 소스<span class="toc-caret" aria-hidden="true">▾</span></summary>
+        <div class="toc-menu src-menu">
+          <input id="src-search" type="search" placeholder="심볼·파일 검색 (예: do_fork, fork.c)" autocomplete="off" spellcheck="false" aria-label="소스 검색">
+          <ol id="src-menu"></ol>
+        </div>
+      </details>
+      <nav class="chapnav" aria-label="장 바로가기">
+        <a href="../kernel-modules/index.html" aria-current="page" title="커널 모듈 실습 — insmod · proc · sys · dev">커널 모듈</a>
+        <a href="../start/index.html" title="2주차 · 프로그램을 실행하고 관찰하기">시작</a>
+        <a href="../file-io/index.html" title="3주차 · 파일 입출력 — open · read · write · lseek">파일 I/O</a>
+        <a href="../filesystem/index.html" title="4주차 · 리눅스 파일 시스템 — 디렉터리와 파일 속성">파일 시스템</a>
+        <a href="../system/index.html" title="5주차 · 시스템 정보 · 자원 한계 · 시간">시스템</a>
+        <a href="../process-id/index.html" title="6주차 · 프로세스의 정체성 — 인자 · 환경 · 작업 디렉터리">프로세스 ID</a>
+        <a href="../process/index.html" title="7주차 · 프로세스의 내부 — 주소 공간 · 상태 · 자원">프로세스</a>
+        <a href="../signals/index.html" title="9주차 · 시그널 — 처리 · 블록 · 전달">시그널</a>
+        <a href="../fork-exec/index.html" title="10주차 · 프로세스 생성과 실행 — fork · exec · wait">fork·exec</a>
+        <a href="../mmap/index.html" title="11주차 · 메모리 매핑 — mmap">mmap</a>
+        <a href="../pipes/index.html" title="12주차 · 파이프 — pipe · dup2 · FIFO">파이프</a>
+        <a href="../ipc/index.html" title="13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화">IPC</a>
+        <a href="../sockets/index.html" title="14주차 · 소켓 — 유닉스 도메인에서 TCP까지">소켓</a>
+      </nav>
+
+    </div>
+  </div>
+  <div class="page">
+  <header class="page-head">
+    <div class="page-head-top">
+      <span class="eyebrow">01장 · 예제 4개</span>
+      <nav class="pager" aria-label="Previous and next chapter / 이전·다음 장"><span></span><a class="next" href="../start/index.html" title="2주차 · 프로그램을 실행하고 관찰하기">02 시작 →</a></nav>
+    </div>
+    <h1>커널 모듈 실습 — insmod · proc · sys · dev</h1>
+    <div class="lead"><p>root 셸에서 모듈 네 개(Hello, procfs, sysfs, 문자 디바이스)를 미리 빌드된 .ko로 로드·제거하며, 커널이 모듈을 어떻게 붙이고 /proc·/sys·/dev가 어떤 경로로 모듈 코드를 부르는지 6.12.40 소스에서 확인합니다. 모듈은 /root/*.ko, 소스는 /root/src에 있습니다. <span class="muted">·</span> <a href="#analysis-kernel-modules">소스 분석 ↓</a></p></div>
+  </header>
+  <main>
+    <section class="machine">
+      <div class="toolbar">
+        <button id="reset" type="button">재부팅</button>
+        <label class="upload">파일 올리기<input id="upload" type="file" multiple hidden></label>
+        <form id="download-form" class="download">
+          <input id="download-name" type="text" placeholder="/mnt/host/file name" aria-label="File to download (in /mnt/host)" spellcheck="false" autocomplete="off">
+          <button type="submit">받기</button>
+        </form>
+        <span id="status" role="status">준비 중…</span>
+      </div>
+      <div class="term-window">
+        <div class="term-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span>kernel-lab (root) · Linux 6.12.40-kernellab · v86</span></div>
+        <div class="terminal-wrap"><div id="terminal"></div></div>
+      </div>
+      <div class="hint">예제는 <code>~/&lt;수업&gt;/</code>에 소스와 실행 파일로 들어 있고, 고치면 <code>gcc</code>·<code>make</code>로 다시 빌드할 수 있습니다(처음 컴파일할 때 컴파일러를 내려받아 잠시 걸립니다). 편집기는 <code>vi</code>이고, 시스템 콜은 <code>strace</code>로 직접 확인할 수 있습니다. 파일 올리기·받기는 <code>/mnt/host</code>를 거칩니다. 새로고침하거나 재부팅하면 처음 상태로 돌아갑니다.</div>
+      <div class="hint">예제 코드는 모두 가상 머신의 홈 디렉터리에 있습니다. 이 페이지의 예제는 모두 한 가상 머신에서 실행합니다. 다른 예제를 고르면 같은 머신에서 그 디렉터리로 이동하며, 고친 파일은 그대로 남습니다 (처음 상태로 돌리려면 재부팅).</div>
+    </section>
+    <aside class="guide">
+      <nav class="ex-picker" aria-label="Examples / 예제">
+        <h2>예제</h2>
+      <div class="ex-group">
+        <div class="ex-buttons">
+          <button type="button" data-pick="hello_module" aria-pressed="true">hello_module</button>
+          <button type="button" data-pick="procfs" aria-pressed="false">procfs</button>
+          <button type="button" data-pick="sysfs" aria-pressed="false">sysfs</button>
+          <button type="button" data-pick="chardev" aria-pressed="false">chardev</button>
+        </div>
+      </div>
+      </nav>
+      <section class="ex-panel" data-ex="hello_module" data-dir="">
+        <h2>hello_module</h2>
+        <p>모듈을 로드·제거하고 커널 로그에서 init/exit 메시지를 확인합니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="uname -a" title="Run in the terminal / 터미널에서 실행" aria-label="Run: uname -a">▶</button><code>uname -a</code></div>
+          <p>32비트 x86 실습 커널(6.12.40-kernellab)인지 확인</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="insmod hello.ko" title="Run in the terminal / 터미널에서 실행" aria-label="Run: insmod hello.ko">▶</button><code>insmod hello.ko</code></div>
+          <p>hello_init() 실행 — Hello from Linux Kernel!</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="lsmod" title="Run in the terminal / 터미널에서 실행" aria-label="Run: lsmod">▶</button><code>lsmod</code></div>
+          <p>로드된 모듈 목록에 hello가 보입니다</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="rmmod hello" title="Run in the terminal / 터미널에서 실행" aria-label="Run: rmmod hello">▶</button><code>rmmod hello</code></div>
+          <p>hello_exit() 실행 — Goodbye from Linux Kernel!</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="dmesg | tail -n 5" title="Run in the terminal / 터미널에서 실행" aria-label="Run: dmesg | tail -n 5">▶</button><code>dmesg | tail -n 5</code></div>
+          <p>커널 로그 버퍼에서 두 메시지를 다시 확인</p>
+        </li>
+      </ol>
+      </section>
+      <section class="ex-panel" data-ex="procfs" data-dir="" hidden>
+        <h2>procfs</h2>
+        <p>/proc/kernellab 항목을 만들고 읽을 때마다 커널 함수가 호출되는 것을 봅니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="insmod proc_demo.ko" title="Run in the terminal / 터미널에서 실행" aria-label="Run: insmod proc_demo.ko">▶</button><code>insmod proc_demo.ko</code></div>
+          <p>/proc/kernellab 생성</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="cat /proc/kernellab" title="Run in the terminal / 터미널에서 실행" aria-label="Run: cat /proc/kernellab">▶</button><code>cat /proc/kernellab</code></div>
+          <p>읽을 때마다 kernellab_show()가 실행됩니다</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="cat /proc/kernellab" title="Run in the terminal / 터미널에서 실행" aria-label="Run: cat /proc/kernellab">▶</button><code>cat /proc/kernellab</code></div>
+          <p>read_count가 1 증가</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="ls -l /proc/kernellab" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ls -l /proc/kernellab">▶</button><code>ls -l /proc/kernellab</code></div>
+          <p>proc_create_single에 준 0444: 누구나 읽고 쓸 수는 없다</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="rmmod proc_demo" title="Run in the terminal / 터미널에서 실행" aria-label="Run: rmmod proc_demo">▶</button><code>rmmod proc_demo</code></div>
+          <p>항목 제거</p>
+        </li>
+      </ol>
+      </section>
+      <section class="ex-panel" data-ex="sysfs" data-dir="" hidden>
+        <h2>sysfs</h2>
+        <p>kobject와 속성 파일로 커널 변수 하나를 사용자 공간에 노출합니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="insmod sysfs_demo.ko" title="Run in the terminal / 터미널에서 실행" aria-label="Run: insmod sysfs_demo.ko">▶</button><code>insmod sysfs_demo.ko</code></div>
+          <p>/sys/kernel/kernellab/value 생성</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="cat /sys/kernel/kernellab/value" title="Run in the terminal / 터미널에서 실행" aria-label="Run: cat /sys/kernel/kernellab/value">▶</button><code>cat /sys/kernel/kernellab/value</code></div>
+          <p>value_show() — 초기값 0</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="echo 42 &gt; /sys/kernel/kernellab/value" title="Run in the terminal / 터미널에서 실행" aria-label="Run: echo 42 &gt; /sys/kernel/kernellab/value">▶</button><code>echo 42 &gt; /sys/kernel/kernellab/value</code></div>
+          <p>value_store()가 값을 바꿉니다</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="cat /sys/kernel/kernellab/value" title="Run in the terminal / 터미널에서 실행" aria-label="Run: cat /sys/kernel/kernellab/value">▶</button><code>cat /sys/kernel/kernellab/value</code></div>
+          <p>42</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="ls -l /sys/kernel/kernellab/" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ls -l /sys/kernel/kernellab/">▶</button><code>ls -l /sys/kernel/kernellab/</code></div>
+          <p>__ATTR_RW(value)는 0644 속성 파일을 만든다</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="rmmod sysfs_demo" title="Run in the terminal / 터미널에서 실행" aria-label="Run: rmmod sysfs_demo">▶</button><code>rmmod sysfs_demo</code></div>
+          <p>kobject 제거</p>
+        </li>
+      </ol>
+      </section>
+      <section class="ex-panel" data-ex="chardev" data-dir="" hidden>
+        <h2>chardev</h2>
+        <p>문자 디바이스를 등록하고 /dev/kernellab에 쓴 내용을 다시 읽습니다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="insmod chardev_demo.ko" title="Run in the terminal / 터미널에서 실행" aria-label="Run: insmod chardev_demo.ko">▶</button><code>insmod chardev_demo.ko</code></div>
+          <p>장치 번호 할당, /dev/kernellab 자동 생성</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="ls -l /dev/kernellab" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ls -l /dev/kernellab">▶</button><code>ls -l /dev/kernellab</code></div>
+          <p>문자 디바이스(c)와 major/minor 번호</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="echo hello-chardev &gt; /dev/kernellab" title="Run in the terminal / 터미널에서 실행" aria-label="Run: echo hello-chardev &gt; /dev/kernellab">▶</button><code>echo hello-chardev &gt; /dev/kernellab</code></div>
+          <p>lab_write()가 버퍼에 저장</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="cat /dev/kernellab" title="Run in the terminal / 터미널에서 실행" aria-label="Run: cat /dev/kernellab">▶</button><code>cat /dev/kernellab</code></div>
+          <p>lab_read()가 버퍼를 돌려줍니다</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="dmesg | tail -n 4" title="Run in the terminal / 터미널에서 실행" aria-label="Run: dmesg | tail -n 4">▶</button><code>dmesg | tail -n 4</code></div>
+          <p>open → stored → release 순서로 모듈이 불렸다</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="rmmod chardev_demo" title="Run in the terminal / 터미널에서 실행" aria-label="Run: rmmod chardev_demo">▶</button><code>rmmod chardev_demo</code></div>
+          <p>장치 해제 — /dev/kernellab도 사라진다</p>
+        </li>
+      </ol>
+      </section>
+
+    </aside>
+  </main>
+  <section class="sources">
+    <h2>소스</h2>
+    <div class="ex-sources" data-ex="hello_module">
+    <details class="source" open data-path="/root/src/hello.c">
+      <summary>src/hello.c <span class="muted src-lines" data-lines="21">21줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">#include &lt;linux/init.h&gt;</span>
+<span class="ln">#include &lt;linux/module.h&gt;</span>
+<span class="ln">#include &lt;linux/kernel.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">MODULE_LICENSE(&quot;GPL&quot;);</span>
+<span class="ln">MODULE_AUTHOR(&quot;Kernel Lab&quot;);</span>
+<span class="ln">MODULE_DESCRIPTION(&quot;First kernel module&quot;);</span>
+<span class="ln"> </span>
+<span class="ln">static int __init hello_init(void)</span>
+<span class="ln">{</span>
+<span class="ln">	pr_info(&quot;Hello from Linux Kernel!\n&quot;);</span>
+<span class="ln">	return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static void __exit hello_exit(void)</span>
+<span class="ln">{</span>
+<span class="ln">	pr_info(&quot;Goodbye from Linux Kernel!\n&quot;);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">module_init(hello_init);</span>
+<span class="ln">module_exit(hello_exit);</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="procfs" hidden>
+    <details class="source" open data-path="/root/src/proc_demo.c">
+      <summary>src/proc_demo.c <span class="muted src-lines" data-lines="43">43줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">#include &lt;linux/init.h&gt;</span>
+<span class="ln">#include &lt;linux/module.h&gt;</span>
+<span class="ln">#include &lt;linux/kernel.h&gt;</span>
+<span class="ln">#include &lt;linux/proc_fs.h&gt;</span>
+<span class="ln">#include &lt;linux/seq_file.h&gt;</span>
+<span class="ln">#include &lt;linux/jiffies.h&gt;</span>
+<span class="ln">#include &lt;linux/atomic.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">MODULE_LICENSE(&quot;GPL&quot;);</span>
+<span class="ln">MODULE_AUTHOR(&quot;Kernel Lab&quot;);</span>
+<span class="ln">MODULE_DESCRIPTION(&quot;procfs example: /proc/kernellab&quot;);</span>
+<span class="ln"> </span>
+<span class="ln">#define PROC_NAME &quot;kernellab&quot;</span>
+<span class="ln"> </span>
+<span class="ln">static atomic_t read_count = ATOMIC_INIT(0);</span>
+<span class="ln"> </span>
+<span class="ln">/* Called every time user space reads /proc/kernellab. */</span>
+<span class="ln">static int kernellab_show(struct seq_file *m, void *v)</span>
+<span class="ln">{</span>
+<span class="ln">	seq_puts(m, &quot;Hello from /proc/kernellab\n&quot;);</span>
+<span class="ln">	seq_printf(m, &quot;jiffies:    %lu\n&quot;, jiffies);</span>
+<span class="ln">	seq_printf(m, &quot;HZ:         %d\n&quot;, HZ);</span>
+<span class="ln">	seq_printf(m, &quot;read_count: %d\n&quot;, atomic_inc_return(&amp;read_count));</span>
+<span class="ln">	return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static int __init proc_demo_init(void)</span>
+<span class="ln">{</span>
+<span class="ln">	if (!proc_create_single(PROC_NAME, 0444, NULL, kernellab_show))</span>
+<span class="ln">		return -ENOMEM;</span>
+<span class="ln"> </span>
+<span class="ln">	pr_info(&quot;proc_demo: created /proc/%s\n&quot;, PROC_NAME);</span>
+<span class="ln">	return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static void __exit proc_demo_exit(void)</span>
+<span class="ln">{</span>
+<span class="ln">	remove_proc_entry(PROC_NAME, NULL);</span>
+<span class="ln">	pr_info(&quot;proc_demo: removed /proc/%s\n&quot;, PROC_NAME);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">module_init(proc_demo_init);</span>
+<span class="ln">module_exit(proc_demo_exit);</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="sysfs" hidden>
+    <details class="source" open data-path="/root/src/sysfs_demo.c">
+      <summary>src/sysfs_demo.c <span class="muted src-lines" data-lines="61">61줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">#include &lt;linux/init.h&gt;</span>
+<span class="ln">#include &lt;linux/module.h&gt;</span>
+<span class="ln">#include &lt;linux/kernel.h&gt;</span>
+<span class="ln">#include &lt;linux/kobject.h&gt;</span>
+<span class="ln">#include &lt;linux/sysfs.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">MODULE_LICENSE(&quot;GPL&quot;);</span>
+<span class="ln">MODULE_AUTHOR(&quot;Kernel Lab&quot;);</span>
+<span class="ln">MODULE_DESCRIPTION(&quot;sysfs example: /sys/kernel/kernellab/value&quot;);</span>
+<span class="ln"> </span>
+<span class="ln">static struct kobject *lab_kobj;</span>
+<span class="ln">static int value;</span>
+<span class="ln"> </span>
+<span class="ln">/* cat /sys/kernel/kernellab/value */</span>
+<span class="ln">static ssize_t value_show(struct kobject *kobj, struct kobj_attribute *attr,</span>
+<span class="ln">			  char *buf)</span>
+<span class="ln">{</span>
+<span class="ln">	return sysfs_emit(buf, &quot;%d\n&quot;, value);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* echo 42 &gt; /sys/kernel/kernellab/value */</span>
+<span class="ln">static ssize_t value_store(struct kobject *kobj, struct kobj_attribute *attr,</span>
+<span class="ln">			   const char *buf, size_t count)</span>
+<span class="ln">{</span>
+<span class="ln">	int ret = kstrtoint(buf, 10, &amp;value);</span>
+<span class="ln"> </span>
+<span class="ln">	if (ret)</span>
+<span class="ln">		return ret;</span>
+<span class="ln"> </span>
+<span class="ln">	pr_info(&quot;sysfs_demo: value set to %d\n&quot;, value);</span>
+<span class="ln">	return count;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static struct kobj_attribute value_attr = __ATTR_RW(value);</span>
+<span class="ln"> </span>
+<span class="ln">static int __init sysfs_demo_init(void)</span>
+<span class="ln">{</span>
+<span class="ln">	int ret;</span>
+<span class="ln"> </span>
+<span class="ln">	lab_kobj = kobject_create_and_add(&quot;kernellab&quot;, kernel_kobj);</span>
+<span class="ln">	if (!lab_kobj)</span>
+<span class="ln">		return -ENOMEM;</span>
+<span class="ln"> </span>
+<span class="ln">	ret = sysfs_create_file(lab_kobj, &amp;value_attr.attr);</span>
+<span class="ln">	if (ret) {</span>
+<span class="ln">		kobject_put(lab_kobj);</span>
+<span class="ln">		return ret;</span>
+<span class="ln">	}</span>
+<span class="ln"> </span>
+<span class="ln">	pr_info(&quot;sysfs_demo: created /sys/kernel/kernellab/value\n&quot;);</span>
+<span class="ln">	return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static void __exit sysfs_demo_exit(void)</span>
+<span class="ln">{</span>
+<span class="ln">	kobject_put(lab_kobj);</span>
+<span class="ln">	pr_info(&quot;sysfs_demo: removed /sys/kernel/kernellab\n&quot;);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">module_init(sysfs_demo_init);</span>
+<span class="ln">module_exit(sysfs_demo_exit);</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="chardev" hidden>
+    <details class="source" open data-path="/root/src/chardev_demo.c">
+      <summary>src/chardev_demo.c <span class="muted src-lines" data-lines="125">125줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">#include &lt;linux/init.h&gt;</span>
+<span class="ln">#include &lt;linux/module.h&gt;</span>
+<span class="ln">#include &lt;linux/kernel.h&gt;</span>
+<span class="ln">#include &lt;linux/fs.h&gt;</span>
+<span class="ln">#include &lt;linux/cdev.h&gt;</span>
+<span class="ln">#include &lt;linux/device.h&gt;</span>
+<span class="ln">#include &lt;linux/mutex.h&gt;</span>
+<span class="ln">#include &lt;linux/uaccess.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">MODULE_LICENSE(&quot;GPL&quot;);</span>
+<span class="ln">MODULE_AUTHOR(&quot;Kernel Lab&quot;);</span>
+<span class="ln">MODULE_DESCRIPTION(&quot;Character device example: /dev/kernellab&quot;);</span>
+<span class="ln"> </span>
+<span class="ln">#define DEV_NAME &quot;kernellab&quot;</span>
+<span class="ln">#define BUF_SIZE 256</span>
+<span class="ln"> </span>
+<span class="ln">static dev_t devno;</span>
+<span class="ln">static struct cdev lab_cdev;</span>
+<span class="ln">static struct class *lab_class;</span>
+<span class="ln"> </span>
+<span class="ln">static char buffer[BUF_SIZE];</span>
+<span class="ln">static size_t data_len;</span>
+<span class="ln">static DEFINE_MUTEX(lab_lock);</span>
+<span class="ln"> </span>
+<span class="ln">static int lab_open(struct inode *inode, struct file *file)</span>
+<span class="ln">{</span>
+<span class="ln">	pr_info(&quot;chardev_demo: open\n&quot;);</span>
+<span class="ln">	return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static int lab_release(struct inode *inode, struct file *file)</span>
+<span class="ln">{</span>
+<span class="ln">	pr_info(&quot;chardev_demo: release\n&quot;);</span>
+<span class="ln">	return 0;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* cat /dev/kernellab : return what was written last */</span>
+<span class="ln">static ssize_t lab_read(struct file *file, char __user *ubuf, size_t count,</span>
+<span class="ln">			loff_t *ppos)</span>
+<span class="ln">{</span>
+<span class="ln">	ssize_t ret;</span>
+<span class="ln"> </span>
+<span class="ln">	mutex_lock(&amp;lab_lock);</span>
+<span class="ln">	ret = simple_read_from_buffer(ubuf, count, ppos, buffer, data_len);</span>
+<span class="ln">	mutex_unlock(&amp;lab_lock);</span>
+<span class="ln">	return ret;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">/* echo hi &gt; /dev/kernellab : replace the stored message */</span>
+<span class="ln">static ssize_t lab_write(struct file *file, const char __user *ubuf,</span>
+<span class="ln">			 size_t count, loff_t *ppos)</span>
+<span class="ln">{</span>
+<span class="ln">	size_t len = min_t(size_t, count, BUF_SIZE);</span>
+<span class="ln"> </span>
+<span class="ln">	mutex_lock(&amp;lab_lock);</span>
+<span class="ln">	if (copy_from_user(buffer, ubuf, len)) {</span>
+<span class="ln">		mutex_unlock(&amp;lab_lock);</span>
+<span class="ln">		return -EFAULT;</span>
+<span class="ln">	}</span>
+<span class="ln">	data_len = len;</span>
+<span class="ln">	mutex_unlock(&amp;lab_lock);</span>
+<span class="ln"> </span>
+<span class="ln">	pr_info(&quot;chardev_demo: stored %zu bytes\n&quot;, len);</span>
+<span class="ln">	return count;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static const struct file_operations lab_fops = {</span>
+<span class="ln">	.owner   = THIS_MODULE,</span>
+<span class="ln">	.open    = lab_open,</span>
+<span class="ln">	.release = lab_release,</span>
+<span class="ln">	.read    = lab_read,</span>
+<span class="ln">	.write   = lab_write,</span>
+<span class="ln">};</span>
+<span class="ln"> </span>
+<span class="ln">static int __init chardev_demo_init(void)</span>
+<span class="ln">{</span>
+<span class="ln">	struct device *dev;</span>
+<span class="ln">	int ret;</span>
+<span class="ln"> </span>
+<span class="ln">	ret = alloc_chrdev_region(&amp;devno, 0, 1, DEV_NAME);</span>
+<span class="ln">	if (ret)</span>
+<span class="ln">		return ret;</span>
+<span class="ln"> </span>
+<span class="ln">	cdev_init(&amp;lab_cdev, &amp;lab_fops);</span>
+<span class="ln">	ret = cdev_add(&amp;lab_cdev, devno, 1);</span>
+<span class="ln">	if (ret)</span>
+<span class="ln">		goto err_region;</span>
+<span class="ln"> </span>
+<span class="ln">	lab_class = class_create(DEV_NAME);</span>
+<span class="ln">	if (IS_ERR(lab_class)) {</span>
+<span class="ln">		ret = PTR_ERR(lab_class);</span>
+<span class="ln">		goto err_cdev;</span>
+<span class="ln">	}</span>
+<span class="ln"> </span>
+<span class="ln">	/* devtmpfs creates /dev/kernellab automatically */</span>
+<span class="ln">	dev = device_create(lab_class, NULL, devno, NULL, DEV_NAME);</span>
+<span class="ln">	if (IS_ERR(dev)) {</span>
+<span class="ln">		ret = PTR_ERR(dev);</span>
+<span class="ln">		goto err_class;</span>
+<span class="ln">	}</span>
+<span class="ln"> </span>
+<span class="ln">	pr_info(&quot;chardev_demo: registered /dev/%s (major %d, minor %d)\n&quot;,</span>
+<span class="ln">		DEV_NAME, MAJOR(devno), MINOR(devno));</span>
+<span class="ln">	return 0;</span>
+<span class="ln"> </span>
+<span class="ln">err_class:</span>
+<span class="ln">	class_destroy(lab_class);</span>
+<span class="ln">err_cdev:</span>
+<span class="ln">	cdev_del(&amp;lab_cdev);</span>
+<span class="ln">err_region:</span>
+<span class="ln">	unregister_chrdev_region(devno, 1);</span>
+<span class="ln">	return ret;</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">static void __exit chardev_demo_exit(void)</span>
+<span class="ln">{</span>
+<span class="ln">	device_destroy(lab_class, devno);</span>
+<span class="ln">	class_destroy(lab_class);</span>
+<span class="ln">	cdev_del(&amp;lab_cdev);</span>
+<span class="ln">	unregister_chrdev_region(devno, 1);</span>
+<span class="ln">	pr_info(&quot;chardev_demo: unregistered /dev/%s\n&quot;, DEV_NAME);</span>
+<span class="ln">}</span>
+<span class="ln"> </span>
+<span class="ln">module_init(chardev_demo_init);</span>
+<span class="ln">module_exit(chardev_demo_exit);</span></code></pre>
+    </details>
+    </div>
+  </section>
+    <section class="analysis" id="analysis-kernel-modules">
+      <h2>소스 분석 — 모듈은 어떻게 커널에 붙고 빠지는가</h2>
+      <div class="analysis-intro"><p>이 장의 예제는 전부 <code>root</code> 셸의 명령 몇 개로 이루어진다. 게스트에서 <code>strace</code>로 보면 <code>insmod hello.ko</code>는 <code>finit_module(3, &quot;&quot;, 0)</code>, <code>rmmod hello</code>는 <code>delete_module(&quot;hello&quot;, O_NONBLOCK|0x80)</code> 을 부르고, <code>dmesg</code>는 <code>syslog(10, …)</code> 로 버퍼 크기를 묻고 <code>syslog(3, …)</code> 로 내용을 통째로 읽는다. <code>cat /proc/kernellab</code> 과 <code>cat /sys/kernel/kernellab/value</code> 는 <code>sendfile64</code> 로, <code>cat /dev/kernellab</code> 은 <code>sendfile64</code> 가 <code>EINVAL</code> 을 돌려주자 <code>read</code> 로 바꿔 읽는다. 아래는 이 호출들이 Linux 6.12.40 소스에서 어떤 함수를 지나 모듈의 <code>hello_init</code>, <code>kernellab_show</code>, <code>value_store</code>, <code>lab_write</code> 까지 닿는지를 순서대로 읽은 것이다.</p></div>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">1</span>
+          <h3>진입: int 0x80 과 entry_INT80_32</h3>
+          <a class="read-where" href="#src=arch/x86/entry/entry_32.S:912" title="소스 뷰어에서 열기"><code>arch/x86/entry/entry_32.S</code> 912–940 ↗</a>
+          <span class="read-syms"><a href="#sym=entry_INT80_32"><code>entry_INT80_32</code></a></span>
+        </div>
+        <div class="read-text"><p>이 게스트는 32비트 커널(i686)이라 사용자 프로그램의 모든 시스템 콜이 <code>int $0x80</code> 으로 커널에 들어온다. 위 주석이 말하듯 vdso 의 <code>__kernel_vsyscall</code> 도 빠른 진입(sysenter)을 쓸 수 없는 CPU 에서는 이 문으로 돌아오고, 신호 등으로 <em>다시 시작</em>되는 시스템 콜도 처음에 무엇을 썼는지와 상관없이 이 문으로 들어온다. 사용자 공간은 <code>%eax</code> 에 시스템 콜 번호, <code>%ebx %ecx %edx %esi %edi %ebp</code> 에 인자를 넣어 둔다. <code>entry_INT80_32</code> 는 그 <code>%eax</code> 를 <code>pt_regs-&gt;orig_ax</code> 로 먼저 저장한다(커널이 반환값으로 <code>%eax</code> 를 덮어쓰기 전에 번호를 남겨 두는 것), <code>SAVE_ALL</code> 로 나머지 레지스터를 저장하고 <code>do_int80_syscall_32</code> 를 부른다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 912–940 · 29줄</summary>
+          <pre class="code excerpt" data-src="arch/x86/entry/entry_32.S" data-from="912" data-to="940"><code><span class="ln" data-n="912"> * Instances of INT $0x80 can be found inline in various programs and</span>
+<span class="ln" data-n="913"> * libraries.  It is also used by the vDSO's __kernel_vsyscall</span>
+<span class="ln" data-n="914"> * fallback for hardware that doesn't support a faster entry method.</span>
+<span class="ln" data-n="915"> * Restarted 32-bit system calls also fall back to INT $0x80</span>
+<span class="ln" data-n="916"> * regardless of what instruction was originally used to do the system</span>
+<span class="ln" data-n="917"> * call.  (64-bit programs can use INT $0x80 as well, but they can</span>
+<span class="ln" data-n="918"> * only run on 64-bit kernels and therefore land in</span>
+<span class="ln" data-n="919"> * entry_INT80_compat.)</span>
+<span class="ln" data-n="920"> *</span>
+<span class="ln" data-n="921"> * This is considered a slow path.  It is not used by most libc</span>
+<span class="ln" data-n="922"> * implementations on modern hardware except during process startup.</span>
+<span class="ln" data-n="923"> *</span>
+<span class="ln" data-n="924"> * Arguments:</span>
+<span class="ln" data-n="925"> * eax  system call number</span>
+<span class="ln" data-n="926"> * ebx  arg1</span>
+<span class="ln" data-n="927"> * ecx  arg2</span>
+<span class="ln" data-n="928"> * edx  arg3</span>
+<span class="ln" data-n="929"> * esi  arg4</span>
+<span class="ln" data-n="930"> * edi  arg5</span>
+<span class="ln" data-n="931"> * ebp  arg6</span>
+<span class="ln" data-n="932"> */</span>
+<span class="ln" data-n="933">SYM_FUNC_START(entry_INT80_32)</span>
+<span class="ln" data-n="934">	ASM_CLAC</span>
+<span class="ln" data-n="935">	pushl	%eax			/* pt_regs-&gt;orig_ax */</span>
+<span class="ln" data-n="936"> </span>
+<span class="ln" data-n="937">	SAVE_ALL pt_regs_ax=$-ENOSYS switch_stacks=1	/* save rest */</span>
+<span class="ln" data-n="938"> </span>
+<span class="ln" data-n="939">	movl	%esp, %eax</span>
+<span class="ln" data-n="940">	call	do_int80_syscall_32</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">2</span>
+          <h3>do_int80_syscall_32: 번호를 꺼내 표의 함수를 부른다</h3>
+          <a class="read-where" href="#src=arch/x86/entry/common.c:326" title="소스 뷰어에서 열기"><code>arch/x86/entry/common.c</code> 326–343 ↗</a>
+          <span class="read-syms"><a href="#sym=do_int80_syscall_32"><code>do_int80_syscall_32</code></a></span>
+        </div>
+        <div class="read-text"><p><code>syscall_32_enter</code> 가 <code>regs-&gt;orig_ax</code> 에서 번호를 가져온다(바로 위 <code>entry_INT80_32</code> 가 저장한 값). <code>syscall_enter_from_user_mode</code> 는 ptrace·감사(audit)·시점 추적 같은 진입 공통 작업을 처리하고 번호를 돌려준다. 실제 호출은 <code>do_syscall_32_irqs_on</code> 이고, 끝나면 <code>syscall_exit_to_user_mode</code> 이 사용자 공간으로 돌아가기 전에 신호·리스케줄 여부를 검사한다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 326–343 · 18줄</summary>
+          <pre class="code excerpt" data-src="arch/x86/entry/common.c" data-from="326" data-to="343"><code><span class="ln" data-n="326">__visible noinstr void do_int80_syscall_32(struct pt_regs *regs)</span>
+<span class="ln" data-n="327">{</span>
+<span class="ln" data-n="328">	int nr = syscall_32_enter(regs);</span>
+<span class="ln" data-n="329"> </span>
+<span class="ln" data-n="330">	add_random_kstack_offset();</span>
+<span class="ln" data-n="331">	/*</span>
+<span class="ln" data-n="332">	 * Subtlety here: if ptrace pokes something larger than 2^31-1 into</span>
+<span class="ln" data-n="333">	 * orig_ax, the int return value truncates it. This matches</span>
+<span class="ln" data-n="334">	 * the semantics of syscall_get_nr().</span>
+<span class="ln" data-n="335">	 */</span>
+<span class="ln" data-n="336">	nr = syscall_enter_from_user_mode(regs, nr);</span>
+<span class="ln" data-n="337">	instrumentation_begin();</span>
+<span class="ln" data-n="338"> </span>
+<span class="ln" data-n="339">	do_syscall_32_irqs_on(regs, nr);</span>
+<span class="ln" data-n="340"> </span>
+<span class="ln" data-n="341">	instrumentation_end();</span>
+<span class="ln" data-n="342">	syscall_exit_to_user_mode(regs);</span>
+<span class="ln" data-n="343">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">3</span>
+          <h3>do_syscall_32_irqs_on: sys_call_table[번호]</h3>
+          <a class="read-where" href="#src=arch/x86/entry/common.c:155" title="소스 뷰어에서 열기"><code>arch/x86/entry/common.c</code> 155–169 ↗</a>
+          <span class="read-syms"><a href="#sym=do_syscall_32_irqs_on"><code>do_syscall_32_irqs_on</code></a></span>
+        </div>
+        <div class="read-text"><p>번호가 <code>IA32_NR_syscalls</code> 보다 작으면 <code>ia32_sys_call(regs, unr)</code> 이 표의 함수를 부르고 반환값을 <code>regs-&gt;ax</code> 에 넣는다. 표의 한 칸은 <code>arch/x86/entry/syscalls/syscall_32.tbl</code> 에서 만들어지며, <code>finit_module</code>(번호 350) 칸에는 <code>__ia32_sys_finit_module</code> 이 들어 있다. 범위를 벗어난 번호는 <code>__ia32_sys_ni_syscall</code> 로 <code>-ENOSYS</code> 를 돌려준다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 155–169 · 15줄</summary>
+          <pre class="code excerpt" data-src="arch/x86/entry/common.c" data-from="155" data-to="169"><code><span class="ln" data-n="155">static __always_inline void do_syscall_32_irqs_on(struct pt_regs *regs, int nr)</span>
+<span class="ln" data-n="156">{</span>
+<span class="ln" data-n="157">	/*</span>
+<span class="ln" data-n="158">	 * Convert negative numbers to very high and thus out of range</span>
+<span class="ln" data-n="159">	 * numbers for comparisons.</span>
+<span class="ln" data-n="160">	 */</span>
+<span class="ln" data-n="161">	unsigned int unr = nr;</span>
+<span class="ln" data-n="162"> </span>
+<span class="ln" data-n="163">	if (likely(unr &lt; IA32_NR_syscalls)) {</span>
+<span class="ln" data-n="164">		unr = array_index_nospec(unr, IA32_NR_syscalls);</span>
+<span class="ln" data-n="165">		regs-&gt;ax = ia32_sys_call(regs, unr);</span>
+<span class="ln" data-n="166">	} else if (nr != -1) {</span>
+<span class="ln" data-n="167">		regs-&gt;ax = __ia32_sys_ni_syscall(regs);</span>
+<span class="ln" data-n="168">	}</span>
+<span class="ln" data-n="169">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">4</span>
+          <h3>표의 함수를 만드는 매크로 __SYSCALL_DEFINEx</h3>
+          <a class="read-where" href="#src=arch/x86/include/asm/syscall_wrapper.h:223" title="소스 뷰어에서 열기"><code>arch/x86/include/asm/syscall_wrapper.h</code> 223–235 ↗</a>
+          <span class="read-syms"><a href="#sym=__SYSCALL_DEFINEx"><code>__SYSCALL_DEFINEx</code></a></span>
+        </div>
+        <div class="read-text"><p>소스의 <code>SYSCALL_DEFINE3(finit_module, …)</code> 은 이 매크로로 펼쳐진다. 표에 들어가는 <code>__ia32_sys_finit_module(const struct pt_regs *regs)</code> 는 저장된 레지스터에서 인자 세 개를 꺼내 <code>__se_sys_finit_module</code> 에 넘기고, 그것이 다시 <code>__do_sys_finit_module</code> 을 부른다. 파일 머리 주석(14–53행)이 이 구조와 레지스터↔인자 대응을 그림으로 설명한다. 이 사이트의 소스 인덱스는 시스템 콜을 이 가장 안쪽의 <code>__do_sys_이름</code> 으로 기록한다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 223–235 · 13줄</summary>
+          <pre class="code excerpt" data-src="arch/x86/include/asm/syscall_wrapper.h" data-from="223" data-to="235"><code><span class="ln" data-n="223">#define __SYSCALL_DEFINEx(x, name, ...)					\</span>
+<span class="ln" data-n="224">	static long __se_sys##name(__MAP(x,__SC_LONG,__VA_ARGS__));	\</span>
+<span class="ln" data-n="225">	static inline long __do_sys##name(__MAP(x,__SC_DECL,__VA_ARGS__));\</span>
+<span class="ln" data-n="226">	__X64_SYS_STUBx(x, name, __VA_ARGS__)				\</span>
+<span class="ln" data-n="227">	__IA32_SYS_STUBx(x, name, __VA_ARGS__)				\</span>
+<span class="ln" data-n="228">	static long __se_sys##name(__MAP(x,__SC_LONG,__VA_ARGS__))	\</span>
+<span class="ln" data-n="229">	{								\</span>
+<span class="ln" data-n="230">		long ret = __do_sys##name(__MAP(x,__SC_CAST,__VA_ARGS__));\</span>
+<span class="ln" data-n="231">		__MAP(x,__SC_TEST,__VA_ARGS__);				\</span>
+<span class="ln" data-n="232">		__PROTECT(x, ret,__MAP(x,__SC_ARGS,__VA_ARGS__));	\</span>
+<span class="ln" data-n="233">		return ret;						\</span>
+<span class="ln" data-n="234">	}								\</span>
+<span class="ln" data-n="235">	static inline long __do_sys##name(__MAP(x,__SC_DECL,__VA_ARGS__))</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">5</span>
+          <h3>finit_module: fd 로 받은 모듈 파일</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:3221" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 3221–3241 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_finit_module"><code>__do_sys_finit_module</code></a><a href="#sym=may_init_module"><code>may_init_module</code></a></span>
+        </div>
+        <div class="read-text"><p>BusyBox 의 <code>insmod</code> 는 파일을 열어 그 fd 와 함께 <code>finit_module</code> 을 부른다(추적: <code>openat(&quot;/root/hello.ko&quot;) = 3</code>, <code>finit_module(3, &quot;&quot;, 0) = 0</code>). 커널 쪽에서는 먼저 <code>may_init_module</code> 로 권한을 검사하고, 알 수 없는 <code>flags</code> 면 <code>-EINVAL</code>, 그 다음 <code>fdget</code> 으로 fd 를 <code>struct file</code> 로 바꿔 <code>idempotent_init_module</code> 에 넘긴다. 그 안에서 파일 내용을 커널 메모리로 읽어 <code>load_module</code> 을 부른다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 3221–3241 · 21줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="3221" data-to="3241"><code><span class="ln" data-n="3221">SYSCALL_DEFINE3(finit_module, int, fd, const char __user *, uargs, int, flags)</span>
+<span class="ln" data-n="3222">{</span>
+<span class="ln" data-n="3223">	int err;</span>
+<span class="ln" data-n="3224">	struct fd f;</span>
+<span class="ln" data-n="3225"> </span>
+<span class="ln" data-n="3226">	err = may_init_module();</span>
+<span class="ln" data-n="3227">	if (err)</span>
+<span class="ln" data-n="3228">		return err;</span>
+<span class="ln" data-n="3229"> </span>
+<span class="ln" data-n="3230">	pr_debug(&quot;finit_module: fd=%d, uargs=%p, flags=%i\n&quot;, fd, uargs, flags);</span>
+<span class="ln" data-n="3231"> </span>
+<span class="ln" data-n="3232">	if (flags &amp; ~(MODULE_INIT_IGNORE_MODVERSIONS</span>
+<span class="ln" data-n="3233">		      |MODULE_INIT_IGNORE_VERMAGIC</span>
+<span class="ln" data-n="3234">		      |MODULE_INIT_COMPRESSED_FILE))</span>
+<span class="ln" data-n="3235">		return -EINVAL;</span>
+<span class="ln" data-n="3236"> </span>
+<span class="ln" data-n="3237">	f = fdget(fd);</span>
+<span class="ln" data-n="3238">	err = idempotent_init_module(fd_file(f), uargs, flags);</span>
+<span class="ln" data-n="3239">	fdput(f);</span>
+<span class="ln" data-n="3240">	return err;</span>
+<span class="ln" data-n="3241">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">6</span>
+          <h3>may_init_module: CAP_SYS_MODULE 이 있는가</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:2645" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 2645–2651 ↗</a>
+          <span class="read-syms"><a href="#sym=may_init_module"><code>may_init_module</code></a></span>
+        </div>
+        <div class="read-text"><p>모듈을 넣고 빼는 것은 <code>CAP_SYS_MODULE</code> 능력이 있는 프로세스만 할 수 있다. 그래서 이 장은 <code>root</code> 셸로 부팅하고(커널 명령행에 <code>lab.dir=</code> 가 없다), 수업 페이지의 <code>student</code>(uid 1000) 로는 <code>insmod</code> 가 <code>EPERM</code> 으로 거부된다. 모듈은 커널 안에서 아무 코드나 실행할 수 있으므로 이 검사가 사실상 유일한 문지기다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 2645–2651 · 7줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="2645" data-to="2651"><code><span class="ln" data-n="2645">static int may_init_module(void)</span>
+<span class="ln" data-n="2646">{</span>
+<span class="ln" data-n="2647">	if (!capable(CAP_SYS_MODULE) || modules_disabled)</span>
+<span class="ln" data-n="2648">		return -EPERM;</span>
+<span class="ln" data-n="2649"> </span>
+<span class="ln" data-n="2650">	return 0;</span>
+<span class="ln" data-n="2651">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">7</span>
+          <h3>load_module ① 서명 검사 · ELF 검사 · 메모리 배치</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:2855" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 2855–2897 ↗</a>
+          <span class="read-syms"><a href="#sym=load_module"><code>load_module</code></a><a href="#sym=layout_and_allocate"><code>layout_and_allocate</code></a></span>
+        </div>
+        <div class="read-text"><p><code>.ko</code> 는 재배치 가능한 ELF 파일이다. <code>module_sig_check</code> 는 필요하면 서명을 확인하고(이 커널은 <code>CONFIG_MODULE_SIG</code> 이 없으므로 건너뛴다), <code>elf_validity_cache_copy</code> 와 <code>early_mod_check</code> 는 ELF 머리·섹션 표와 버전 마법(vermagic)이 실행 중인 커널과 맞는지 본다. 커널을 다시 빌드하면 <code>.ko</code> 를 같이 다시 만들어야 하는 이유가 여기 있다. <code>layout_and_allocate</code> 는 섹션들을 <code>struct module</code> 주변에 배치하고 모듈 전용 영역(<code>module_alloc</code>)에 메모리를 받는다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 2855–2897 · 43줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="2855" data-to="2897"><code><span class="ln" data-n="2855">static int load_module(struct load_info *info, const char __user *uargs,</span>
+<span class="ln" data-n="2856">		       int flags)</span>
+<span class="ln" data-n="2857">{</span>
+<span class="ln" data-n="2858">	struct module *mod;</span>
+<span class="ln" data-n="2859">	bool module_allocated = false;</span>
+<span class="ln" data-n="2860">	long err = 0;</span>
+<span class="ln" data-n="2861">	char *after_dashes;</span>
+<span class="ln" data-n="2862"> </span>
+<span class="ln" data-n="2863">	/*</span>
+<span class="ln" data-n="2864">	 * Do the signature check (if any) first. All that</span>
+<span class="ln" data-n="2865">	 * the signature check needs is info-&gt;len, it does</span>
+<span class="ln" data-n="2866">	 * not need any of the section info. That can be</span>
+<span class="ln" data-n="2867">	 * set up later. This will minimize the chances</span>
+<span class="ln" data-n="2868">	 * of a corrupt module causing problems before</span>
+<span class="ln" data-n="2869">	 * we even get to the signature check.</span>
+<span class="ln" data-n="2870">	 *</span>
+<span class="ln" data-n="2871">	 * The check will also adjust info-&gt;len by stripping</span>
+<span class="ln" data-n="2872">	 * off the sig length at the end of the module, making</span>
+<span class="ln" data-n="2873">	 * checks against info-&gt;len more correct.</span>
+<span class="ln" data-n="2874">	 */</span>
+<span class="ln" data-n="2875">	err = module_sig_check(info, flags);</span>
+<span class="ln" data-n="2876">	if (err)</span>
+<span class="ln" data-n="2877">		goto free_copy;</span>
+<span class="ln" data-n="2878"> </span>
+<span class="ln" data-n="2879">	/*</span>
+<span class="ln" data-n="2880">	 * Do basic sanity checks against the ELF header and</span>
+<span class="ln" data-n="2881">	 * sections. Cache useful sections and set the</span>
+<span class="ln" data-n="2882">	 * info-&gt;mod to the userspace passed struct module.</span>
+<span class="ln" data-n="2883">	 */</span>
+<span class="ln" data-n="2884">	err = elf_validity_cache_copy(info, flags);</span>
+<span class="ln" data-n="2885">	if (err)</span>
+<span class="ln" data-n="2886">		goto free_copy;</span>
+<span class="ln" data-n="2887"> </span>
+<span class="ln" data-n="2888">	err = early_mod_check(info, flags);</span>
+<span class="ln" data-n="2889">	if (err)</span>
+<span class="ln" data-n="2890">		goto free_copy;</span>
+<span class="ln" data-n="2891"> </span>
+<span class="ln" data-n="2892">	/* Figure out module layout, and allocate all the memory. */</span>
+<span class="ln" data-n="2893">	mod = layout_and_allocate(info, flags);</span>
+<span class="ln" data-n="2894">	if (IS_ERR(mod)) {</span>
+<span class="ln" data-n="2895">		err = PTR_ERR(mod);</span>
+<span class="ln" data-n="2896">		goto free_copy;</span>
+<span class="ln" data-n="2897">	}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">8</span>
+          <h3>load_module ② 심볼 풀기와 재배치</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:2941" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 2941–2954 ↗</a>
+          <span class="read-syms"><a href="#sym=simplify_symbols"><code>simplify_symbols</code></a><a href="#sym=apply_relocations"><code>apply_relocations</code></a></span>
+        </div>
+        <div class="read-text"><p>모듈이 부르는 <code>printk</code>, <code>proc_create_single</code>, <code>copy_from_user</code> 는 모두 커널이 미리 내보낸(export) 심볼이다. <code>simplify_symbols</code> 은 모듈의 심볼 표를 훑어 각 이름을 커널의 실제 주소로 바꾸고(없는 심볼이면 <code>Unknown symbol</code> 오류로 로딩이 실패한다), <code>apply_relocations</code> 는 그 주소를 코드의 호출 지점에 채워 넣는다. <code>flush_module_icache</code> 는 방금 고친 명령어를 명령 캐시에도 반영한다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 2941–2954 · 14줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="2941" data-to="2954"><code><span class="ln" data-n="2941">	/* Fix up syms, so that st_value is a pointer to location. */</span>
+<span class="ln" data-n="2942">	err = simplify_symbols(mod, info);</span>
+<span class="ln" data-n="2943">	if (err &lt; 0)</span>
+<span class="ln" data-n="2944">		goto free_modinfo;</span>
+<span class="ln" data-n="2945"> </span>
+<span class="ln" data-n="2946">	err = apply_relocations(mod, info);</span>
+<span class="ln" data-n="2947">	if (err &lt; 0)</span>
+<span class="ln" data-n="2948">		goto free_modinfo;</span>
+<span class="ln" data-n="2949"> </span>
+<span class="ln" data-n="2950">	err = post_relocation(mod, info);</span>
+<span class="ln" data-n="2951">	if (err &lt; 0)</span>
+<span class="ln" data-n="2952">		goto free_modinfo;</span>
+<span class="ln" data-n="2953"> </span>
+<span class="ln" data-n="2954">	flush_module_icache(mod);</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">9</span>
+          <h3>load_module ③ 모듈을 목록과 sysfs 에 등록</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:2968" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 2968–2975 ↗</a>
+          <span class="read-syms"><a href="#sym=complete_formation"><code>complete_formation</code></a><a href="#sym=prepare_coming_module"><code>prepare_coming_module</code></a></span>
+        </div>
+        <div class="read-text"><p><code>complete_formation</code> 은 모듈이 내보내는 심볼이 기존 커널·모듈 것과 겹치지 않는지 검사하고, 코드는 읽기 전용·실행만, 데이터는 쓰기·읽기만 되도록 메모리 권한을 정리한 뒤(이 커널은 <code>CONFIG_STRICT_MODULE_RWX</code>) <code>MODULE_STATE_COMING</code> 으로 바꾼다. <code>prepare_coming_module</code> 은 모듈을 전체 목록에 이어 <code>lsmod</code>(<code>/proc/modules</code>) 와 <code>/sys/module/hello/</code> 에 보이게 만든다. 이어지는 <code>mod_sysfs_setup</code>(2992행)이 <code>/sys/module/&lt;이름&gt;/</code> 디렉터리를 만든다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 2968–2975 · 8줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="2968" data-to="2975"><code><span class="ln" data-n="2968">	/* Finally it's fully formed, ready to start executing. */</span>
+<span class="ln" data-n="2969">	err = complete_formation(mod, info);</span>
+<span class="ln" data-n="2970">	if (err)</span>
+<span class="ln" data-n="2971">		goto ddebug_cleanup;</span>
+<span class="ln" data-n="2972"> </span>
+<span class="ln" data-n="2973">	err = prepare_coming_module(mod);</span>
+<span class="ln" data-n="2974">	if (err)</span>
+<span class="ln" data-n="2975">		goto bug_cleanup;</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">10</span>
+          <h3>load_module ④ do_init_module: mod-&gt;init() 을 부른다</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:3007" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 3007–3010 ↗</a>
+          <span class="read-syms"><a href="#sym=do_init_module"><code>do_init_module</code></a></span>
+        </div>
+        <div class="read-text"><p>준비가 끝나면 <code>return do_init_module(mod)</code>. 여기서 비로소 모듈 안의 함수가 실행된다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 3007–3010 · 4줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="3007" data-to="3010"><code><span class="ln" data-n="3007">	/* Done! */</span>
+<span class="ln" data-n="3008">	trace_module_load(mod);</span>
+<span class="ln" data-n="3009"> </span>
+<span class="ln" data-n="3010">	return do_init_module(mod);</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">11</span>
+          <h3>do_init_module: hello_init 이 실행되는 순간</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:2513" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 2513–2558 ↗</a>
+          <span class="read-syms"><a href="#sym=do_init_module"><code>do_init_module</code></a></span>
+        </div>
+        <div class="read-text"><p><code>do_one_initcall(mod-&gt;init)</code> 이 모듈의 초기화 함수, 즉 <code>hello_init</code> 을 부른다. 그 안의 <code>pr_info</code> 가 <code>Hello from Linux Kernel!</code> 을 커널 로그에 남긴다. 반환값이 음수이면 로딩이 실패하고(0 또는 음수 오류 코드를 돌려주는 규칙), 0 이면 <code>mod-&gt;state = MODULE_STATE_LIVE</code> 로 바꾸어 정식 모듈이 된다. 그 뒤 <code>__init</code> 으로 표시한 초기화 전용 코드·데이터는 버린다(2590행 <code>mod_tree_remove_init</code>).</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 2513–2558 · 46줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="2513" data-to="2558"><code><span class="ln" data-n="2513"> */</span>
+<span class="ln" data-n="2514">static noinline int do_init_module(struct module *mod)</span>
+<span class="ln" data-n="2515">{</span>
+<span class="ln" data-n="2516">	int ret = 0;</span>
+<span class="ln" data-n="2517">	struct mod_initfree *freeinit;</span>
+<span class="ln" data-n="2518">#if defined(CONFIG_MODULE_STATS)</span>
+<span class="ln" data-n="2519">	unsigned int text_size = 0, total_size = 0;</span>
+<span class="ln" data-n="2520"> </span>
+<span class="ln" data-n="2521">	for_each_mod_mem_type(type) {</span>
+<span class="ln" data-n="2522">		const struct module_memory *mod_mem = &amp;mod-&gt;mem[type];</span>
+<span class="ln" data-n="2523">		if (mod_mem-&gt;size) {</span>
+<span class="ln" data-n="2524">			total_size += mod_mem-&gt;size;</span>
+<span class="ln" data-n="2525">			if (type == MOD_TEXT || type == MOD_INIT_TEXT)</span>
+<span class="ln" data-n="2526">				text_size += mod_mem-&gt;size;</span>
+<span class="ln" data-n="2527">		}</span>
+<span class="ln" data-n="2528">	}</span>
+<span class="ln" data-n="2529">#endif</span>
+<span class="ln" data-n="2530"> </span>
+<span class="ln" data-n="2531">	freeinit = kmalloc(sizeof(*freeinit), GFP_KERNEL);</span>
+<span class="ln" data-n="2532">	if (!freeinit) {</span>
+<span class="ln" data-n="2533">		ret = -ENOMEM;</span>
+<span class="ln" data-n="2534">		goto fail;</span>
+<span class="ln" data-n="2535">	}</span>
+<span class="ln" data-n="2536">	freeinit-&gt;init_text = mod-&gt;mem[MOD_INIT_TEXT].base;</span>
+<span class="ln" data-n="2537">	freeinit-&gt;init_data = mod-&gt;mem[MOD_INIT_DATA].base;</span>
+<span class="ln" data-n="2538">	freeinit-&gt;init_rodata = mod-&gt;mem[MOD_INIT_RODATA].base;</span>
+<span class="ln" data-n="2539"> </span>
+<span class="ln" data-n="2540">	do_mod_ctors(mod);</span>
+<span class="ln" data-n="2541">	/* Start the module */</span>
+<span class="ln" data-n="2542">	if (mod-&gt;init != NULL)</span>
+<span class="ln" data-n="2543">		ret = do_one_initcall(mod-&gt;init);</span>
+<span class="ln" data-n="2544">	if (ret &lt; 0) {</span>
+<span class="ln" data-n="2545">		goto fail_free_freeinit;</span>
+<span class="ln" data-n="2546">	}</span>
+<span class="ln" data-n="2547">	if (ret &gt; 0) {</span>
+<span class="ln" data-n="2548">		pr_warn(&quot;%s: '%s'-&gt;init suspiciously returned %d, it should &quot;</span>
+<span class="ln" data-n="2549">			&quot;follow 0/-E convention\n&quot;</span>
+<span class="ln" data-n="2550">			&quot;%s: loading module anyway...\n&quot;,</span>
+<span class="ln" data-n="2551">			__func__, mod-&gt;name, ret, __func__);</span>
+<span class="ln" data-n="2552">		dump_stack();</span>
+<span class="ln" data-n="2553">	}</span>
+<span class="ln" data-n="2554"> </span>
+<span class="ln" data-n="2555">	/* Now it's a first class citizen! */</span>
+<span class="ln" data-n="2556">	mod-&gt;state = MODULE_STATE_LIVE;</span>
+<span class="ln" data-n="2557">	blocking_notifier_call_chain(&amp;module_notify_list,</span>
+<span class="ln" data-n="2558">				     MODULE_STATE_LIVE, mod);</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">12</span>
+          <h3>module_init · module_exit 매크로</h3>
+          <a class="read-where" href="#src=include/linux/module.h:129" title="소스 뷰어에서 열기"><code>include/linux/module.h</code> 129–143 ↗</a>
+          <span class="read-syms"><a href="#sym=module_init"><code>module_init</code></a><a href="#sym=module_exit"><code>module_exit</code></a></span>
+        </div>
+        <div class="read-text"><p><code>module_init(hello_init)</code> 는 <code>hello_init</code> 을 직접 부르지 않는다. 컴파일러 속성 <code>alias</code> 로 <code>hello_init</code> 의 별명 <code>init_module</code> 을 하나 더 만들 뿐이다. 로더는 ELF 심볼 표에서 <code>init_module</code> 이라는 이름을 찾아 <code>mod-&gt;init</code> 에 넣고, <code>do_init_module</code> 이 그것을 부른다. 같은 방식으로 <code>module_exit(hello_exit)</code> 는 <code>cleanup_module</code> 이라는 별명을 만들고, 이것이 <code>mod-&gt;exit</code> 가 된다. 커널에 미리 들어 있는(built-in) 코드에서는 같은 매크로가 다른 뜻(88·100행, 부팅 시 한 번 호출)이 된다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 129–143 · 15줄</summary>
+          <pre class="code excerpt" data-src="include/linux/module.h" data-from="129" data-to="143"><code><span class="ln" data-n="129">/* Each module must use one module_init(). */</span>
+<span class="ln" data-n="130">#define module_init(initfn)					\</span>
+<span class="ln" data-n="131">	static inline initcall_t __maybe_unused __inittest(void)		\</span>
+<span class="ln" data-n="132">	{ return initfn; }					\</span>
+<span class="ln" data-n="133">	int init_module(void) __copy(initfn)			\</span>
+<span class="ln" data-n="134">		__attribute__((alias(#initfn)));		\</span>
+<span class="ln" data-n="135">	___ADDRESSABLE(init_module, __initdata);</span>
+<span class="ln" data-n="136"> </span>
+<span class="ln" data-n="137">/* This is only required if you want to be unloadable. */</span>
+<span class="ln" data-n="138">#define module_exit(exitfn)					\</span>
+<span class="ln" data-n="139">	static inline exitcall_t __maybe_unused __exittest(void)		\</span>
+<span class="ln" data-n="140">	{ return exitfn; }					\</span>
+<span class="ln" data-n="141">	void cleanup_module(void) __copy(exitfn)		\</span>
+<span class="ln" data-n="142">		__attribute__((alias(#exitfn)));		\</span>
+<span class="ln" data-n="143">	___ADDRESSABLE(cleanup_module, __exitdata);</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">13</span>
+          <h3>__init · __exit: 따로 모아 두는 초기화 전용 코드</h3>
+          <a class="read-where" href="#src=include/linux/init.h:52" title="소스 뷰어에서 열기"><code>include/linux/init.h</code> 52–53 ↗</a>
+          <span class="read-syms"><a href="#sym=__init"><code>__init</code></a><a href="#sym=__initdata"><code>__initdata</code></a></span>
+        </div>
+        <div class="read-text"><p><code>__init</code> 은 함수를 <code>.init.text</code> 섹션에 넣는 매크로다. 초기화가 끝나면 그 섹션 전체를 버릴 수 있으므로 메모리가 절약된다. <code>__exit</code>(85행)은 <code>.exit.text</code> 에 넣으며, 내장 코드에서는 쓸 일이 없어 아예 지워진다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 52–53 · 2줄</summary>
+          <pre class="code excerpt" data-src="include/linux/init.h" data-from="52" data-to="53"><code><span class="ln" data-n="52">#define __init		__section(&quot;.init.text&quot;) __cold  __latent_entropy __noinitretpoline</span>
+<span class="ln" data-n="53">#define __initdata	__section(&quot;.init.data&quot;)</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">14</span>
+          <h3>pr_info: printk 를 감싼 매크로</h3>
+          <a class="read-where" href="#src=include/linux/printk.h:568" title="소스 뷰어에서 열기"><code>include/linux/printk.h</code> 568–569 ↗</a>
+          <span class="read-syms"><a href="#sym=pr_info"><code>pr_info</code></a></span>
+        </div>
+        <div class="read-text"><p><code>pr_info(…)</code> 는 우선순위 <code>KERN_INFO</code>(6) 를 앞에 붙인 <code>printk</code> 다. 이 장의 커널 콘솔 로그 단계는 7 이라 6 이하의 메시지가 화면(ttyS0)에 바로 찍히고, 수업 페이지는 커널 명령행의 <code>loglevel=4</code> 로 화면 출력을 줄여 두었다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 568–569 · 2줄</summary>
+          <pre class="code excerpt" data-src="include/linux/printk.h" data-from="568" data-to="569"><code><span class="ln" data-n="568">#define pr_info(fmt, ...) \</span>
+<span class="ln" data-n="569">	printk(KERN_INFO pr_fmt(fmt), ##__VA_ARGS__)</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">15</span>
+          <h3>vprintk_emit: 로그 버퍼에 남기고 콘솔로 내보낸다</h3>
+          <a class="read-where" href="#src=kernel/printk/printk.c:2353" title="소스 뷰어에서 열기"><code>kernel/printk/printk.c</code> 2353–2383 ↗</a>
+          <span class="read-syms"><a href="#sym=vprintk_emit"><code>vprintk_emit</code></a></span>
+        </div>
+        <div class="read-text"><p>서식을 푼 문자열은 <code>vprintk_store</code> 에서 커널 로그 버퍼(이 게스트에서 131072바이트, 아래 <code>syslog(10)</code> 이 그 값을 돌려줬다)의 레코드로 저장된다. 이어지는 분기들(2385행 이하)이 등록된 콘솔로 지금 찍을지, 다른 CPU 나 kthread 에 맡길지 정한다. <code>dmesg</code> 로 보는 내용은 콘솔 출력이 아니라 이 버퍼다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 2353–2383 · 31줄</summary>
+          <pre class="code excerpt" data-src="kernel/printk/printk.c" data-from="2353" data-to="2383"><code><span class="ln" data-n="2353">asmlinkage int vprintk_emit(int facility, int level,</span>
+<span class="ln" data-n="2354">			    const struct dev_printk_info *dev_info,</span>
+<span class="ln" data-n="2355">			    const char *fmt, va_list args)</span>
+<span class="ln" data-n="2356">{</span>
+<span class="ln" data-n="2357">	struct console_flush_type ft;</span>
+<span class="ln" data-n="2358">	int printed_len;</span>
+<span class="ln" data-n="2359"> </span>
+<span class="ln" data-n="2360">	/* Suppress unimportant messages after panic happens */</span>
+<span class="ln" data-n="2361">	if (unlikely(suppress_printk))</span>
+<span class="ln" data-n="2362">		return 0;</span>
+<span class="ln" data-n="2363"> </span>
+<span class="ln" data-n="2364">	/*</span>
+<span class="ln" data-n="2365">	 * The messages on the panic CPU are the most important. If</span>
+<span class="ln" data-n="2366">	 * non-panic CPUs are generating any messages, they will be</span>
+<span class="ln" data-n="2367">	 * silently dropped.</span>
+<span class="ln" data-n="2368">	 */</span>
+<span class="ln" data-n="2369">	if (other_cpu_in_panic() &amp;&amp; !panic_triggering_all_cpu_backtrace)</span>
+<span class="ln" data-n="2370">		return 0;</span>
+<span class="ln" data-n="2371"> </span>
+<span class="ln" data-n="2372">	printk_get_console_flush_type(&amp;ft);</span>
+<span class="ln" data-n="2373"> </span>
+<span class="ln" data-n="2374">	/* If called from the scheduler, we can not call up(). */</span>
+<span class="ln" data-n="2375">	if (level == LOGLEVEL_SCHED) {</span>
+<span class="ln" data-n="2376">		level = LOGLEVEL_DEFAULT;</span>
+<span class="ln" data-n="2377">		ft.legacy_offload |= ft.legacy_direct;</span>
+<span class="ln" data-n="2378">		ft.legacy_direct = false;</span>
+<span class="ln" data-n="2379">	}</span>
+<span class="ln" data-n="2380"> </span>
+<span class="ln" data-n="2381">	printk_delay(level);</span>
+<span class="ln" data-n="2382"> </span>
+<span class="ln" data-n="2383">	printed_len = vprintk_store(facility, level, dev_info, fmt, args);</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">16</span>
+          <h3>dmesg: syslog(2) 의 SYSLOG_ACTION_READ_ALL</h3>
+          <a class="read-where" href="#src=kernel/printk/printk.c:1773" title="소스 뷰어에서 열기"><code>kernel/printk/printk.c</code> 1773–1781 ↗</a>
+          <span class="read-syms"><a href="#sym=do_syslog"><code>do_syslog</code></a><a href="#sym=syslog_print_all"><code>syslog_print_all</code></a></span>
+        </div>
+        <div class="read-text"><p>BusyBox <code>dmesg</code> 는 <code>klogctl</code> 로 <code>syslog(10)</code>(<code>SYSLOG_ACTION_SIZE_BUFFER</code>) 을 불러 버퍼 크기를 알고, 그만한 버퍼를 <code>mmap2</code> 로 받은 뒤 <code>syslog(3, buf, size)</code>(<code>READ_ALL</code>) 로 전체를 복사해 온다. 추적에서 <code>syslog(3, …, 131072) = 13422</code> 는 13422바이트를 읽었다는 뜻이다. <code>do_syslog</code> 의 이 <code>case</code> 가 <code>syslog_print_all</code> 을 부르는 곳이다. 읽기에는 <code>check_syslog_permissions</code> 의 검사가 있어 일반 사용자는 <code>dmesg_restrict</code> 설정에 따라 막힐 수 있다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1773–1781 · 9줄</summary>
+          <pre class="code excerpt" data-src="kernel/printk/printk.c" data-from="1773" data-to="1781"><code><span class="ln" data-n="1773">	case SYSLOG_ACTION_READ_ALL:</span>
+<span class="ln" data-n="1774">		if (!buf || len &lt; 0)</span>
+<span class="ln" data-n="1775">			return -EINVAL;</span>
+<span class="ln" data-n="1776">		if (!len)</span>
+<span class="ln" data-n="1777">			return 0;</span>
+<span class="ln" data-n="1778">		if (!access_ok(buf, len))</span>
+<span class="ln" data-n="1779">			return -EFAULT;</span>
+<span class="ln" data-n="1780">		error = syslog_print_all(buf, len, clear);</span>
+<span class="ln" data-n="1781">		break;</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">17</span>
+          <h3>rmmod: delete_module 의 검사</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:700" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 700–752 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_delete_module"><code>__do_sys_delete_module</code></a><a href="#sym=try_stop_module"><code>try_stop_module</code></a><a href="#sym=find_module"><code>find_module</code></a></span>
+        </div>
+        <div class="read-text"><p><code>rmmod</code> 의 <code>delete_module(&quot;hello&quot;, O_NONBLOCK|0x80)</code> 이 여기에 들어온다. <code>capable(CAP_SYS_MODULE)</code> 검사 뒤, 사용자 공간의 이름을 복사하고(<code>strncpy_from_user</code>), <code>module_mutex</code> 를 잡고 <code>find_module</code> 으로 찾는다. 다른 모듈이 나를 쓰고 있으면(<code>source_list</code>) <code>-EWOULDBLOCK</code>, init 함수가 있는데 exit 함수가 없으면 내릴 수 없으므로 <code>-EBUSY</code> 다. <code>module_exit</code> 을 빼 먹은 모듈을 <code>rmmod</code> 할 수 없는 이유다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 700–752 · 53줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="700" data-to="752"><code><span class="ln" data-n="700">SYSCALL_DEFINE2(delete_module, const char __user *, name_user,</span>
+<span class="ln" data-n="701">		unsigned int, flags)</span>
+<span class="ln" data-n="702">{</span>
+<span class="ln" data-n="703">	struct module *mod;</span>
+<span class="ln" data-n="704">	char name[MODULE_NAME_LEN];</span>
+<span class="ln" data-n="705">	char buf[MODULE_FLAGS_BUF_SIZE];</span>
+<span class="ln" data-n="706">	int ret, forced = 0;</span>
+<span class="ln" data-n="707"> </span>
+<span class="ln" data-n="708">	if (!capable(CAP_SYS_MODULE) || modules_disabled)</span>
+<span class="ln" data-n="709">		return -EPERM;</span>
+<span class="ln" data-n="710"> </span>
+<span class="ln" data-n="711">	if (strncpy_from_user(name, name_user, MODULE_NAME_LEN-1) &lt; 0)</span>
+<span class="ln" data-n="712">		return -EFAULT;</span>
+<span class="ln" data-n="713">	name[MODULE_NAME_LEN-1] = '\0';</span>
+<span class="ln" data-n="714"> </span>
+<span class="ln" data-n="715">	audit_log_kern_module(name);</span>
+<span class="ln" data-n="716"> </span>
+<span class="ln" data-n="717">	if (mutex_lock_interruptible(&amp;module_mutex) != 0)</span>
+<span class="ln" data-n="718">		return -EINTR;</span>
+<span class="ln" data-n="719"> </span>
+<span class="ln" data-n="720">	mod = find_module(name);</span>
+<span class="ln" data-n="721">	if (!mod) {</span>
+<span class="ln" data-n="722">		ret = -ENOENT;</span>
+<span class="ln" data-n="723">		goto out;</span>
+<span class="ln" data-n="724">	}</span>
+<span class="ln" data-n="725"> </span>
+<span class="ln" data-n="726">	if (!list_empty(&amp;mod-&gt;source_list)) {</span>
+<span class="ln" data-n="727">		/* Other modules depend on us: get rid of them first. */</span>
+<span class="ln" data-n="728">		ret = -EWOULDBLOCK;</span>
+<span class="ln" data-n="729">		goto out;</span>
+<span class="ln" data-n="730">	}</span>
+<span class="ln" data-n="731"> </span>
+<span class="ln" data-n="732">	/* Doing init or already dying? */</span>
+<span class="ln" data-n="733">	if (mod-&gt;state != MODULE_STATE_LIVE) {</span>
+<span class="ln" data-n="734">		/* FIXME: if (force), slam module count damn the torpedoes */</span>
+<span class="ln" data-n="735">		pr_debug(&quot;%s already dying\n&quot;, mod-&gt;name);</span>
+<span class="ln" data-n="736">		ret = -EBUSY;</span>
+<span class="ln" data-n="737">		goto out;</span>
+<span class="ln" data-n="738">	}</span>
+<span class="ln" data-n="739"> </span>
+<span class="ln" data-n="740">	/* If it has an init func, it must have an exit func to unload */</span>
+<span class="ln" data-n="741">	if (mod-&gt;init &amp;&amp; !mod-&gt;exit) {</span>
+<span class="ln" data-n="742">		forced = try_force_unload(flags);</span>
+<span class="ln" data-n="743">		if (!forced) {</span>
+<span class="ln" data-n="744">			/* This module can't be removed */</span>
+<span class="ln" data-n="745">			ret = -EBUSY;</span>
+<span class="ln" data-n="746">			goto out;</span>
+<span class="ln" data-n="747">		}</span>
+<span class="ln" data-n="748">	}</span>
+<span class="ln" data-n="749"> </span>
+<span class="ln" data-n="750">	ret = try_stop_module(mod, flags, &amp;forced);</span>
+<span class="ln" data-n="751">	if (ret != 0)</span>
+<span class="ln" data-n="752">		goto out;</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">18</span>
+          <h3>try_stop_module: 참조 계수가 0 이어야 내린다</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:654" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 654–681 ↗</a>
+          <span class="read-syms"><a href="#sym=try_release_module_ref"><code>try_release_module_ref</code></a><a href="#sym=try_stop_module"><code>try_stop_module</code></a></span>
+        </div>
+        <div class="read-text"><p>로딩할 때 <code>refcnt</code> 에 <code>MODULE_REF_BASE</code> 를 올려 두었는데, 내릴 때 그만큼을 뺀다. 결과가 0 이 아니면 누군가 아직 이 모듈을 쓰고 있다는 뜻이라 <code>-EWOULDBLOCK</code> 이다(문자 디바이스가 열려 있는 데 <code>rmmod</code> 하면 바로 여기서 거부된다). 0 이면 상태를 <code>MODULE_STATE_GOING</code> 으로 바꾼다. 이 상태였다면 사용자가 <code>lab_read</code> 의 중간에 모듈 코드가 사라지는 일은 없다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 654–681 · 28줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="654" data-to="681"><code><span class="ln" data-n="654">static int try_release_module_ref(struct module *mod)</span>
+<span class="ln" data-n="655">{</span>
+<span class="ln" data-n="656">	int ret;</span>
+<span class="ln" data-n="657"> </span>
+<span class="ln" data-n="658">	/* Try to decrement refcnt which we set at loading */</span>
+<span class="ln" data-n="659">	ret = atomic_sub_return(MODULE_REF_BASE, &amp;mod-&gt;refcnt);</span>
+<span class="ln" data-n="660">	BUG_ON(ret &lt; 0);</span>
+<span class="ln" data-n="661">	if (ret)</span>
+<span class="ln" data-n="662">		/* Someone can put this right now, recover with checking */</span>
+<span class="ln" data-n="663">		ret = atomic_add_unless(&amp;mod-&gt;refcnt, MODULE_REF_BASE, 0);</span>
+<span class="ln" data-n="664"> </span>
+<span class="ln" data-n="665">	return ret;</span>
+<span class="ln" data-n="666">}</span>
+<span class="ln" data-n="667"> </span>
+<span class="ln" data-n="668">static int try_stop_module(struct module *mod, int flags, int *forced)</span>
+<span class="ln" data-n="669">{</span>
+<span class="ln" data-n="670">	/* If it's not unused, quit unless we're forcing. */</span>
+<span class="ln" data-n="671">	if (try_release_module_ref(mod) != 0) {</span>
+<span class="ln" data-n="672">		*forced = try_force_unload(flags);</span>
+<span class="ln" data-n="673">		if (!(*forced))</span>
+<span class="ln" data-n="674">			return -EWOULDBLOCK;</span>
+<span class="ln" data-n="675">	}</span>
+<span class="ln" data-n="676"> </span>
+<span class="ln" data-n="677">	/* Mark it as dying. */</span>
+<span class="ln" data-n="678">	mod-&gt;state = MODULE_STATE_GOING;</span>
+<span class="ln" data-n="679"> </span>
+<span class="ln" data-n="680">	return 0;</span>
+<span class="ln" data-n="681">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">19</span>
+          <h3>exit 함수와 free_module</h3>
+          <a class="read-where" href="#src=kernel/module/main.c:754" title="소스 뷰어에서 열기"><code>kernel/module/main.c</code> 754–772 ↗</a>
+          <span class="read-syms"><a href="#sym=free_module"><code>free_module</code></a></span>
+        </div>
+        <div class="read-text"><p><code>module_mutex</code> 를 놓은 뒤 <code>mod-&gt;exit()</code>, 즉 <code>hello_exit</code> 을 부른다(<code>Goodbye from Linux Kernel!</code>). 알림 체인에 <code>MODULE_STATE_GOING</code> 을 알리고, <code>free_module</code> 이 모듈 메모리와 <code>struct module</code> 을 돌려준다. 커널이 <em>사용자 코드를</em> 부르는 몇 안 되는 순간이 이 <code>mod-&gt;init()</code> 과 <code>mod-&gt;exit()</code> 다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 754–772 · 19줄</summary>
+          <pre class="code excerpt" data-src="kernel/module/main.c" data-from="754" data-to="772"><code><span class="ln" data-n="754">	mutex_unlock(&amp;module_mutex);</span>
+<span class="ln" data-n="755">	/* Final destruction now no one is using it. */</span>
+<span class="ln" data-n="756">	if (mod-&gt;exit != NULL)</span>
+<span class="ln" data-n="757">		mod-&gt;exit();</span>
+<span class="ln" data-n="758">	blocking_notifier_call_chain(&amp;module_notify_list,</span>
+<span class="ln" data-n="759">				     MODULE_STATE_GOING, mod);</span>
+<span class="ln" data-n="760">	klp_module_going(mod);</span>
+<span class="ln" data-n="761">	ftrace_release_mod(mod);</span>
+<span class="ln" data-n="762"> </span>
+<span class="ln" data-n="763">	async_synchronize_full();</span>
+<span class="ln" data-n="764"> </span>
+<span class="ln" data-n="765">	/* Store the name and taints of the last unloaded module for diagnostic purposes */</span>
+<span class="ln" data-n="766">	strscpy(last_unloaded_module.name, mod-&gt;name, sizeof(last_unloaded_module.name));</span>
+<span class="ln" data-n="767">	strscpy(last_unloaded_module.taints, module_flags(mod, buf, false), sizeof(last_unloaded_module.taints));</span>
+<span class="ln" data-n="768"> </span>
+<span class="ln" data-n="769">	free_module(mod);</span>
+<span class="ln" data-n="770">	/* someone could wait for the module in add_unformed_module() */</span>
+<span class="ln" data-n="771">	wake_up_all(&amp;module_wq);</span>
+<span class="ln" data-n="772">	return 0;</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">20</span>
+          <h3>proc_create_single: show 함수 하나로 /proc 파일 만들기</h3>
+          <a class="read-where" href="#src=fs/proc/generic.c:638" title="소스 뷰어에서 열기"><code>fs/proc/generic.c</code> 638–666 ↗</a>
+          <span class="read-syms"><a href="#sym=proc_create_single_data"><code>proc_create_single_data</code></a><a href="#sym=proc_create_reg"><code>proc_create_reg</code></a><a href="#sym=single_open"><code>single_open</code></a></span>
+        </div>
+        <div class="read-text"><p><code>proc_demo_init</code> 의 <code>proc_create_single(&quot;kernellab&quot;, 0444, NULL, kernellab_show)</code> 은 인라인 래퍼로 이 함수에 온다. <code>proc_create_reg</code> 이 <code>struct proc_dir_entry</code> 를 만들어 이름·모드·부모를 정하고, 여기에 <code>proc_single_ops</code> 와 <code>show</code> 함수 포인터를 달아 <code>proc_register</code> 로 <code>/proc</code> 의 트리에 넣어 마무리한다. 모드 0444 는 읽기 전용이라 <code>echo &gt; /proc/kernellab</code> 은 거부된다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 638–666 · 29줄</summary>
+          <pre class="code excerpt" data-src="fs/proc/generic.c" data-from="638" data-to="666"><code><span class="ln" data-n="638">static int proc_single_open(struct inode *inode, struct file *file)</span>
+<span class="ln" data-n="639">{</span>
+<span class="ln" data-n="640">	struct proc_dir_entry *de = PDE(inode);</span>
+<span class="ln" data-n="641"> </span>
+<span class="ln" data-n="642">	return single_open(file, de-&gt;single_show, de-&gt;data);</span>
+<span class="ln" data-n="643">}</span>
+<span class="ln" data-n="644"> </span>
+<span class="ln" data-n="645">static const struct proc_ops proc_single_ops = {</span>
+<span class="ln" data-n="646">	/* not permanent -- can call into arbitrary -&gt;single_show */</span>
+<span class="ln" data-n="647">	.proc_open	= proc_single_open,</span>
+<span class="ln" data-n="648">	.proc_read_iter = seq_read_iter,</span>
+<span class="ln" data-n="649">	.proc_lseek	= seq_lseek,</span>
+<span class="ln" data-n="650">	.proc_release	= single_release,</span>
+<span class="ln" data-n="651">};</span>
+<span class="ln" data-n="652"> </span>
+<span class="ln" data-n="653">struct proc_dir_entry *proc_create_single_data(const char *name, umode_t mode,</span>
+<span class="ln" data-n="654">		struct proc_dir_entry *parent,</span>
+<span class="ln" data-n="655">		int (*show)(struct seq_file *, void *), void *data)</span>
+<span class="ln" data-n="656">{</span>
+<span class="ln" data-n="657">	struct proc_dir_entry *p;</span>
+<span class="ln" data-n="658"> </span>
+<span class="ln" data-n="659">	p = proc_create_reg(name, mode, &amp;parent, data);</span>
+<span class="ln" data-n="660">	if (!p)</span>
+<span class="ln" data-n="661">		return NULL;</span>
+<span class="ln" data-n="662">	p-&gt;proc_ops = &amp;proc_single_ops;</span>
+<span class="ln" data-n="663">	p-&gt;single_show = show;</span>
+<span class="ln" data-n="664">	pde_set_flags(p);</span>
+<span class="ln" data-n="665">	return proc_register(parent, p);</span>
+<span class="ln" data-n="666">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">21</span>
+          <h3>읽기: proc_reg_read_iter → pde-&gt;proc_ops</h3>
+          <a class="read-where" href="#src=fs/proc/inode.c:289" title="소스 뷰어에서 열기"><code>fs/proc/inode.c</code> 289–302 ↗</a>
+          <span class="read-syms"><a href="#sym=proc_reg_read_iter"><code>proc_reg_read_iter</code></a></span>
+        </div>
+        <div class="read-text"><p><code>cat /proc/kernellab</code> 의 <code>sendfile64</code> 는 커널 안에서 결국 <code>proc_reg_read_iter</code> 에 이른다(<code>struct proc_dir_entry</code> 는 모듈 소스의 <em>등록</em> 정보다). 이 함수는 inode에서 항목을 찾아 <code>pde-&gt;proc_ops-&gt;proc_read_iter</code> 를 부르는데, 위에서 달아 둔 것은 <code>seq_read_iter</code> 다. 모듈이 만든 항목은 영구적이 아니므로(<code>pde_is_permanent</code> 이 거짓) <code>use_pde</code>/<code>unuse_pde</code> 로 그 사이에 모듈이 내려가지 않게 지킨다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 289–302 · 14줄</summary>
+          <pre class="code excerpt" data-src="fs/proc/inode.c" data-from="289" data-to="302"><code><span class="ln" data-n="289">static ssize_t proc_reg_read_iter(struct kiocb *iocb, struct iov_iter *iter)</span>
+<span class="ln" data-n="290">{</span>
+<span class="ln" data-n="291">	struct proc_dir_entry *pde = PDE(file_inode(iocb-&gt;ki_filp));</span>
+<span class="ln" data-n="292">	ssize_t ret;</span>
+<span class="ln" data-n="293"> </span>
+<span class="ln" data-n="294">	if (pde_is_permanent(pde))</span>
+<span class="ln" data-n="295">		return pde-&gt;proc_ops-&gt;proc_read_iter(iocb, iter);</span>
+<span class="ln" data-n="296"> </span>
+<span class="ln" data-n="297">	if (!use_pde(pde))</span>
+<span class="ln" data-n="298">		return -EIO;</span>
+<span class="ln" data-n="299">	ret = pde-&gt;proc_ops-&gt;proc_read_iter(iocb, iter);</span>
+<span class="ln" data-n="300">	unuse_pde(pde);</span>
+<span class="ln" data-n="301">	return ret;</span>
+<span class="ln" data-n="302">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">22</span>
+          <h3>seq_read_iter: 버퍼를 채운 뒤 한 번에 복사</h3>
+          <a class="read-where" href="#src=fs/seq_file.c:208" title="소스 뷰어에서 열기"><code>fs/seq_file.c</code> 208–250 ↗</a>
+          <span class="read-syms"><a href="#sym=seq_read_iter"><code>seq_read_iter</code></a></span>
+        </div>
+        <div class="read-text"><p>seq_file 은 <em>내용을 함수로 만들어 내는</em> 파일을 위한 공통 장치다. 페이지 크기 버퍼를 얻어 <code>m-&gt;op-&gt;start</code> 로 첫 레코드를 얻고, <code>m-&gt;op-&gt;show</code> 로 버퍼에 쓰고, <code>next</code> 로 다음 레코드로 넘어가기를 끝날 때까지 반복한다. <code>single_open</code> 이 start·next 를 ‘한 번만’ 으로 바꿔 놓았으므로(<code>single_start</code>·<code>single_next</code>) <code>show</code> 는 <code>kernellab_show</code> 가 정확히 한 번 불린다. <code>kernellab_show</code> 의 <code>seq_puts</code>/<code>seq_printf</code> 는 이 버퍼에 쓰는 것이고, 사용자 공간으로의 복사(<code>copy_to_iter</code>)는 그 뒤 한 번에 일어난다. <code>cat</code> 을 두 번 하면 <code>read_count</code> 가 1, 2 로 늘어나는 것은 열 때마다 <code>show</code> 가 새로 불리기 때문이다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 208–250 · 43줄</summary>
+          <pre class="code excerpt" data-src="fs/seq_file.c" data-from="208" data-to="250"><code><span class="ln" data-n="208">	/* grab buffer if we didn't have one */</span>
+<span class="ln" data-n="209">	if (!m-&gt;buf) {</span>
+<span class="ln" data-n="210">		m-&gt;buf = seq_buf_alloc(m-&gt;size = PAGE_SIZE);</span>
+<span class="ln" data-n="211">		if (!m-&gt;buf)</span>
+<span class="ln" data-n="212">			goto Enomem;</span>
+<span class="ln" data-n="213">	}</span>
+<span class="ln" data-n="214">	// something left in the buffer - copy it out first</span>
+<span class="ln" data-n="215">	if (m-&gt;count) {</span>
+<span class="ln" data-n="216">		n = copy_to_iter(m-&gt;buf + m-&gt;from, m-&gt;count, iter);</span>
+<span class="ln" data-n="217">		m-&gt;count -= n;</span>
+<span class="ln" data-n="218">		m-&gt;from += n;</span>
+<span class="ln" data-n="219">		copied += n;</span>
+<span class="ln" data-n="220">		if (m-&gt;count)	// hadn't managed to copy everything</span>
+<span class="ln" data-n="221">			goto Done;</span>
+<span class="ln" data-n="222">	}</span>
+<span class="ln" data-n="223">	// get a non-empty record in the buffer</span>
+<span class="ln" data-n="224">	m-&gt;from = 0;</span>
+<span class="ln" data-n="225">	p = m-&gt;op-&gt;start(m, &amp;m-&gt;index);</span>
+<span class="ln" data-n="226">	while (1) {</span>
+<span class="ln" data-n="227">		err = PTR_ERR(p);</span>
+<span class="ln" data-n="228">		if (!p || IS_ERR(p))	// EOF or an error</span>
+<span class="ln" data-n="229">			break;</span>
+<span class="ln" data-n="230">		err = m-&gt;op-&gt;show(m, p);</span>
+<span class="ln" data-n="231">		if (err &lt; 0)		// hard error</span>
+<span class="ln" data-n="232">			break;</span>
+<span class="ln" data-n="233">		if (unlikely(err))	// -&gt;show() says &quot;skip it&quot;</span>
+<span class="ln" data-n="234">			m-&gt;count = 0;</span>
+<span class="ln" data-n="235">		if (unlikely(!m-&gt;count)) { // empty record</span>
+<span class="ln" data-n="236">			p = m-&gt;op-&gt;next(m, p, &amp;m-&gt;index);</span>
+<span class="ln" data-n="237">			continue;</span>
+<span class="ln" data-n="238">		}</span>
+<span class="ln" data-n="239">		if (!seq_has_overflowed(m)) // got it</span>
+<span class="ln" data-n="240">			goto Fill;</span>
+<span class="ln" data-n="241">		// need a bigger buffer</span>
+<span class="ln" data-n="242">		m-&gt;op-&gt;stop(m, p);</span>
+<span class="ln" data-n="243">		kvfree(m-&gt;buf);</span>
+<span class="ln" data-n="244">		m-&gt;count = 0;</span>
+<span class="ln" data-n="245">		m-&gt;buf = seq_buf_alloc(m-&gt;size &lt;&lt;= 1);</span>
+<span class="ln" data-n="246">		if (!m-&gt;buf)</span>
+<span class="ln" data-n="247">			goto Enomem;</span>
+<span class="ln" data-n="248">		p = m-&gt;op-&gt;start(m, &amp;m-&gt;index);</span>
+<span class="ln" data-n="249">	}</span>
+<span class="ln" data-n="250">	// EOF or an error</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">23</span>
+          <h3>remove_proc_entry: 트리에서 떼고 열린 파일이 끝나기를 기다린다</h3>
+          <a class="read-where" href="#src=fs/proc/generic.c:706" title="소스 뷰어에서 열기"><code>fs/proc/generic.c</code> 706–728 ↗</a>
+          <span class="read-syms"><a href="#sym=remove_proc_entry"><code>remove_proc_entry</code></a></span>
+        </div>
+        <div class="read-text"><p><code>proc_demo_exit</code> 의 <code>remove_proc_entry</code> 는 쓰기 잠금 아래 항목을 트리에서 지운다(<code>rb_erase</code>). 이때 이미 열려 있는 <code>struct file</code> 이 있을 수 있으므로 <code>proc_entry_rundown</code> 이 그 사용이 끝나기를 보장한 뒤 참조를 내려 놓는다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 706–728 · 23줄</summary>
+          <pre class="code excerpt" data-src="fs/proc/generic.c" data-from="706" data-to="728"><code><span class="ln" data-n="706">	de = pde_subdir_find(parent, fn, len);</span>
+<span class="ln" data-n="707">	if (de) {</span>
+<span class="ln" data-n="708">		if (unlikely(pde_is_permanent(de))) {</span>
+<span class="ln" data-n="709">			WARN(1, &quot;removing permanent /proc entry '%s'&quot;, de-&gt;name);</span>
+<span class="ln" data-n="710">			de = NULL;</span>
+<span class="ln" data-n="711">		} else {</span>
+<span class="ln" data-n="712">			rb_erase(&amp;de-&gt;subdir_node, &amp;parent-&gt;subdir);</span>
+<span class="ln" data-n="713">			if (S_ISDIR(de-&gt;mode))</span>
+<span class="ln" data-n="714">				parent-&gt;nlink--;</span>
+<span class="ln" data-n="715">		}</span>
+<span class="ln" data-n="716">	}</span>
+<span class="ln" data-n="717">	write_unlock(&amp;proc_subdir_lock);</span>
+<span class="ln" data-n="718">	if (!de) {</span>
+<span class="ln" data-n="719">		WARN(1, &quot;name '%s'\n&quot;, name);</span>
+<span class="ln" data-n="720">		return;</span>
+<span class="ln" data-n="721">	}</span>
+<span class="ln" data-n="722"> </span>
+<span class="ln" data-n="723">	proc_entry_rundown(de);</span>
+<span class="ln" data-n="724"> </span>
+<span class="ln" data-n="725">	WARN(pde_subdir_first(de),</span>
+<span class="ln" data-n="726">	     &quot;%s: removing non-empty directory '%s/%s', leaking at least '%s'\n&quot;,</span>
+<span class="ln" data-n="727">	     __func__, de-&gt;parent-&gt;name, de-&gt;name, pde_subdir_first(de)-&gt;name);</span>
+<span class="ln" data-n="728">	pde_put(de);</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">24</span>
+          <h3>kobject_create_and_add: /sys/kernel 아래의 디렉터리</h3>
+          <a class="read-where" href="#src=lib/kobject.c:789" title="소스 뷰어에서 열기"><code>lib/kobject.c</code> 789–805 ↗</a>
+          <span class="read-syms"><a href="#sym=kobject_create_and_add"><code>kobject_create_and_add</code></a><a href="#sym=kobject_add"><code>kobject_add</code></a></span>
+        </div>
+        <div class="read-text"><p>sysfs 의 모든 항목은 <code>struct kobject</code> 라는 공통 바탕 위에 선다. <code>kobject_create_and_add(&quot;kernellab&quot;, kernel_kobj)</code> 는 kobject 를 만들어 이름과 부모(<code>kernel_kobj</code> 는 <code>/sys/kernel</code>) 를 붙인다. <code>kobject_add</code> → <code>kobject_add_internal</code>(210행)이 <code>create_dir</code>(240행) 을 부르고, 그것이 sysfs 쪽 디렉터리를 만든다. 같은 이름이 이미 있으면 <code>-EEXIST</code> 다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 789–805 · 17줄</summary>
+          <pre class="code excerpt" data-src="lib/kobject.c" data-from="789" data-to="805"><code><span class="ln" data-n="789">struct kobject *kobject_create_and_add(const char *name, struct kobject *parent)</span>
+<span class="ln" data-n="790">{</span>
+<span class="ln" data-n="791">	struct kobject *kobj;</span>
+<span class="ln" data-n="792">	int retval;</span>
+<span class="ln" data-n="793"> </span>
+<span class="ln" data-n="794">	kobj = kobject_create();</span>
+<span class="ln" data-n="795">	if (!kobj)</span>
+<span class="ln" data-n="796">		return NULL;</span>
+<span class="ln" data-n="797"> </span>
+<span class="ln" data-n="798">	retval = kobject_add(kobj, parent, &quot;%s&quot;, name);</span>
+<span class="ln" data-n="799">	if (retval) {</span>
+<span class="ln" data-n="800">		pr_warn(&quot;%s: kobject_add error: %d\n&quot;, __func__, retval);</span>
+<span class="ln" data-n="801">		kobject_put(kobj);</span>
+<span class="ln" data-n="802">		kobj = NULL;</span>
+<span class="ln" data-n="803">	}</span>
+<span class="ln" data-n="804">	return kobj;</span>
+<span class="ln" data-n="805">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">25</span>
+          <h3>sysfs_create_file: 읽기·쓰기가 있는지로 ops 고르기</h3>
+          <a class="read-where" href="#src=fs/sysfs/file.c:267" title="소스 뷰어에서 열기"><code>fs/sysfs/file.c</code> 267–300 ↗</a>
+          <span class="read-syms"><a href="#sym=sysfs_add_file_mode_ns"><code>sysfs_add_file_mode_ns</code></a><a href="#sym=sysfs_create_file_ns"><code>sysfs_create_file_ns</code></a></span>
+        </div>
+        <div class="read-text"><p><code>sysfs_create_file(lab_kobj, &amp;value_attr.attr)</code> 은 인라인 래퍼로 이 함수에 온다. kobject 의 <code>ktype-&gt;sysfs_ops</code> 에 <code>show</code> 와 <code>store</code> 가 모두 있으므로(아래 <code>kobj_sysfs_ops</code>) <code>sysfs_file_kfops_rw</code>(225행: <code>.seq_show</code> 와 <code>.write</code>) 가 선택된다. 속성의 <code>mode</code> 도 그대로 파일의 권한이 된다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 267–300 · 34줄</summary>
+          <pre class="code excerpt" data-src="fs/sysfs/file.c" data-from="267" data-to="300"><code><span class="ln" data-n="267">int sysfs_add_file_mode_ns(struct kernfs_node *parent,</span>
+<span class="ln" data-n="268">		const struct attribute *attr, umode_t mode, kuid_t uid,</span>
+<span class="ln" data-n="269">		kgid_t gid, const void *ns)</span>
+<span class="ln" data-n="270">{</span>
+<span class="ln" data-n="271">	struct kobject *kobj = parent-&gt;priv;</span>
+<span class="ln" data-n="272">	const struct sysfs_ops *sysfs_ops = kobj-&gt;ktype-&gt;sysfs_ops;</span>
+<span class="ln" data-n="273">	struct lock_class_key *key = NULL;</span>
+<span class="ln" data-n="274">	const struct kernfs_ops *ops = NULL;</span>
+<span class="ln" data-n="275">	struct kernfs_node *kn;</span>
+<span class="ln" data-n="276"> </span>
+<span class="ln" data-n="277">	/* every kobject with an attribute needs a ktype assigned */</span>
+<span class="ln" data-n="278">	if (WARN(!sysfs_ops, KERN_ERR</span>
+<span class="ln" data-n="279">			&quot;missing sysfs attribute operations for kobject: %s\n&quot;,</span>
+<span class="ln" data-n="280">			kobject_name(kobj)))</span>
+<span class="ln" data-n="281">		return -EINVAL;</span>
+<span class="ln" data-n="282"> </span>
+<span class="ln" data-n="283">	if (mode &amp; SYSFS_PREALLOC) {</span>
+<span class="ln" data-n="284">		if (sysfs_ops-&gt;show &amp;&amp; sysfs_ops-&gt;store)</span>
+<span class="ln" data-n="285">			ops = &amp;sysfs_prealloc_kfops_rw;</span>
+<span class="ln" data-n="286">		else if (sysfs_ops-&gt;show)</span>
+<span class="ln" data-n="287">			ops = &amp;sysfs_prealloc_kfops_ro;</span>
+<span class="ln" data-n="288">		else if (sysfs_ops-&gt;store)</span>
+<span class="ln" data-n="289">			ops = &amp;sysfs_prealloc_kfops_wo;</span>
+<span class="ln" data-n="290">	} else {</span>
+<span class="ln" data-n="291">		if (sysfs_ops-&gt;show &amp;&amp; sysfs_ops-&gt;store)</span>
+<span class="ln" data-n="292">			ops = &amp;sysfs_file_kfops_rw;</span>
+<span class="ln" data-n="293">		else if (sysfs_ops-&gt;show)</span>
+<span class="ln" data-n="294">			ops = &amp;sysfs_file_kfops_ro;</span>
+<span class="ln" data-n="295">		else if (sysfs_ops-&gt;store)</span>
+<span class="ln" data-n="296">			ops = &amp;sysfs_file_kfops_wo;</span>
+<span class="ln" data-n="297">	}</span>
+<span class="ln" data-n="298"> </span>
+<span class="ln" data-n="299">	if (!ops)</span>
+<span class="ln" data-n="300">		ops = &amp;sysfs_file_kfops_empty;</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">26</span>
+          <h3>__ATTR_RW: 속성 파일의 이름·권한·함수를 한 줄로</h3>
+          <a class="read-where" href="#src=include/linux/sysfs.h:256" title="소스 뷰어에서 열기"><code>include/linux/sysfs.h</code> 256 ↗</a>
+          <span class="read-syms"><a href="#sym=__ATTR_RW"><code>__ATTR_RW</code></a></span>
+        </div>
+        <div class="read-text"><p><code>__ATTR_RW(value)</code> 는 <code>__ATTR(value, 0644, value_show, value_store)</code> 로 펼쳐진다. 이름 <code>value</code>, 권한 0644(그래서 <code>ls -l</code> 에 <code>-rw-r--r--</code> 로 보인다), 읽기·쓰기 함수가 여기서 정해진다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 256 · 1줄</summary>
+          <pre class="code excerpt" data-src="include/linux/sysfs.h" data-from="256" data-to="256"><code><span class="ln" data-n="256">#define __ATTR_RW(_name) __ATTR(_name, 0644, _name##_show, _name##_store)</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">27</span>
+          <h3>cat: seq_show → kobj_attr_show → value_show</h3>
+          <a class="read-where" href="#src=fs/sysfs/file.c:40" title="소스 뷰어에서 열기"><code>fs/sysfs/file.c</code> 40–75 ↗</a>
+          <span class="read-syms"><a href="#sym=sysfs_kf_seq_show"><code>sysfs_kf_seq_show</code></a></span>
+        </div>
+        <div class="read-text"><p>읽기는 페이지 크기 버퍼를 0 으로 지운 뒤 <code>ops-&gt;show(kobj, attr, buf)</code> 를 부른다. 그 <code>show</code> 는 <code>sysfs_file_ops</code> 이 꺼낸 kobject 용 <code>kobj_attr_show</code>(다음 항목)이고, 결국 <code>value_show</code> 의 <code>sysfs_emit(buf, &quot;%d\n&quot;, value)</code> 이 만든 <code>42\n</code> 가 사용자 공간으로 간다. <code>sysfs_emit</code>(744행)은 버퍼가 페이지를 넘지 않게 하는 <code>scnprintf</code> 래퍼다. 반환 길이가 페이지 이상이면 잘못된 것으로 보고 경고를 찍는다(67–72행).</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 40–75 · 36줄</summary>
+          <pre class="code excerpt" data-src="fs/sysfs/file.c" data-from="40" data-to="75"><code><span class="ln" data-n="40">static int sysfs_kf_seq_show(struct seq_file *sf, void *v)</span>
+<span class="ln" data-n="41">{</span>
+<span class="ln" data-n="42">	struct kernfs_open_file *of = sf-&gt;private;</span>
+<span class="ln" data-n="43">	struct kobject *kobj = of-&gt;kn-&gt;parent-&gt;priv;</span>
+<span class="ln" data-n="44">	const struct sysfs_ops *ops = sysfs_file_ops(of-&gt;kn);</span>
+<span class="ln" data-n="45">	ssize_t count;</span>
+<span class="ln" data-n="46">	char *buf;</span>
+<span class="ln" data-n="47"> </span>
+<span class="ln" data-n="48">	if (WARN_ON_ONCE(!ops-&gt;show))</span>
+<span class="ln" data-n="49">		return -EINVAL;</span>
+<span class="ln" data-n="50"> </span>
+<span class="ln" data-n="51">	/* acquire buffer and ensure that it's &gt;= PAGE_SIZE and clear */</span>
+<span class="ln" data-n="52">	count = seq_get_buf(sf, &amp;buf);</span>
+<span class="ln" data-n="53">	if (count &lt; PAGE_SIZE) {</span>
+<span class="ln" data-n="54">		seq_commit(sf, -1);</span>
+<span class="ln" data-n="55">		return 0;</span>
+<span class="ln" data-n="56">	}</span>
+<span class="ln" data-n="57">	memset(buf, 0, PAGE_SIZE);</span>
+<span class="ln" data-n="58"> </span>
+<span class="ln" data-n="59">	count = ops-&gt;show(kobj, of-&gt;kn-&gt;priv, buf);</span>
+<span class="ln" data-n="60">	if (count &lt; 0)</span>
+<span class="ln" data-n="61">		return count;</span>
+<span class="ln" data-n="62"> </span>
+<span class="ln" data-n="63">	/*</span>
+<span class="ln" data-n="64">	 * The code works fine with PAGE_SIZE return but it's likely to</span>
+<span class="ln" data-n="65">	 * indicate truncated result or overflow in normal use cases.</span>
+<span class="ln" data-n="66">	 */</span>
+<span class="ln" data-n="67">	if (count &gt;= (ssize_t)PAGE_SIZE) {</span>
+<span class="ln" data-n="68">		printk(&quot;fill_read_buffer: %pS returned bad count\n&quot;,</span>
+<span class="ln" data-n="69">				ops-&gt;show);</span>
+<span class="ln" data-n="70">		/* Try to struggle along */</span>
+<span class="ln" data-n="71">		count = PAGE_SIZE - 1;</span>
+<span class="ln" data-n="72">	}</span>
+<span class="ln" data-n="73">	seq_commit(sf, count);</span>
+<span class="ln" data-n="74">	return 0;</span>
+<span class="ln" data-n="75">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">28</span>
+          <h3>kobj_attr_show · kobj_attr_store: attribute 를 kobj_attribute 로 되돌리기</h3>
+          <a class="read-where" href="#src=lib/kobject.c:820" title="소스 뷰어에서 열기"><code>lib/kobject.c</code> 820–842 ↗</a>
+          <span class="read-syms"><a href="#sym=kobj_attr_show"><code>kobj_attr_show</code></a><a href="#sym=kobj_attr_store"><code>kobj_attr_store</code></a></span>
+        </div>
+        <div class="read-text"><p>커널은 속성을 공통 타입 <code>struct attribute</code> 로 다루지만 모듈은 <code>struct kobj_attribute</code>(<code>attr</code> 과 <code>show</code>/<code>store</code> 포인터를 함께 담는 구조체) 를 만들었다. <code>container_of</code> 는 <code>attr</code> 주소에서 그것을 감싼 <code>kobj_attribute</code> 의 시작 주소를 계산하고, 거기서 <code>show</code>/<code>store</code> 포인터를 꺼내 부른다. <code>echo 42 &gt; …/value</code> 의 쪽은 이 함수의 <code>store</code> 이 <code>value_store</code> 다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 820–842 · 23줄</summary>
+          <pre class="code excerpt" data-src="lib/kobject.c" data-from="820" data-to="842"><code><span class="ln" data-n="820">static ssize_t kobj_attr_show(struct kobject *kobj, struct attribute *attr,</span>
+<span class="ln" data-n="821">			      char *buf)</span>
+<span class="ln" data-n="822">{</span>
+<span class="ln" data-n="823">	struct kobj_attribute *kattr;</span>
+<span class="ln" data-n="824">	ssize_t ret = -EIO;</span>
+<span class="ln" data-n="825"> </span>
+<span class="ln" data-n="826">	kattr = container_of(attr, struct kobj_attribute, attr);</span>
+<span class="ln" data-n="827">	if (kattr-&gt;show)</span>
+<span class="ln" data-n="828">		ret = kattr-&gt;show(kobj, kattr, buf);</span>
+<span class="ln" data-n="829">	return ret;</span>
+<span class="ln" data-n="830">}</span>
+<span class="ln" data-n="831"> </span>
+<span class="ln" data-n="832">static ssize_t kobj_attr_store(struct kobject *kobj, struct attribute *attr,</span>
+<span class="ln" data-n="833">			       const char *buf, size_t count)</span>
+<span class="ln" data-n="834">{</span>
+<span class="ln" data-n="835">	struct kobj_attribute *kattr;</span>
+<span class="ln" data-n="836">	ssize_t ret = -EIO;</span>
+<span class="ln" data-n="837"> </span>
+<span class="ln" data-n="838">	kattr = container_of(attr, struct kobj_attribute, attr);</span>
+<span class="ln" data-n="839">	if (kattr-&gt;store)</span>
+<span class="ln" data-n="840">		ret = kattr-&gt;store(kobj, kattr, buf, count);</span>
+<span class="ln" data-n="841">	return ret;</span>
+<span class="ln" data-n="842">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">29</span>
+          <h3>echo 42 &gt;: kernfs_fop_write_iter</h3>
+          <a class="read-where" href="#src=fs/kernfs/file.c:332" title="소스 뷰어에서 열기"><code>fs/kernfs/file.c</code> 332–342 ↗</a>
+          <span class="read-syms"><a href="#sym=kernfs_fop_write_iter"><code>kernfs_fop_write_iter</code></a></span>
+        </div>
+        <div class="read-text"><p>셸의 <code>echo 42 &gt; 파일</code> 은 <code>openat(O_WRONLY|O_CREAT|O_TRUNC)</code>, <code>dup2</code>, <code>write(1, &quot;42\n&quot;, 3)</code> 로 나타난다(추적). 그 <code>write</code> 의 내용을 커널이 먼저 페이지 버퍼로 복사하고(<code>copy_from_iter</code>), 문자열 끝에 <code>\0</code> 를 붙인 뒤 여기서 항목의 <code>ops-&gt;write</code> 를 부른다. <code>kernfs_get_active</code> 는 쓰는 동안 이 노드(그리고 모듈)가 사라지지 않게 한다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 332–342 · 11줄</summary>
+          <pre class="code excerpt" data-src="fs/kernfs/file.c" data-from="332" data-to="342"><code><span class="ln" data-n="332">	ops = kernfs_ops(of-&gt;kn);</span>
+<span class="ln" data-n="333">	if (ops-&gt;write)</span>
+<span class="ln" data-n="334">		len = ops-&gt;write(of, buf, len, iocb-&gt;ki_pos);</span>
+<span class="ln" data-n="335">	else</span>
+<span class="ln" data-n="336">		len = -EINVAL;</span>
+<span class="ln" data-n="337"> </span>
+<span class="ln" data-n="338">	kernfs_put_active(of-&gt;kn);</span>
+<span class="ln" data-n="339">	mutex_unlock(&amp;of-&gt;mutex);</span>
+<span class="ln" data-n="340"> </span>
+<span class="ln" data-n="341">	if (len &gt; 0)</span>
+<span class="ln" data-n="342">		iocb-&gt;ki_pos += len;</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">30</span>
+          <h3>sysfs_kf_write → value_store → kstrtoint</h3>
+          <a class="read-where" href="#src=fs/sysfs/file.c:127" title="소스 뷰어에서 열기"><code>fs/sysfs/file.c</code> 127–137 ↗</a>
+          <span class="read-syms"><a href="#sym=sysfs_kf_write"><code>sysfs_kf_write</code></a></span>
+        </div>
+        <div class="read-text"><p>sysfs 쪽의 콜백은 할 일이 하나뿐이다: kobject 의 <code>sysfs_ops-&gt;store</code> 에 버퍼와 길이를 넘긴다. <code>value_store</code> 는 <code>kstrtoint(buf, 10, &amp;value)</code> 로 숫자를 읽고, 받은 <code>count</code> 를 그대로 돌려준다(돌려주는 값이 셸의 <code>write</code> 결과가 된다). 숫자가 아니면 <code>kstrtoint</code> 의 오류 코드가 그대로 <code>write</code> 의 <code>-EINVAL</code> 로 나타난다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 127–137 · 11줄</summary>
+          <pre class="code excerpt" data-src="fs/sysfs/file.c" data-from="127" data-to="137"><code><span class="ln" data-n="127">static ssize_t sysfs_kf_write(struct kernfs_open_file *of, char *buf,</span>
+<span class="ln" data-n="128">			      size_t count, loff_t pos)</span>
+<span class="ln" data-n="129">{</span>
+<span class="ln" data-n="130">	const struct sysfs_ops *ops = sysfs_file_ops(of-&gt;kn);</span>
+<span class="ln" data-n="131">	struct kobject *kobj = of-&gt;kn-&gt;parent-&gt;priv;</span>
+<span class="ln" data-n="132"> </span>
+<span class="ln" data-n="133">	if (!count)</span>
+<span class="ln" data-n="134">		return 0;</span>
+<span class="ln" data-n="135"> </span>
+<span class="ln" data-n="136">	return ops-&gt;store(kobj, of-&gt;kn-&gt;priv, buf, count);</span>
+<span class="ln" data-n="137">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">31</span>
+          <h3>alloc_chrdev_region: major 0 을 주면 빈 번호를 찾는다</h3>
+          <a class="read-where" href="#src=fs/char_dev.c:236" title="소스 뷰어에서 열기"><code>fs/char_dev.c</code> 236–245 ↗</a>
+          <span class="read-syms"><a href="#sym=alloc_chrdev_region"><code>alloc_chrdev_region</code></a><a href="#sym=__register_chrdev_region"><code>__register_chrdev_region</code></a><a href="#sym=find_dynamic_major"><code>find_dynamic_major</code></a></span>
+        </div>
+        <div class="read-text"><p><code>alloc_chrdev_region(&amp;devno, 0, 1, &quot;kernellab&quot;)</code> 은 major 번호를 커널에 맡긴다. <code>__register_chrdev_region</code> 은 major 가 0 이면 <code>find_dynamic_major</code>(65행) 로 비어 있는 번호를 찾는다. 추적에서 <code>/dev/kernellab</code> 이 <code>253, 0</code> 으로 보였는데, 253 이 그렇게 할당된 동적 major 다(<code>MKDEV(cd-&gt;major, cd-&gt;baseminor)</code>).</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 236–245 · 10줄</summary>
+          <pre class="code excerpt" data-src="fs/char_dev.c" data-from="236" data-to="245"><code><span class="ln" data-n="236">int alloc_chrdev_region(dev_t *dev, unsigned baseminor, unsigned count,</span>
+<span class="ln" data-n="237">			const char *name)</span>
+<span class="ln" data-n="238">{</span>
+<span class="ln" data-n="239">	struct char_device_struct *cd;</span>
+<span class="ln" data-n="240">	cd = __register_chrdev_region(0, baseminor, count, name);</span>
+<span class="ln" data-n="241">	if (IS_ERR(cd))</span>
+<span class="ln" data-n="242">		return PTR_ERR(cd);</span>
+<span class="ln" data-n="243">	*dev = MKDEV(cd-&gt;major, cd-&gt;baseminor);</span>
+<span class="ln" data-n="244">	return 0;</span>
+<span class="ln" data-n="245">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">32</span>
+          <h3>cdev_add: 장치 번호 → struct cdev 등록</h3>
+          <a class="read-where" href="#src=fs/char_dev.c:479" title="소스 뷰어에서 열기"><code>fs/char_dev.c</code> 479–498 ↗</a>
+          <span class="read-syms"><a href="#sym=cdev_add"><code>cdev_add</code></a><a href="#sym=cdev_init"><code>cdev_init</code></a></span>
+        </div>
+        <div class="read-text"><p><code>cdev_init(&amp;lab_cdev, &amp;lab_fops)</code>(658행)은 <code>struct cdev</code> 를 초기화하고 <code>ops</code> 에 <code>lab_fops</code> 를 넣는다. <code>cdev_add(&amp;lab_cdev, devno, 1)</code> 은 <code>kobj_map</code> 으로 장치 번호 범위(253:0 부터 1개)와 이 <code>cdev</code> 를 연결한다. 즉 커널에는 ‘253:0 을 열면 <code>lab_fops</code> 를 쓴다’ 는 대응만 등록되고, <code>/dev</code> 에 파일이 생기는 일은 아직 아니다(다음 항목).</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 479–498 · 20줄</summary>
+          <pre class="code excerpt" data-src="fs/char_dev.c" data-from="479" data-to="498"><code><span class="ln" data-n="479">int cdev_add(struct cdev *p, dev_t dev, unsigned count)</span>
+<span class="ln" data-n="480">{</span>
+<span class="ln" data-n="481">	int error;</span>
+<span class="ln" data-n="482"> </span>
+<span class="ln" data-n="483">	p-&gt;dev = dev;</span>
+<span class="ln" data-n="484">	p-&gt;count = count;</span>
+<span class="ln" data-n="485"> </span>
+<span class="ln" data-n="486">	if (WARN_ON(dev == WHITEOUT_DEV)) {</span>
+<span class="ln" data-n="487">		error = -EBUSY;</span>
+<span class="ln" data-n="488">		goto err;</span>
+<span class="ln" data-n="489">	}</span>
+<span class="ln" data-n="490"> </span>
+<span class="ln" data-n="491">	error = kobj_map(cdev_map, dev, count, NULL,</span>
+<span class="ln" data-n="492">			 exact_match, exact_lock, p);</span>
+<span class="ln" data-n="493">	if (error)</span>
+<span class="ln" data-n="494">		goto err;</span>
+<span class="ln" data-n="495"> </span>
+<span class="ln" data-n="496">	kobject_get(p-&gt;kobj.parent);</span>
+<span class="ln" data-n="497"> </span>
+<span class="ln" data-n="498">	return 0;</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">33</span>
+          <h3>device_create 와 devtmpfs: /dev/kernellab 자동 생성</h3>
+          <a class="read-where" href="#src=drivers/base/devtmpfs.c:114" title="소스 뷰어에서 열기"><code>drivers/base/devtmpfs.c</code> 114–139 ↗</a>
+          <span class="read-syms"><a href="#sym=devtmpfs_create_node"><code>devtmpfs_create_node</code></a></span>
+        </div>
+        <div class="read-text"><p><code>device_create(lab_class, NULL, devno, NULL, &quot;kernellab&quot;)</code>(<code>drivers/base/core.c</code> 4451행)은 <code>struct device</code> 를 만들어 등록한다. 등록되면 devtmpfs 가 불려 이 파일을 만든다. 모드를 따로 정하지 않았으므로 <code>0600</code> 에 <code>S_IFCHR</code> 을 더해 문자 장치 파일이 되고, 장치 번호는 <code>dev-&gt;devt</code> 에서 온다. 추적의 <code>crw------- … 253, 0 /dev/kernellab</code> 가 이 값들이다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 114–139 · 26줄</summary>
+          <pre class="code excerpt" data-src="drivers/base/devtmpfs.c" data-from="114" data-to="139"><code><span class="ln" data-n="114">int devtmpfs_create_node(struct device *dev)</span>
+<span class="ln" data-n="115">{</span>
+<span class="ln" data-n="116">	const char *tmp = NULL;</span>
+<span class="ln" data-n="117">	struct req req;</span>
+<span class="ln" data-n="118"> </span>
+<span class="ln" data-n="119">	if (!thread)</span>
+<span class="ln" data-n="120">		return 0;</span>
+<span class="ln" data-n="121"> </span>
+<span class="ln" data-n="122">	req.mode = 0;</span>
+<span class="ln" data-n="123">	req.uid = GLOBAL_ROOT_UID;</span>
+<span class="ln" data-n="124">	req.gid = GLOBAL_ROOT_GID;</span>
+<span class="ln" data-n="125">	req.name = device_get_devnode(dev, &amp;req.mode, &amp;req.uid, &amp;req.gid, &amp;tmp);</span>
+<span class="ln" data-n="126">	if (!req.name)</span>
+<span class="ln" data-n="127">		return -ENOMEM;</span>
+<span class="ln" data-n="128"> </span>
+<span class="ln" data-n="129">	if (req.mode == 0)</span>
+<span class="ln" data-n="130">		req.mode = 0600;</span>
+<span class="ln" data-n="131">	if (is_blockdev(dev))</span>
+<span class="ln" data-n="132">		req.mode |= S_IFBLK;</span>
+<span class="ln" data-n="133">	else</span>
+<span class="ln" data-n="134">		req.mode |= S_IFCHR;</span>
+<span class="ln" data-n="135"> </span>
+<span class="ln" data-n="136">	req.dev = dev;</span>
+<span class="ln" data-n="137"> </span>
+<span class="ln" data-n="138">	return devtmpfs_submit_req(&amp;req, tmp);</span>
+<span class="ln" data-n="139">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">34</span>
+          <h3>여는 순간: chrdev_open 가 f_op 를 lab_fops 로 바꾼다</h3>
+          <a class="read-where" href="#src=fs/char_dev.c:407" title="소스 뷰어에서 열기"><code>fs/char_dev.c</code> 407–419 ↗</a>
+          <span class="read-syms"><a href="#sym=chrdev_open"><code>chrdev_open</code></a></span>
+        </div>
+        <div class="read-text"><p><code>openat(&quot;/dev/kernellab&quot;)</code> 은 inode 의 장치 번호로 <code>cdev</code> 를 찾은 뒤(위 386행 <code>kobj_lookup</code>) 여기에 온다. <code>fops_get(p-&gt;ops)</code> 로 <code>lab_fops</code> 를 얻어 모듈 참조를 올리고, <code>replace_fops(filp, fops)</code> 로 이 파일의 <code>f_op</code> 을 <em>교체</em> 한다. 그리고 나서 <code>filp-&gt;f_op-&gt;open</code>, 즉 <code>lab_open</code> 을 부른다. <code>dmesg</code> 에 <code>chardev_demo: open</code> 이 찍히는 곳이다. 참조를 올렸기 때문에 이 파일을 닫기 전에는 <code>rmmod</code> 가 <code>try_release_module_ref</code> 에서 거부된다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 407–419 · 13줄</summary>
+          <pre class="code excerpt" data-src="fs/char_dev.c" data-from="407" data-to="419"><code><span class="ln" data-n="407">	ret = -ENXIO;</span>
+<span class="ln" data-n="408">	fops = fops_get(p-&gt;ops);</span>
+<span class="ln" data-n="409">	if (!fops)</span>
+<span class="ln" data-n="410">		goto out_cdev_put;</span>
+<span class="ln" data-n="411"> </span>
+<span class="ln" data-n="412">	replace_fops(filp, fops);</span>
+<span class="ln" data-n="413">	if (filp-&gt;f_op-&gt;open) {</span>
+<span class="ln" data-n="414">		ret = filp-&gt;f_op-&gt;open(inode, filp);</span>
+<span class="ln" data-n="415">		if (ret)</span>
+<span class="ln" data-n="416">			goto out_cdev_put;</span>
+<span class="ln" data-n="417">	}</span>
+<span class="ln" data-n="418"> </span>
+<span class="ln" data-n="419">	return 0;</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">35</span>
+          <h3>vfs_read: f_op-&gt;read 를 부르는 곳</h3>
+          <a class="read-where" href="#src=fs/read_write.c:549" title="소스 뷰어에서 열기"><code>fs/read_write.c</code> 549–578 ↗</a>
+          <span class="read-syms"><a href="#sym=vfs_read"><code>vfs_read</code></a></span>
+        </div>
+        <div class="read-text"><p><code>cat</code> 의 <code>read(3, …, 4096)</code> 는 <code>ksys_read</code> → <code>vfs_read</code> 로 온다. 파일이 읽기용으로 열렸는지(<code>FMODE_READ</code>), 사용자 버퍼 주소가 접근 가능한지(<code>access_ok</code>)를 확인한 뒤 <code>file-&gt;f_op-&gt;read</code> 가 있으면 그것을, 없으면 <code>read_iter</code> 로 부른다. <code>lab_fops</code> 는 <code>.read</code> 를 제공했으므로 <code>lab_read</code> 이 직접 불린다. <code>sendfile64</code> 가 <code>EINVAL</code> 을 돌려준 것은 이 파일에 <code>read_iter</code> 가 없기 때문이다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 549–578 · 30줄</summary>
+          <pre class="code excerpt" data-src="fs/read_write.c" data-from="549" data-to="578"><code><span class="ln" data-n="549">ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)</span>
+<span class="ln" data-n="550">{</span>
+<span class="ln" data-n="551">	ssize_t ret;</span>
+<span class="ln" data-n="552"> </span>
+<span class="ln" data-n="553">	if (!(file-&gt;f_mode &amp; FMODE_READ))</span>
+<span class="ln" data-n="554">		return -EBADF;</span>
+<span class="ln" data-n="555">	if (!(file-&gt;f_mode &amp; FMODE_CAN_READ))</span>
+<span class="ln" data-n="556">		return -EINVAL;</span>
+<span class="ln" data-n="557">	if (unlikely(!access_ok(buf, count)))</span>
+<span class="ln" data-n="558">		return -EFAULT;</span>
+<span class="ln" data-n="559"> </span>
+<span class="ln" data-n="560">	ret = rw_verify_area(READ, file, pos, count);</span>
+<span class="ln" data-n="561">	if (ret)</span>
+<span class="ln" data-n="562">		return ret;</span>
+<span class="ln" data-n="563">	if (count &gt; MAX_RW_COUNT)</span>
+<span class="ln" data-n="564">		count =  MAX_RW_COUNT;</span>
+<span class="ln" data-n="565"> </span>
+<span class="ln" data-n="566">	if (file-&gt;f_op-&gt;read)</span>
+<span class="ln" data-n="567">		ret = file-&gt;f_op-&gt;read(file, buf, count, pos);</span>
+<span class="ln" data-n="568">	else if (file-&gt;f_op-&gt;read_iter)</span>
+<span class="ln" data-n="569">		ret = new_sync_read(file, buf, count, pos);</span>
+<span class="ln" data-n="570">	else</span>
+<span class="ln" data-n="571">		ret = -EINVAL;</span>
+<span class="ln" data-n="572">	if (ret &gt; 0) {</span>
+<span class="ln" data-n="573">		fsnotify_access(file);</span>
+<span class="ln" data-n="574">		add_rchar(current, ret);</span>
+<span class="ln" data-n="575">	}</span>
+<span class="ln" data-n="576">	inc_syscr(current);</span>
+<span class="ln" data-n="577">	return ret;</span>
+<span class="ln" data-n="578">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">36</span>
+          <h3>vfs_write: f_op-&gt;write 를 부르는 곳</h3>
+          <a class="read-where" href="#src=fs/read_write.c:663" title="소스 뷰어에서 열기"><code>fs/read_write.c</code> 663–693 ↗</a>
+          <span class="read-syms"><a href="#sym=vfs_write"><code>vfs_write</code></a></span>
+        </div>
+        <div class="read-text"><p><code>echo hello-chardev &gt; /dev/kernellab</code> 의 <code>write(1, …, 14)</code> 도 같은 구조다(<code>FMODE_WRITE</code> 확인 → <code>f_op-&gt;write</code>). <code>lab_write</code> 가 <code>count</code> 를 그대로 돌려주므로 셸은 14바이트를 썼다고 본다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 663–693 · 31줄</summary>
+          <pre class="code excerpt" data-src="fs/read_write.c" data-from="663" data-to="693"><code><span class="ln" data-n="663">ssize_t vfs_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)</span>
+<span class="ln" data-n="664">{</span>
+<span class="ln" data-n="665">	ssize_t ret;</span>
+<span class="ln" data-n="666"> </span>
+<span class="ln" data-n="667">	if (!(file-&gt;f_mode &amp; FMODE_WRITE))</span>
+<span class="ln" data-n="668">		return -EBADF;</span>
+<span class="ln" data-n="669">	if (!(file-&gt;f_mode &amp; FMODE_CAN_WRITE))</span>
+<span class="ln" data-n="670">		return -EINVAL;</span>
+<span class="ln" data-n="671">	if (unlikely(!access_ok(buf, count)))</span>
+<span class="ln" data-n="672">		return -EFAULT;</span>
+<span class="ln" data-n="673"> </span>
+<span class="ln" data-n="674">	ret = rw_verify_area(WRITE, file, pos, count);</span>
+<span class="ln" data-n="675">	if (ret)</span>
+<span class="ln" data-n="676">		return ret;</span>
+<span class="ln" data-n="677">	if (count &gt; MAX_RW_COUNT)</span>
+<span class="ln" data-n="678">		count =  MAX_RW_COUNT;</span>
+<span class="ln" data-n="679">	file_start_write(file);</span>
+<span class="ln" data-n="680">	if (file-&gt;f_op-&gt;write)</span>
+<span class="ln" data-n="681">		ret = file-&gt;f_op-&gt;write(file, buf, count, pos);</span>
+<span class="ln" data-n="682">	else if (file-&gt;f_op-&gt;write_iter)</span>
+<span class="ln" data-n="683">		ret = new_sync_write(file, buf, count, pos);</span>
+<span class="ln" data-n="684">	else</span>
+<span class="ln" data-n="685">		ret = -EINVAL;</span>
+<span class="ln" data-n="686">	if (ret &gt; 0) {</span>
+<span class="ln" data-n="687">		fsnotify_modify(file);</span>
+<span class="ln" data-n="688">		add_wchar(current, ret);</span>
+<span class="ln" data-n="689">	}</span>
+<span class="ln" data-n="690">	inc_syscw(current);</span>
+<span class="ln" data-n="691">	file_end_write(file);</span>
+<span class="ln" data-n="692">	return ret;</span>
+<span class="ln" data-n="693">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">37</span>
+          <h3>simple_read_from_buffer: copy_to_user 를 감싼 도우미</h3>
+          <a class="read-where" href="#src=fs/libfs.c:1104" title="소스 뷰어에서 열기"><code>fs/libfs.c</code> 1104–1122 ↗</a>
+          <span class="read-syms"><a href="#sym=simple_read_from_buffer"><code>simple_read_from_buffer</code></a><a href="#sym=copy_to_user"><code>copy_to_user</code></a></span>
+        </div>
+        <div class="read-text"><p><code>lab_read</code> 의 본체다. 파일 위치가 저장한 길이(<code>available</code>)를 넘으면 0(EOF) 을 돌려주고, 요청이 남은 양보다 크면 잘린 다음 <code>copy_to_user</code> 로 복사한다. 한 바이트도 복사하지 못했으면 <code>-EFAULT</code>, 아니면 위치를 앞으로 옮기고 읽은 바이트 수를 돌려준다. 사용자 포인터를 직접 넘겨 읽는 <code>copy_to_user</code>/<code>copy_from_user</code>(<code>include/linux/uaccess.h</code> 205·217행)만이 사용자 메모리에 합법적으로 닿는 방법이다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1104–1122 · 19줄</summary>
+          <pre class="code excerpt" data-src="fs/libfs.c" data-from="1104" data-to="1122"><code><span class="ln" data-n="1104">ssize_t simple_read_from_buffer(void __user *to, size_t count, loff_t *ppos,</span>
+<span class="ln" data-n="1105">				const void *from, size_t available)</span>
+<span class="ln" data-n="1106">{</span>
+<span class="ln" data-n="1107">	loff_t pos = *ppos;</span>
+<span class="ln" data-n="1108">	size_t ret;</span>
+<span class="ln" data-n="1109"> </span>
+<span class="ln" data-n="1110">	if (pos &lt; 0)</span>
+<span class="ln" data-n="1111">		return -EINVAL;</span>
+<span class="ln" data-n="1112">	if (pos &gt;= available || !count)</span>
+<span class="ln" data-n="1113">		return 0;</span>
+<span class="ln" data-n="1114">	if (count &gt; available - pos)</span>
+<span class="ln" data-n="1115">		count = available - pos;</span>
+<span class="ln" data-n="1116">	ret = copy_to_user(to, from + pos, count);</span>
+<span class="ln" data-n="1117">	if (ret == count)</span>
+<span class="ln" data-n="1118">		return -EFAULT;</span>
+<span class="ln" data-n="1119">	count -= ret;</span>
+<span class="ln" data-n="1120">	*ppos = pos + count;</span>
+<span class="ln" data-n="1121">	return count;</span>
+<span class="ln" data-n="1122">}</span></code></pre>
+        </details>
+      </article>
+    </section>
+
+  </div>
+  <div id="code-modal" hidden>
+    <div class="code-win" role="dialog" aria-modal="true" aria-label="소스 뷰어">
+      <div class="term-bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span id="code-title">src/</span>
+        <span id="code-meta"></span>
+        <button id="code-close" class="ghost-btn" type="button" aria-label="닫기">✕ 닫기</button>
+      </div>
+      <div class="code-main">
+        <div id="code-scroll"><pre id="code-body"></pre></div>
+        <aside id="sym-panel" hidden>
+          <header><b id="sym-name"></b><button id="sym-close" class="ghost-btn" type="button" aria-label="닫기">✕</button></header>
+          <div id="sym-body"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  <script src="../js/lab.js"></script>
+  <script src="../js/codeview.js"></script>
+</body>
+</html>

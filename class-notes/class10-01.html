@@ -14,13 +14,13 @@
 <table>
 <thead><tr><th>예제</th><th>보여 주는 것</th></tr></thead>
 <tbody>
-<tr><td><a href="fork.html">fork</a></td><td><code>fork</code> 한 번에 반환값 둘 — PID와 PPID 출력</td></tr>
-<tr><td><a href="execlp.html">execlp</a></td><td>PATH에서 <code>ls</code>를 찾아 교체 (인자 나열)</td></tr>
-<tr><td><a href="execv.html">execv</a></td><td><code>/bin/ls</code>를 경로로 교체 (인자 배열)</td></tr>
-<tr><td><a href="forkNexec.html">forkNexec</a></td><td>자식만 <code>ls</code>로 바꾸고 부모는 계속</td></tr>
-<tr><td><a href="wait.html">wait</a></td><td>자식 <code>exit(2)</code> → 부모 <code>wait</code> → status 해석</td></tr>
-<tr><td><a href="waitpid.html">waitpid</a></td><td><code>WNOHANG</code>으로 1초마다 찔러 보기</td></tr>
-<tr><td><a href="atexit.html">atexit</a></td><td>종료 처리기 두 개의 호출 순서</td></tr>
+<tr><td><a href="#ex=fork">fork</a></td><td><code>fork</code> 한 번에 반환값 둘 — PID와 PPID 출력</td></tr>
+<tr><td><a href="#ex=execlp">execlp</a></td><td>PATH에서 <code>ls</code>를 찾아 교체 (인자 나열)</td></tr>
+<tr><td><a href="#ex=execv">execv</a></td><td><code>/bin/ls</code>를 경로로 교체 (인자 배열)</td></tr>
+<tr><td><a href="#ex=forkNexec">forkNexec</a></td><td>자식만 <code>ls</code>로 바꾸고 부모는 계속</td></tr>
+<tr><td><a href="#ex=wait">wait</a></td><td>자식 <code>exit(2)</code> → 부모 <code>wait</code> → status 해석</td></tr>
+<tr><td><a href="#ex=waitpid">waitpid</a></td><td><code>WNOHANG</code>으로 1초마다 찔러 보기</td></tr>
+<tr><td><a href="#ex=atexit">atexit</a></td><td>종료 처리기 두 개의 호출 순서</td></tr>
 </tbody>
 </table>
 <p>일곱 예제는 Ubuntu(gcc)와 macOS(clang) 양쪽에서 경고 없이 빌드됩니다.</p>
@@ -67,7 +67,7 @@ $ make check             # python3 test_examples.py (8회 실행)</code></pre>
 <p>여섯 개는 모두 라이브러리 함수이고, 시스템 호출은 <code>execve(path, argv, envp)</code> 하나입니다. 여섯 모두 결국 이 한 호출로 모입니다. <code>execvpe</code>는 GNU 확장이라 <code>_GNU_SOURCE</code>가 필요합니다.</p>
 
 <h3>execlp.c와 execv.c: 같은 ls -a, 두 가지 호출</h3>
-<p><a href="execlp.html">execlp</a>와 <a href="execv.html">execv</a>는 둘 다 <code>ls -a</code>가 되는 프로그램이고, 인자를 전달하는 방식만 다릅니다.</p>
+<p><a href="#ex=execlp">execlp</a>와 <a href="#ex=execv">execv</a>는 둘 다 <code>ls -a</code>가 되는 프로그램이고, 인자를 전달하는 방식만 다릅니다.</p>
 <pre><code>/* execlp.c */
 printf("--&gt; Before exec function\n");
 if (execlp("ls", "ls", "-a", (char *)NULL) == -1) {
@@ -132,7 +132,7 @@ if (execv("/bin/ls", argv) == -1) {
 <p>stdio 버퍼와 atexit 등록이 "복제된다" 쪽에 들어 있다는 점을 기억해 두십시오. 2부의 함정이 여기서 나옵니다.</p>
 
 <h3>fork.c: switch (pid = fork()) 세 갈래</h3>
-<p><a href="fork.html">fork</a> 예제는 대입과 분기를 한 줄에 쓴 <code>switch (pid = fork())</code>로 세 갈래를 나눕니다. 반환값이 세 갈래의 열쇠입니다.</p>
+<p><a href="#ex=fork">fork</a> 예제는 대입과 분기를 한 줄에 쓴 <code>switch (pid = fork())</code>로 세 갈래를 나눕니다. 반환값이 세 갈래의 열쇠입니다.</p>
 <pre><code>switch (pid = fork()) {
     case -1 :  /* fork failed */
         perror("fork");
@@ -181,7 +181,7 @@ printf("End of fork\n");</code></pre>
 <p>정리하면 새 프로세스(fork) + 새 프로그램(exec) + 끝 기다리기(wait) = 명령 실행입니다.</p>
 
 <h3>forkNexec.c: 자식만 ls가 된다</h3>
-<p><a href="forkNexec.html">forkNexec</a>는 <code>fork.c</code>와 같은 <code>switch</code>로 역할을 나누고, 자식 가지에서만 exec를 합니다.</p>
+<p><a href="#ex=forkNexec">forkNexec</a>는 <code>fork.c</code>와 같은 <code>switch</code>로 역할을 나누고, 자식 가지에서만 exec를 합니다.</p>
 <pre><code>case 0 :    /* child process */
     printf("--&gt; Child Process\n");
     if (execlp("ls", "ls", "-a", (char *)NULL) == -1) {
@@ -245,7 +245,7 @@ return 0;          /* 부모는 기다리지 않고 끝난다 */</code></pre>
 <p><code>_exit</code>를 직접 부르면 정리 없이 즉시 커널로 갑니다. 1~3단계를 건너뛰는 것입니다. <code>abort</code>와 시그널에 의한 종료도 1~3단계를 건너뜁니다. 9주차 <code>exit_how</code>에서 <code>_exit(3)</code>이 "정리 없이 즉시"였던 이유가 4단계의 위치에 있고, 자식의 실패 경로에 <code>_exit</code>를 쓰는 이유도 여기에 있습니다.</p>
 
 <h3>atexit.c: 종료 처리기 등록</h3>
-<p><a href="atexit.html">atexit</a> 예제는 <code>"Cleanup 1 is called."</code>와 <code>"Cleanup 2 is called."</code>를 찍는 함수 두 개를 등록하고 <code>exit(0)</code>을 부릅니다.</p>
+<p><a href="#ex=atexit">atexit</a> 예제는 <code>"Cleanup 1 is called."</code>와 <code>"Cleanup 2 is called."</code>를 찍는 함수 두 개를 등록하고 <code>exit(0)</code>을 부릅니다.</p>
 <pre><code>int main(void) {
     atexit(cleanup1);
     atexit(cleanup2);
@@ -322,7 +322,7 @@ pid = fork();</code></pre>
 </ul>
 
 <h3>wait.c: 자식 exit(2)를 부모가 받는다</h3>
-<p><a href="wait.html">wait</a> 예제에서 자식은 "--&gt; Child Process"를 찍고 <code>exit(2)</code>로 끝나고, 부모는 그 상태를 받아 원시 값과 매크로 값을 함께 보여 줍니다.</p>
+<p><a href="#ex=wait">wait</a> 예제에서 자식은 "--&gt; Child Process"를 찍고 <code>exit(2)</code>로 끝나고, 부모는 그 상태를 받아 원시 값과 매크로 값을 함께 보여 줍니다.</p>
 <pre><code>default :  /* parent process */
     while (wait(&amp;status) != pid)
         continue;
@@ -372,7 +372,7 @@ pid = fork();</code></pre>
 </ul>
 
 <h3>waitpid.c: WNOHANG으로 1초마다 찔러 본다</h3>
-<p><a href="waitpid.html">waitpid</a> 예제는 <code>switch</code> 대신 <code>if</code>를 쓰지만 같은 세 갈래입니다(<code>&lt; 0</code> 실패, <code>== 0</code> 자식, 나머지 부모). 자식은 "--&gt; Child process"를 찍고 3초 잔 뒤 <code>exit(3)</code>을 합니다. 이 3초가 부모가 폴링할 시간을 벌어 줍니다.</p>
+<p><a href="#ex=waitpid">waitpid</a> 예제는 <code>switch</code> 대신 <code>if</code>를 쓰지만 같은 세 갈래입니다(<code>&lt; 0</code> 실패, <code>== 0</code> 자식, 나머지 부모). 자식은 "--&gt; Child process"를 찍고 3초 잔 뒤 <code>exit(3)</code>을 합니다. 이 3초가 부모가 폴링할 시간을 벌어 줍니다.</p>
 <pre><code>printf("--&gt; Parent process\n");
 while (waitpid(pid, &amp;status, WNOHANG) == 0) {
     printf("Parent still wait...\n");

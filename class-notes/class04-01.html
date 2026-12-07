@@ -1,5 +1,5 @@
 <p>지난 시간에는 파일을 열고 바이트를 읽고 쓰는 프로그램을 다뤘습니다. 이번 시간에는 범위를 넓혀, 그 파일에 붙은 이름과 속성, 그리고 파일을 찾아가는 경로와 디렉토리를 살펴봅니다. 시작하기 전에 질문 하나를 기억해 둡니다. <strong>파일 이름을 지웠는데도 그 파일의 내용을 읽을 수 있을까요?</strong> 하드 링크와 열린 파일 디스크립터를 배우고 나면 이 질문에 이유를 붙여 답할 수 있습니다.</p>
-<p>실습 프로그램은 두 개입니다. <a href="mystat.html">mystat</a>은 파일 하나의 속성을 보여 주고, <a href="mini_ls.html">mini_ls</a>는 디렉토리 안의 이름과 속성을 보여 줍니다. 출력만 따라 적지 말고, 어떤 API가 그 값을 얻었는지를 함께 찾아보는 것이 목표입니다.</p>
+<p>실습 프로그램은 두 개입니다. <a href="#ex=mystat">mystat</a>은 파일 하나의 속성을 보여 주고, <a href="#ex=mini_ls">mini_ls</a>는 디렉토리 안의 이름과 속성을 보여 줍니다. 출력만 따라 적지 말고, 어떤 API가 그 값을 얻었는지를 함께 찾아보는 것이 목표입니다.</p>
 
 <h2>1부 파일과 경로</h2>
 <p>파일을 세 부분으로 나누어 생각합니다. 우리가 입력하는 <strong>이름</strong>, 파일의 속성을 관리하는 <strong>inode</strong>, 그리고 실제 <strong>내용</strong>입니다. <code>이름 → inode → 내용</code>이라는 관계를 이해하면 뒤에 나오는 링크와 삭제가 자연스럽게 이어집니다. 다만 이것은 일반 파일을 설명하기 위한 개념 모델이며, 실제 디스크 배치를 그린 것은 아닙니다.</p>
@@ -108,7 +108,7 @@ printf("inode=%ju links=%ju\n",
 <li><strong>종류 판정</strong>: <code>S_ISREG</code>, <code>S_ISDIR</code>, <code>S_ISLNK</code> 매크로에 <code>st_mode</code>를 넘겨 판정합니다.</li>
 <li><strong>출력 형식</strong>: 정수형을 <code>uintmax_t</code>로 변환해 <code>%ju</code>로 출력합니다. <code>st_ino</code>나 <code>st_nlink</code> 같은 필드의 원래 정수형 크기를 함부로 가정하지 않기 위해 변환과 형식 지정자를 맞춘 것입니다.</li>
 </ul>
-<p>위 코드는 핵심 부분만 발췌한 것입니다. 완성된 <a href="mystat.html">mystat</a>에는 인자 개수 검사와 필요한 헤더, 그 밖의 파일 종류 판정, 출력 오류 처리도 들어 있습니다. <code>stat</code>이 아니라 <code>lstat</code>을 사용하므로 심볼릭 링크 자체를 구별할 수 있다는 점이 뒤의 실습에서 중요해집니다.</p>
+<p>위 코드는 핵심 부분만 발췌한 것입니다. 완성된 <a href="#ex=mystat">mystat</a>에는 인자 개수 검사와 필요한 헤더, 그 밖의 파일 종류 판정, 출력 오류 처리도 들어 있습니다. <code>stat</code>이 아니라 <code>lstat</code>을 사용하므로 심볼릭 링크 자체를 구별할 수 있다는 점이 뒤의 실습에서 중요해집니다.</p>
 <p>함수의 반환값과 프로그램의 종료 상태는 별개입니다. <code>lstat</code>이 -1을 반환한다고 프로그램의 종료 상태가 -1이 되는 것이 아니며, 이 예제는 조회 실패 시 <code>return 1</code>, 사용법 오류에는 <code>return 2</code>를 사용합니다.</p>
 
 <h3>접근 권한 비트</h3>
@@ -247,7 +247,7 @@ cat "$RUN/soft.txt"
 <tr><td><code>mystat soft.txt</code></td><td><code>type=symlink</code>, 조회 성공</td><td><code>lstat</code>은 링크 자체를 조사함</td></tr>
 </tbody>
 </table>
-<p>처음의 질문으로 돌아가면, 이름 하나가 없어져도 다른 하드 링크가 남아 있으면 내용을 읽을 수 있습니다. 반면 심볼릭 링크는 저장한 경로를 따라가므로 깨진 링크가 됩니다. 그래도 <a href="mystat.html">mystat</a>은 <code>lstat</code>을 사용하므로 <code>soft.txt</code> 자체의 속성은 읽을 수 있습니다. 결과를 설명할 때는 “하드 링크는 살아 있고 심볼릭 링크는 깨졌다”에서 멈추지 말고, “같은 inode”와 “대상 경로”라는 표현을 넣어 이유까지 말할 수 있어야 합니다.</p>
+<p>처음의 질문으로 돌아가면, 이름 하나가 없어져도 다른 하드 링크가 남아 있으면 내용을 읽을 수 있습니다. 반면 심볼릭 링크는 저장한 경로를 따라가므로 깨진 링크가 됩니다. 그래도 <a href="#ex=mystat">mystat</a>은 <code>lstat</code>을 사용하므로 <code>soft.txt</code> 자체의 속성은 읽을 수 있습니다. 결과를 설명할 때는 “하드 링크는 살아 있고 심볼릭 링크는 깨졌다”에서 멈추지 말고, “같은 inode”와 “대상 경로”라는 표현을 넣어 이유까지 말할 수 있어야 합니다.</p>
 
 <h3>unlink와 열린 파일의 수명</h3>
 <p>이번에는 이름이 하나도 남지 않는 경우를 생각합니다.</p>
@@ -302,7 +302,7 @@ if (closedir(dir) == -1) {
 <li><strong>정리</strong>: 반복문을 끝낸 뒤에는 <code>closedir</code>를 호출합니다.</li>
 </ul>
 <p>초기화를 반복문 밖에서 처음 한 번만 해서는 안 됩니다. 반복문 안에서 호출한 다른 함수가 <code>errno</code>를 바꿔 놓았을 수 있기 때문입니다. 그렇게 되면 정상적으로 디렉토리 끝에 도달했는데도 이전에 남은 오류 값을 지금의 오류로 잘못 읽게 됩니다.</p>
-<p>위 코드는 핵심 반복문만 발췌한 것으로, <code>dir</code>는 <code>opendir</code>에 성공한 뒤의 포인터이고 <code>status</code>는 0으로 초기화한 <code>int</code>입니다. 완성된 코드는 <a href="mini_ls.html">mini_ls</a>에 있습니다.</p>
+<p>위 코드는 핵심 반복문만 발췌한 것으로, <code>dir</code>는 <code>opendir</code>에 성공한 뒤의 포인터이고 <code>status</code>는 0으로 초기화한 <code>int</code>입니다. 완성된 코드는 <a href="#ex=mini_ls">mini_ls</a>에 있습니다.</p>
 
 <h3>디렉토리 엔트리 처리</h3>
 <ul>
@@ -336,7 +336,7 @@ if (fstatat(dfd, ent-&gt;d_name, &amp;st,
 </ul>
 <p>FD를 함께 넘기는 이유는 상대 이름을 어느 디렉토리에서 찾을지 분명히 하기 위해서입니다. <code>stat(ent-&gt;d_name, &amp;st)</code>만 쓰면 프로세스의 현재 작업 디렉토리를 기준으로 이름을 찾게 되는데, 그곳은 지금 순회 중인 디렉토리와 다를 수 있습니다. <code>AT_SYMLINK_NOFOLLOW</code>를 지정했으므로 앞에서 깨진 <code>soft.txt</code>도 링크 자체의 정보를 출력할 수 있습니다.</p>
 <p>항목 하나의 속성을 얻지 못하면 그 이름의 오류를 출력하고 다음 항목으로 넘어갑니다. 대신 <code>status = 1</code>을 남겨, 일부만 처리했는데 전체가 성공한 것처럼 보고하지 않도록 합니다. 디렉토리 자체를 열지 못한 경우와는 처리 위치가 다릅니다.</p>
-<p>위 코드는 설명을 위해 두 구간을 함께 제시한 것입니다. <code>dirfd</code>는 반복 전에 한 번 호출하고 실패하면 <code>closedir</code>로 정리하며, <code>fstatat</code>은 <code>readdir</code>로 이름을 얻은 반복문 안에서 호출합니다. <code>dirfd</code>로 얻은 FD는 따로 닫지 않고 <code>closedir</code>로 스트림을 정리합니다. 실제 정리 경로는 <a href="mini_ls.html">mini_ls</a>의 소스를 참고합니다. 한 가지 한계도 알아 둡니다. <code>fstatat</code>은 경로 문자열을 조합하는 일을 줄여 주지만, 순회하는 동안 일어나는 이름 변경 자체를 막아 주지는 않습니다.</p>
+<p>위 코드는 설명을 위해 두 구간을 함께 제시한 것입니다. <code>dirfd</code>는 반복 전에 한 번 호출하고 실패하면 <code>closedir</code>로 정리하며, <code>fstatat</code>은 <code>readdir</code>로 이름을 얻은 반복문 안에서 호출합니다. <code>dirfd</code>로 얻은 FD는 따로 닫지 않고 <code>closedir</code>로 스트림을 정리합니다. 실제 정리 경로는 <a href="#ex=mini_ls">mini_ls</a>의 소스를 참고합니다. 한 가지 한계도 알아 둡니다. <code>fstatat</code>은 경로 문자열을 조합하는 일을 줄여 주지만, 순회하는 동안 일어나는 이름 변경 자체를 막아 주지는 않습니다.</p>
 
 <h3>디렉토리 생성과 삭제</h3>
 <ul>
@@ -398,7 +398,7 @@ strace -e openat,getdents64,newfstatat,close \
 <li><strong>경계 입력</strong>: 빈 디렉토리, 숨김 파일, 공백이 있는 이름을 확인합니다.</li>
 <li><strong>실패 입력</strong>: 일반 파일과 없는 경로를 인자로 주어 오류를 확인합니다.</li>
 </ul>
-<p><a href="mini_ls.html">mini_ls</a>는 정렬과 재귀 없이 한 디렉토리의 엔트리를 조회하며, 출력 열은 <code>종류 inode 크기 이름</code> 순서입니다. 앞의 실습을 그대로 따라왔다면 <code>$RUN</code>에는 <code>.hidden</code>, <code>hard.txt</code>, <code>soft.txt</code>, <code>space name.txt</code>, <code>sub</code> 다섯 항목이 보입니다. 출력 순서와 inode 번호는 환경에 따라 달라집니다. <code>soft.txt</code>는 종류가 <code>l</code>로 나오며, 깨진 심볼릭 링크여도 링크 자체의 속성 조회는 성공합니다. <code>space name.txt</code>의 크기는 6입니다.</p>
+<p><a href="#ex=mini_ls">mini_ls</a>는 정렬과 재귀 없이 한 디렉토리의 엔트리를 조회하며, 출력 열은 <code>종류 inode 크기 이름</code> 순서입니다. 앞의 실습을 그대로 따라왔다면 <code>$RUN</code>에는 <code>.hidden</code>, <code>hard.txt</code>, <code>soft.txt</code>, <code>space name.txt</code>, <code>sub</code> 다섯 항목이 보입니다. 출력 순서와 inode 번호는 환경에 따라 달라집니다. <code>soft.txt</code>는 종류가 <code>l</code>로 나오며, 깨진 심볼릭 링크여도 링크 자체의 속성 조회는 성공합니다. <code>space name.txt</code>의 크기는 6입니다.</p>
 <table>
 <thead><tr><th>입력</th><th>기대 결과</th></tr></thead>
 <tbody>
@@ -426,9 +426,9 @@ strace -e openat,getdents64,newfstatat,close \
 
 <h2>정리</h2>
 <ul>
-<li><a href="mystat.html">mystat</a>으로 종류, inode, 링크 수, 권한, 크기를 확인합니다.</li>
+<li><a href="#ex=mystat">mystat</a>으로 종류, inode, 링크 수, 권한, 크기를 확인합니다.</li>
 <li>링크 생성 전후와 이름 삭제 전후의 결과를 비교합니다.</li>
-<li><a href="mini_ls.html">mini_ls</a>에서 디렉토리의 끝과 오류를 구분합니다.</li>
+<li><a href="#ex=mini_ls">mini_ls</a>에서 디렉토리의 끝과 오류를 구분합니다.</li>
 <li>코드와 실행 로그, 그리고 관찰한 차이를 설명하는 글을 제출합니다.</li>
 </ul>
 <p>실행 로그에는 일반 파일과 디렉토리, 하드 링크와 심볼릭 링크, 깨진 링크, 없는 경로가 들어가야 하고, 설명에는 <code>stat</code>/<code>lstat</code>의 차이와 디렉토리의 x 권한이 포함되어야 합니다. inode 숫자를 다른 사람의 화면과 맞추는 것이 아니라, 자신의 실행 안에서 어떤 값이 같고 무엇이 달라졌는지를 보여 주는 것이 중요합니다. 추가 구현으로는 이름 정렬 또는 숨김 파일 옵션 가운데 하나를 선택해 볼 수 있습니다.</p>

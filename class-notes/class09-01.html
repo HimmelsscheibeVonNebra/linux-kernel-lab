@@ -42,7 +42,7 @@
 <p>이 상태들은 <code>/proc/PID/status</code>의 다섯 줄로 관찰할 수 있습니다. <code>SigPnd</code>·<code>ShdPnd</code>(보류), <code>SigBlk</code>(블록), <code>SigIgn</code>(무시), <code>SigCgt</code>(잡음)입니다.</p>
 
 <h3>번호와 이름: kill -l</h3>
-<p><code>kill -l</code>은 셸이 아는 시그널 번호와 이름의 표를 보여 줍니다. 실습 프로그램 <a href="sig_names.html">sig_names</a>가 같은 표를 C로 만듭니다.</p>
+<p><code>kill -l</code>은 셸이 아는 시그널 번호와 이름의 표를 보여 줍니다. 실습 프로그램 <a href="#ex=sig_names">sig_names</a>가 같은 표를 C로 만듭니다.</p>
 <ul>
 <li>코드에서는 항상 <code>SIGINT</code> 같은 이름 매크로를 씁니다. 번호는 아키텍처마다 다를 수 있기 때문입니다.</li>
 <li>1–31이 표준 시그널입니다. 34 이후의 <code>SIGRTMIN+</code>는 실시간 시그널이며, 표준 시그널과 달리 큐잉됩니다.</li>
@@ -85,7 +85,7 @@
 <p>이 raw 값은 <code>waitpid</code>가 채워 주는 <code>int</code> 하나입니다. 비트 배치를 직접 세지는 않습니다. <code>WIFEXITED</code> 같은 매크로로 판정하는 것이 표준입니다. 또 코어 비트 0x80은 "코어를 남기려 했다"는 보고일 뿐이고, 파일이 실제로 남는지는 2부에서 볼 별개의 조건이 결정합니다.</p>
 
 <h3>exit_how: raw status 직접 보기</h3>
-<p><a href="exit_how.html">exit_how</a>는 부모가 자식을 만들고, 자식이 끝난 방식을 <code>waitpid</code>가 준 status로 읽어 <code>0x%04x</code> 형식으로 출력하는 관찰 도구입니다.</p>
+<p><a href="#ex=exit_how">exit_how</a>는 부모가 자식을 만들고, 자식이 끝난 방식을 <code>waitpid</code>가 준 status로 읽어 <code>0x%04x</code> 형식으로 출력하는 관찰 도구입니다.</p>
 <ul>
 <li><code>0x0300</code>: <code>exit(3)</code>. 종료 코드 3이 상위 8비트에 있는 정상 종료입니다.</li>
 <li><code>0x0086</code>: <code>abort()</code>가 자기에게 <code>SIGABRT</code>(6)를 보낸 경우입니다. 0x80 자리의 8은 코어 비트가 켜졌다는 뜻입니다.</li>
@@ -133,7 +133,7 @@
 
 <h3>$?로 확인하는 시그널 종료: TERM과 KILL</h3>
 <ul>
-<li>143 = 128 + 15. <code>SIGTERM</code>(15)으로 종료된 자식에 대한 셸의 보고입니다. <a href="exit_how.html">exit_how</a>가 보여 준 raw <code>0x000f</code>와 같은 사실을 가리킵니다.</li>
+<li>143 = 128 + 15. <code>SIGTERM</code>(15)으로 종료된 자식에 대한 셸의 보고입니다. <a href="#ex=exit_how">exit_how</a>가 보여 준 raw <code>0x000f</code>와 같은 사실을 가리킵니다.</li>
 <li>137 = 128 + 9. <code>SIGKILL</code>(9)입니다. 잡을 수 없는 시그널이므로 기본 동작이 반드시 일어납니다.</li>
 <li>셸이 출력하는 <code>Terminated</code> 줄은 셸이 자식의 상태 변화를 통지받았다는 뜻입니다. 이 통지를 맡는 <code>SIGCHLD</code>는 다음 차시의 주제입니다.</li>
 </ul>
@@ -188,7 +188,7 @@ sigaction(SIGINT, &amp;sa, NULL);</code></pre>
 <p>재시작 여부(<code>SA_RESTART</code>), 핸들러 형태(<code>SA_SIGINFO</code>), 추가 블록(<code>sa_mask</code>)을 코드가 직접 정하므로 계약이 명시됩니다. 또 POSIX 표준이므로 시스템이 바뀌어도 같은 계약으로 읽힙니다. 이 수업의 모든 예제는 <code>sigaction</code>으로 통일합니다.</p>
 
 <h3>catch_int: 잡고, 무시하고, 거절당하고</h3>
-<p><a href="catch_int.html">catch_int</a>는 네 시그널에 서로 다른 처분을 시도합니다. <code>SIGINT</code>는 잡아서 세고 세 번째에 끝납니다. <code>SIGTERM</code>은 잡아서 정리 메시지를 내고 끝납니다. <code>SIGQUIT</code>는 무시하므로 Ctrl-\를 눌러도 아무 일이 없습니다. <code>SIGKILL</code>은 바꾸려 해 보지만 거절당합니다.</p>
+<p><a href="#ex=catch_int">catch_int</a>는 네 시그널에 서로 다른 처분을 시도합니다. <code>SIGINT</code>는 잡아서 세고 세 번째에 끝납니다. <code>SIGTERM</code>은 잡아서 정리 메시지를 내고 끝납니다. <code>SIGQUIT</code>는 무시하므로 Ctrl-\를 눌러도 아무 일이 없습니다. <code>SIGKILL</code>은 바꾸려 해 보지만 거절당합니다.</p>
 <ul>
 <li>시작하자마자 나오는 <code>sigaction(SIGKILL): Invalid argument</code> 한 줄은 <code>SIGKILL</code>을 <code>SIG_IGN</code>으로 바꾸려는 호출이 -1과 <code>EINVAL</code>로 거절된 결과입니다. 처분 변경 자체가 금지되어 있습니다.</li>
 <li><code>[handler] SIGINT</code> 줄은 핸들러가 <code>write</code>로 찍은 것입니다. <code>printf</code>를 쓰는 출력(<code>main: SIGINT #n</code>)은 핸들러가 아니라 main이 맡습니다.</li>
@@ -241,7 +241,7 @@ static volatile sig_atomic_t got_term = 0;</code></pre>
 <li><code>SigCgt</code>가 <code>0x4002</code>입니다. INT(2)의 비트 1과 TERM(15)의 비트 14를 합친 값입니다. <code>kill -l</code>로 번호를 대응해 보면 됩니다.</li>
 <li><code>SigBlk</code>는 0입니다. 지금은 블록한 것이 없고, 핸들러가 실행되는 순간에만 그 시그널 자신이 잠시 블록됩니다.</li>
 </ul>
-<p>이 비트를 이름으로 풀어 주는 도구가 <a href="sigmask_show.html">sigmask_show</a>입니다. 인자로 PID를 주면 <code>/proc/PID/status</code>를, 인자가 없으면 <code>/proc/self/status</code>를 열어 <code>Name</code>·<code>Pid</code> 줄과 <code>Sig*</code> 다섯 줄만 골라 읽습니다. 각 줄에서 이름과 마스크를 뽑은 뒤 1번부터 64번까지 비트를 하나씩 검사합니다.</p>
+<p>이 비트를 이름으로 풀어 주는 도구가 <a href="#ex=sigmask_show">sigmask_show</a>입니다. 인자로 PID를 주면 <code>/proc/PID/status</code>를, 인자가 없으면 <code>/proc/self/status</code>를 열어 <code>Name</code>·<code>Pid</code> 줄과 <code>Sig*</code> 다섯 줄만 골라 읽습니다. 각 줄에서 이름과 마스크를 뽑은 뒤 1번부터 64번까지 비트를 하나씩 검사합니다.</p>
 <pre><code>for (int sig = 1; sig &lt;= 64; sig++) {
     if (!(mask &amp; (1ULL &lt;&lt; (sig - 1))))
         continue;
@@ -302,7 +302,7 @@ static volatile sig_atomic_t got_term = 0;</code></pre>
 <p><code>EINTR</code>은 "인터럽트되어 아직 아무것도 하지 않았다"는 뜻입니다. 형식상 실패이지만 다시 시도하면 됩니다.</p>
 
 <h3>timeout_read: 세 모드의 대비</h3>
-<p><a href="timeout_read.html">timeout_read</a>는 <code>alarm</code>으로 <code>read</code>에 시간 제한을 겁니다. 같은 알람(2초), 같은 입력(4초 뒤에 도착하는 파이프 입력)을 두고 처분 하나만 바꿔 세 번 실행합니다.</p>
+<p><a href="#ex=timeout_read">timeout_read</a>는 <code>alarm</code>으로 <code>read</code>에 시간 제한을 겁니다. 같은 알람(2초), 같은 입력(4초 뒤에 도착하는 파이프 입력)을 두고 처분 하나만 바꿔 세 번 실행합니다.</p>
 <pre><code>(sleep 4; echo hello) | ./timeout_read default 2; echo "exit=$?"
 (sleep 4; echo hello) | ./timeout_read norestart 2; echo "exit=$?"
 (sleep 4; echo hello) | ./timeout_read restart 2; echo "exit=$?"</code></pre>
@@ -362,7 +362,7 @@ if (n == -1) {                          /* EINTR 외의 진짜 실패 */
 </ul>
 
 <h3>참조 도구 sig_names</h3>
-<p><a href="sig_names.html">sig_names</a>는 <code>kill -l</code>에 대응하는 번호·이름·기본 동작 표를 C로 만든 참조 도구입니다. 인자가 없으면 1–31을 표로 출력하고, 번호 하나를 주면 그 번호의 이름, <code>strsignal(3)</code>이 주는 설명, 기본 동작을 한 줄로 출력합니다. <code>strsignal</code>은 번호를 시스템이 제공하는 설명 문자열로 바꾸는 함수입니다. 이름 표는 sigmask_show와 같은 것을 쓰고, 기본 동작 표는 <code>man 7 signal</code>의 표를 T(Term)·C(Core)·S(Stop)·c(Cont)·I(Ignore) 글자로 옮긴 것입니다. 두 표 모두 x86-64 Linux 번호 기준이며 같은 번호가 환경마다 다른 시그널을 가리킬 수 있으므로, <code>kill -l</code>, <code>strsignal</code> 열, <code>signal(7)</code> 매뉴얼과 서로 대조해 보라는 것이 이 도구의 취지입니다. 32–64의 실시간 범위는 이 과목에서 다루지 않습니다.</p>
+<p><a href="#ex=sig_names">sig_names</a>는 <code>kill -l</code>에 대응하는 번호·이름·기본 동작 표를 C로 만든 참조 도구입니다. 인자가 없으면 1–31을 표로 출력하고, 번호 하나를 주면 그 번호의 이름, <code>strsignal(3)</code>이 주는 설명, 기본 동작을 한 줄로 출력합니다. <code>strsignal</code>은 번호를 시스템이 제공하는 설명 문자열로 바꾸는 함수입니다. 이름 표는 sigmask_show와 같은 것을 쓰고, 기본 동작 표는 <code>man 7 signal</code>의 표를 T(Term)·C(Core)·S(Stop)·c(Cont)·I(Ignore) 글자로 옮긴 것입니다. 두 표 모두 x86-64 Linux 번호 기준이며 같은 번호가 환경마다 다른 시그널을 가리킬 수 있으므로, <code>kill -l</code>, <code>strsignal</code> 열, <code>signal(7)</code> 매뉴얼과 서로 대조해 보라는 것이 이 도구의 취지입니다. 32–64의 실시간 범위는 이 과목에서 다루지 않습니다.</p>
 
 <h3>확인 문제</h3>
 <ol>

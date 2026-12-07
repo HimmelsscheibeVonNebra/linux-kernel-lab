@@ -1,0 +1,98 @@
+{
+ "class": "class12-01",
+ "title": {
+  "ko": "소스 분석 — 파이프는 버퍼를 공유하는 fd 두 개다"
+ },
+ "intro": {
+  "ko": "<p>트레이스를 보면 파이프의 전부가 드러난다. <code>pipe2</code> 로 시작해 <code>write</code>·<code>read</code>, 끝나면 <code>close</code>. 읽는 쪽이 없을 때의 쓰기는 <code>SIGPIPE</code>, 쓰는 쪽이 없을 때의 <code>read</code> 는 0. FIFO 는 <code>mknodat</code> 으로 만들고 <code>openat</code> 이 상대를 기다린다. 아래는 Linux 6.12.40 의 <code>fs/pipe.c</code> 에서 그 규칙이 적힌 줄을 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "pipe2(2): 한 번에 fd 두 개"
+   },
+   "file": "fs/pipe.c",
+   "lines": "920-963",
+   "symbols": [
+    "create_pipe_files",
+    "alloc_pipe_info",
+    "__do_sys_pipe2",
+    "pipe_inode_info"
+   ],
+   "text": {
+    "ko": "<p><code>./pipe_basic</code> 의 첫 호출은 <code>pipe2</code> 다(<code>__do_sys_pipe2</code> 가 <code>__do_pipe2</code> 를 부른다). 커널은 파이프 객체(<code>struct pipe_inode_info</code>) 하나를 만들고 그것을 가리키는 <code>struct file</code> 두 개를 만든다. 하나는 읽기 전용, 다른 하나는 쓰기 전용이다. 즉 파이프는 독립된 파일이 아니라 <em>버퍼를 공유하는 fd 두 개</em>다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "pipe_read: 비어 있고 쓰는 쪽이 없으면 0"
+   },
+   "file": "fs/pipe.c",
+   "lines": "340-362",
+   "symbols": [
+    "pipe_read",
+    "pipe_empty"
+   ],
+   "text": {
+    "ko": "<p>버퍼가 비어 있을 때의 세 갈래다. 쓰기 쪽 fd 가 모두 닫혔으면(<code>!pipe-&gt;writers</code>) <code>read</code> 는 0 을 돌려주고 이것이 파일 끝이다. 논블로킹이면 <code>-EAGAIN</code>, 아니면 데이터가 들어올 때까지 잔다. <code>pipemsg ok</code> 에서 자식이 쓰고 닫은 뒤 부모의 <code>read</code> 가 끝나는 이치다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "pipe_write: 읽는 쪽이 없으면 SIGPIPE 와 EPIPE"
+   },
+   "file": "fs/pipe.c",
+   "lines": "448-465",
+   "symbols": [
+    "pipe_write",
+    "send_sig"
+   ],
+   "text": {
+    "ko": "<p>쓰기를 시작하기 전에 읽기 쪽 fd 가 하나도 없으면 커널은 <code>send_sig(SIGPIPE)</code> 로 자기 자신에게 시그널을 보내고 <code>-EPIPE</code> 를 돌려준다. 트레이스에서 <code>pipemsg sigpipe</code> 는 <code>SIGPIPE</code> 로 끝나고, 시그널을 무시한 <code>epipe</code> 는 오류 메시지를 찍는다. <code>yes | head</code> 파이프라인에서 <code>yes</code> 가 <code>SIGPIPE</code> 로 죽는 것도 이 줄이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "파이프 용량: pipe_fcntl"
+   },
+   "file": "fs/pipe.c",
+   "lines": "1397-1422",
+   "symbols": [
+    "pipe_fcntl",
+    "pipe_set_size"
+   ],
+   "text": {
+    "ko": "<p><code>pipemsg cap</code> 의 <code>fcntl64</code> 가 여기에 온다. <code>F_GETPIPE_SZ</code> 는 <code>max_usage * PAGE_SIZE</code>, 즉 페이지 수로 관리되는 용량을 바이트로 돌려준다. <code>F_SETPIPE_SZ</code> 는 <code>pipe_set_size</code> 로 버퍼를 다시 할당한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "dup2(2): 표준 입출력을 파이프 끝에 붙인다"
+   },
+   "file": "fs/file.c",
+   "lines": "1226-1250",
+   "symbols": [
+    "do_dup2",
+    "__do_sys_dup2",
+    "replace_fd"
+   ],
+   "text": {
+    "ko": "<p><code>CMD1 | CMD2</code> 를 프로그램이 직접 만들 때 쓰는 호출이다. <code>do_dup2</code> 는 목표 fd 칸에 이미 있던 파일을 먼저 떼어 내고, 그 칸이 새 파일을 가리키게 한다. fd 표의 칸 하나를 바꾸는 것일 뿐 <code>struct file</code> 은 새로 생기지 않는다. 그 뒤 <code>exec</code> 로 돌아간 <code>ls</code> 는 표준 출력이 파이프라고 생각하고 쓴다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "FIFO: fifo_open — 상대가 열 때까지 기다린다"
+   },
+   "file": "fs/pipe.c",
+   "lines": "1150-1185",
+   "symbols": [
+    "fifo_open",
+    "wait_for_partner"
+   ],
+   "text": {
+    "ko": "<p><code>mknodat</code> 로 만든 FIFO 는 이름 있는 파이프다. 일반 파이프와 달리 여는 행위 자체가 동기화 지점이다. 읽기 위해 열면 쓰기 쪽이 생길 때까지(<code>wait_for_partner</code>), 쓰기 위해 열면 읽기 쪽이 생길 때까지 <code>openat</code> 안에서 잔다. 트레이스에서 <code>pipeio recv chan</code> 의 <code>openat</code> 이 상대의 <code>send</code> 가 올 때까지 끝나지 않는 이유다.</p>"
+   }
+  }
+ ]
+}

@@ -1,0 +1,94 @@
+{
+ "class": "class07-01",
+ "title": {
+  "ko": "소스 분석 — /proc 의 파일들은 읽을 때 만들어진다"
+ },
+ "intro": {
+  "ko": "<p>이 수업의 트레이스에 새로운 시스템 콜은 없다. <code>openat</code>, <code>read</code>, <code>sendfile64</code>, <code>readlink</code>, <code>prlimit64</code>, <code>getrusage</code> 뿐이다. 다른 점은 그 대상이 전부 <code>/proc</code> 아래의 파일이라는 것이다. 아래는 그 파일들의 내용이 Linux 6.12.40 의 어디에서 만들어지는지 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "/proc/PID/maps 의 한 줄: show_map_vma"
+   },
+   "file": "fs/proc/task_mmu.c",
+   "lines": "325-359",
+   "symbols": [
+    "show_map_vma",
+    "vm_area_struct"
+   ],
+   "text": {
+    "ko": "<p>가상 주소 공간은 <code>struct vm_area_struct</code>(VMA) 의 목록이고, <code>maps</code> 파일은 VMA 하나당 한 줄을 찍는다. 시작·끝 주소, 읽기·쓰기·실행 권한, 공유·비공유, 오프셋, 장치·inode 번호, 그리고 경로다. <code>addr_show</code> 가 보여 주는 코드·데이터·힙·스택·공유 라이브러리 영역이 각각 VMA 이다. anon 옵션 있는 익명 매핑은 <code>[heap]</code>·<code>[stack]</code> 처럼 보인다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "seq_file: 목록을 순회하는 약속"
+   },
+   "file": "fs/proc/task_mmu.c",
+   "lines": "145-202",
+   "symbols": [
+    "m_start",
+    "m_next",
+    "m_stop"
+   ],
+   "text": {
+    "ko": "<p>proc 의 목록 파일은 모두 seq_file 을 쓴다. <code>m_start</code> 가 첫 항목을 찾고, <code>m_next</code> 가 다음 항목으로 옮기고, <code>m_stop</code> 이 마무리한다. 읽기 함수는 이 셋을 부르며 각 항목마다 <code>show</code> 를 한 번씩 부른다. <code>maps_show</code> 의 트레이스에 <code>read</code> 와 <code>write</code> 가 번갈아 찍히는 것은 내용이 한꺼번에가 아니라 이 순회를 거쳐 조금씩 만들어지기 때문이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "/proc/PID/fd: fd 표를 순회한다"
+   },
+   "file": "fs/proc/fd.c",
+   "lines": "249-289",
+   "symbols": [
+    "proc_readfd_common"
+   ],
+   "text": {
+    "ko": "<p><code>ls -l /proc/$p/fd</code> 는 이 디렉터리의 항목을 열거한다. <code>proc_readfd_common</code> 이 fd 표의 비트 그림(<code>open_fds</code>)을 번호순로 훑어 열린 fd 마다 항목을 하나 만든다. 각 항목은 <code>readlink</code> 로 풀면 파일의 경로가 나오는 링크다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "/proc/PID/fdinfo/N"
+   },
+   "file": "fs/proc/fd.c",
+   "lines": "23-73",
+   "symbols": [
+    "seq_show"
+   ],
+   "text": {
+    "ko": "<p>fd 번호 하나에 대해 <code>pos</code>(현재 오프셋)와 <code>flags</code>(open 플래그) 등을 찍는다. <code>hold_open</code> 이 파일을 열어 둔 채 자고 있을 때 이 값을 보면 오프셋이 그대로임을 확인할 수 있다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "/proc/PID/stat: do_task_stat"
+   },
+   "file": "fs/proc/array.c",
+   "lines": "467-520",
+   "symbols": [
+    "do_task_stat"
+   ],
+   "text": {
+    "ko": "<p>프로세스의 상태·ppid·pgid·메모리 사용량 등을 한 줄로 찍는 큰 함수다. 앞부분에서 작업 구조의 잠금을 얻어(<code>lock_task_sighand</code>) 일관된 순간의 값을 읽는다. 상태 글자(<code>R</code>·<code>S</code>·<code>T</code>)는 이 함수가 <code>task_state_index</code> 로 골라 찍는다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "S · R · T: 상태는 task_struct 의 한 필드"
+   },
+   "file": "kernel/sched/core.c",
+   "lines": "6805-6817",
+   "symbols": [
+    "schedule",
+    "__schedule_loop",
+    "__schedule"
+   ],
+   "text": {
+    "ko": "<p>실행 상태는 커널이 따로 관리하는 목록이 아니라 <code>task_struct</code> 의 <code>__state</code> 필드다. 잠드는 코드의 모양은 언제나 같다: <code>set_current_state(TASK_INTERRUPTIBLE)</code> 로 상태를 바꾸고 조건을 확인한 뒤 <code>schedule()</code> 을 부른다. <code>schedule</code> 은 <code>__schedule_loop(SM_NONE)</code> 을 부르고, 그 안에서 <code>__schedule</code> 이 다음에 돌 작업을 고르게 한다. <code>state_show</code> 의 <code>clock_nanosleep</code> 구간이 <code>S</code> 로 보이는 이유다.</p>"
+   }
+  }
+ ]
+}

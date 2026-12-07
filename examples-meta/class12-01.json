@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "pipe_basic",
-      "source": "pipe_basic.c",
+      "source": "class12-01/pipe_basic.c",
+      "dir": "class12-01",
       "summary": "한 프로세스 안에서 pipe()로 파이프를 만들고 쓰기 끝에 쓴 뒤, 쓰기 끝을 닫고 읽기 끝에서 EOF까지 읽습니다.",
       "steps": [
         { "cmd": "./pipe_basic", "note": "fd[0] = 3, fd[1] = 4 (0·1·2 다음의 빈 번호)와 파이프를 거쳐 돌아온 hello pipe가 출력된다." },
@@ -16,7 +17,8 @@
     },
     {
       "name": "pipemsg",
-      "source": "pipemsg.c",
+      "source": "class12-01/pipemsg.c",
+      "dir": "class12-01",
       "summary": "부모가 파이프로 두 줄을 보내고 자식이 읽습니다. 쓰지 않는 끝점 닫기와 EOF의 관계(ok/leak), 읽는 쪽이 없을 때의 SIGPIPE와 EPIPE, 파이프 용량(cap)을 모드별로 확인합니다.",
       "steps": [
         { "cmd": "./pipemsg ok", "note": "자식이 15바이트씩 두 번 읽고, 부모가 쓰기 끝을 닫자 read 0 → EOF를 보고 종료 코드 0으로 끝난다." },
@@ -32,7 +34,8 @@
     },
     {
       "name": "pipe2",
-      "source": "pipe2.c",
+      "source": "class12-01/pipe2.c",
+      "dir": "class12-01",
       "summary": "셸의 CMD1 | CMD2 > FILE 을 pipe · fork · dup2 · execvp로 직접 만듭니다. -o FILE은 CMD2의 표준 출력을 파일로 돌리고, -k는 부모가 쓰기 끝을 닫지 않아 EOF가 오지 않는 상황을 재현합니다.",
       "steps": [
         { "cmd": "./pipe2 ls -- wc -l", "note": "ls | wc -l 과 같은 결과가 나온다. stderr에 두 자식의 종료 코드가 따로 보고된다." },
@@ -47,7 +50,8 @@
     },
     {
       "name": "pipeio",
-      "source": "pipeio.c",
+      "source": "class12-01/pipeio.c",
+      "dir": "class12-01",
       "summary": "파이프를 쓰는 다른 두 방법을 보여 줍니다. popen은 셸 명령의 출력을 FILE*로 읽고 pclose로 종료 코드를 받으며, recv/send는 mkfifo로 만든 FIFO를 통해 서로 무관한 두 프로세스가 통신합니다.",
       "steps": [
         { "cmd": "./pipeio popen \"ls | sort | head -5\"", "note": "명령의 출력에 줄 번호를 붙여 내고, 줄 수와 명령의 종료 코드 0을 보고한다." },

@@ -1,0 +1,109 @@
+{
+ "class": "class09-01",
+ "title": {
+  "ko": "소스 분석 — 시그널이 배달되고 처리 함수가 불리는 순간"
+ },
+ "intro": {
+  "ko": "<p><code>catch_int</code> 의 트레이스가 이 수업의 전부다: <code>rt_sigaction×4 … pause SIGQUIT pause SIGINT write sigreturn pause …</code>. 시그널은 <em>시스템 콜 하나</em>로 처리되는 사건이 아니라, 보내는 쪽(<code>kill</code>)과 받는 쪽(시스템 콜 반환 직전의 배달)으로 나뉜다. 아래는 Linux 6.12.40 에서 받는 쪽의 순서를 본다: 큐에서 꺼내기, 마스크·처리 함수 결정, 사용자 스택에 프레임 쌓기, 복귀.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "rt_sigaction: 처리 함수 등록"
+   },
+   "file": "kernel/signal.c",
+   "lines": "4493-4516",
+   "symbols": [
+    "__do_sys_rt_sigaction",
+    "do_sigaction"
+   ],
+   "text": {
+    "ko": "<p><code>catch_int</code> 의 트레이스 시작에 <code>rt_sigaction×4</code> 가 있다. 처리 함수·플래그·마스크를 담은 <code>struct sigaction</code> 을 사용자 공간에서 복사해 <code>do_sigaction</code> 에 넘긴다. 등록은 <code>sighand_struct</code> 의 표(<code>action[sig-1]</code>)의 한 칸을 바꾸는 것에 지나지 않는다. 시그널을 보내는 쪽은 이 표를 모른다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "pause(2): 시그널이 올 때까지"
+   },
+   "file": "kernel/signal.c",
+   "lines": "4686-4693",
+   "symbols": [
+    "__do_sys_pause"
+   ],
+   "text": {
+    "ko": "<p>트레이스에 <code>pause SIGINT … sigreturn pause</code> 가 반복된다. <code>pause</code> 는 <code>TASK_INTERRUPTIBLE</code> 로 잠들었다가 깨어나면 <code>-ERESTARTNOHAND</code> 를 돌려준다. 처리 함수가 없으면 다시 자고, 있으면 그때 사용자 공간으로 돌아간다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "arch_do_signal_or_restart: 처리 함수가 없을 때 시스템 콜을 다시 실행하는 곳"
+   },
+   "file": "arch/x86/kernel/signal.c",
+   "lines": "333-366",
+   "symbols": [
+    "arch_do_signal_or_restart",
+    "handle_signal"
+   ],
+   "text": {
+    "ko": "<p>시스템 콜이 시그널로 방해받으면 커널 함수는 <code>-ERESTARTSYS</code> 따위의 내부 값을 돌려준다. 이 코드는 사용자 공간으로 돌아가기 직전에 그 값을 정리한다. 전달할 시그널이 남아 있으면 <code>handle_signal</code> 에 맡기고(<code>SA_RESTART</code> 를 보고 <code>-EINTR</code> 로 바꾸는 쪽은 그 함수다), 없으면 — 주석대로 처리 함수가 없는 경우 — <code>-ERESTARTNOHAND</code>·<code>-ERESTARTSYS</code>·<code>-ERESTARTNOINTR</code> 를 조건 없이 다시 실행한다(<code>regs-&gt;ax</code> 를 되돌리고 명령 포인터를 syscall 명령 앞으로).</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "handle_signal: 처리 함수를 호출하도록 스택을 꾸민다"
+   },
+   "file": "arch/x86/kernel/signal.c",
+   "lines": "255-313",
+   "symbols": [
+    "handle_signal",
+    "setup_rt_frame"
+   ],
+   "text": {
+    "ko": "<p>커널은 사용자 공간의 처리 함수를 직접 부르지 않는다. 먼저, 시스템 콜이 <code>-ERESTARTSYS</code> 로 끝난 채 시그널이 오면 <code>SA_RESTART</code> 플래그가 있으면 시스템 콜을 다시 실행하고(<code>regs-&gt;ax</code> 를 되돌리고 명령 포인터를 syscall 명령 앞으로), 없으면 <code>-EINTR</code> 로 바꾼다. <code>timeout_read norestart</code> 와 <code>restart</code> 의 차이가 이 분기다. 이어서 <code>setup_rt_frame</code> 이(<code>SA_SIGINFO</code> 면 <code>ia32_setup_rt_frame</code>, 아니면 <code>ia32_setup_frame</code>) 사용자 스택에 복귀용 프레임을 쌓고, 명령 포인터를 처리 함수의 주소로, 반환 주소를 <code>sa_restorer</code> 로 바꾼 뒤 사용자 공간으로 돌아간다. 처리 함수가 끝나 그 주소로 return 하면 <code>sigreturn</code>(<code>SA_SIGINFO</code> 면 <code>rt_sigreturn</code>) 시스템 콜이 되돌아온다(트레이스의 <code>sigreturn</code>). 그때 저장해 둔 레지스터로 원래 자리에 복귀한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "dequeue_signal: 보류된 시그널을 하나 꺼낸다"
+   },
+   "file": "kernel/signal.c",
+   "lines": "611-669",
+   "symbols": [
+    "__dequeue_signal",
+    "dequeue_signal",
+    "next_signal"
+   ],
+   "text": {
+    "ko": "<p>사용자 공간으로 돌아가기 전 커널은 <code>get_signal</code> 을 부르고, <code>get_signal</code> 은 이 함수로 차례를 찾는다. 마스크에 막히지 않은(<code>next_signal</code>) 보류 시그널을 하나 찾아 제거하고(배경: <code>next_signal</code> 은 동기적 시그널을 먼저, 그 밖에는 번호가 작은 것부터 고른다), 번호와 <code>siginfo</code>를 돌려준다. 여러 개가 쌓여 있어도 한 번에 하나씩 처리된다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "alarm(2): itimer 로 구현된다"
+   },
+   "file": "kernel/time/itimer.c",
+   "lines": "265-309",
+   "symbols": [
+    "__do_sys_alarm",
+    "alarm_setitimer"
+   ],
+   "text": {
+    "ko": "<p><code>timeout_read</code> 의 <code>alarm</code> 이다. 별도 장치가 아니라 프로세스별 실시간 간격 타이머(<code>ITIMER_REAL</code>)를 설정하는 것과 같다. 만료되면 <code>it_real_fn</code>(같은 파일 앞쪽, 발췌 밖)이 <code>SIGALRM</code> 을 보낸다. 트레이스에서 <code>read</code> 가 <code>SIGALRM</code> 로 방해받는 이치다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "get_signal: segv · abort 의 길"
+   },
+   "file": "kernel/signal.c",
+   "lines": "2881-2919",
+   "symbols": [
+    "get_signal",
+    "do_group_exit"
+   ],
+   "text": {
+    "ko": "<p><code>exit_how segv</code> 처럼 자기 프로세스에 <code>SIGSEGV</code> 가 가면 처리 함수가 없을 때 커널은 <code>get_signal</code> 의 <code>fatal:</code> 꼬리표로 온다. 코어 덤프를 남길지 정하고(<code>sig_kernel_coredump</code> 검사), 프로세스를 그 시그널로 끝낸다. <code>wait</code> 의 상태 워드에는 하위 7 비트에 시그널 번호가, 코어 덤프 비트가 함께 실린다.</p>"
+   }
+  }
+ ]
+}

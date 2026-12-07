@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "exit_how",
-      "source": "exit_how.c",
+      "source": "class09-01/exit_how.c",
+      "dir": "class09-01",
       "summary": "자식을 exit·abort·SIGSEGV·SIGTERM 등으로 끝내고 부모가 waitpid의 status를 WIFEXITED/WIFSIGNALED/WIFSTOPPED/WIFCONTINUED로 해석해 raw 값과 함께 출력한다.",
       "steps": [
         { "cmd": "./exit_how exit; ./exit_how term", "note": "정상 종료는 status=3, raw 0x0300 / SIGTERM은 signal 15, raw 0x000f" },
@@ -21,7 +22,8 @@
     },
     {
       "name": "catch_int",
-      "source": "catch_int.c",
+      "source": "class09-01/catch_int.c",
+      "dir": "class09-01",
       "summary": "sigaction으로 SIGINT는 잡아서 세고(3번이면 종료), SIGTERM은 정리 후 종료, SIGQUIT은 무시하며, SIGKILL은 바꿀 수 없음(EINVAL)을 보여 준다.",
       "steps": [
         { "cmd": "./catch_int & sleep 1; ./sigmask_show $!", "note": "SIGKILL 등록은 Invalid argument로 거절. SigIgn에 QUIT, SigCgt에 INT·TERM이 보인다" },
@@ -35,7 +37,8 @@
     },
     {
       "name": "timeout_read",
-      "source": "timeout_read.c",
+      "source": "class09-01/timeout_read.c",
+      "dir": "class09-01",
       "summary": "alarm으로 read에 시간 제한을 걸고, 핸들러 없음(기본 동작 종료)·핸들러 있음(EINTR)·SA_RESTART(read 재시작) 세 경우를 비교한다.",
       "steps": [
         { "cmd": "(sleep 3; echo hello) | ./timeout_read default 1; echo \"exit=$?\"", "note": "핸들러가 없으면 SIGALRM 기본 동작으로 종료: exit=142 (128+14)" },
@@ -49,7 +52,8 @@
     },
     {
       "name": "sigmask_show",
-      "source": "sigmask_show.c",
+      "source": "class09-01/sigmask_show.c",
+      "dir": "class09-01",
       "summary": "/proc/PID/status의 SigPnd·ShdPnd·SigBlk·SigIgn·SigCgt 비트마스크를 시그널 이름으로 풀어 보여 준다(인자가 없으면 자기 자신).",
       "steps": [
         { "cmd": "./sigmask_show", "note": "자기 자신: 아무 핸들러도 등록하지 않아 대부분 비어 있다" },
@@ -64,7 +68,8 @@
     },
     {
       "name": "sig_names",
-      "source": "sig_names.c",
+      "source": "class09-01/sig_names.c",
+      "dir": "class09-01",
       "summary": "시그널 번호 1~31의 이름, strsignal 설명, 기본 동작(Term·Core·Stop·Cont·Ignore)을 표로 보여 주는 참조 도구다.",
       "steps": [
         { "cmd": "./sig_names | head -16", "note": "1~16번: 이름·설명·기본 동작" },

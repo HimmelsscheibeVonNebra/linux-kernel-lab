@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "file_create",
-      "source": "file_create.c",
+      "source": "class03-01/file_create.c",
+      "dir": "class03-01",
       "summary": "open(O_WRONLY | O_CREAT | O_EXCL, 0666)으로 빈 파일을 새로 만들고 close한다. 이미 있는 파일이면 실패하며, 실제 권한은 umask에 따라 정해진다.",
       "steps": [
         { "cmd": "rm -f note.txt; ./file_create note.txt; echo \"exit=$?\"", "note": "새 파일 생성에 성공하면 종료 상태는 0이다." },
@@ -19,7 +20,9 @@
     },
     {
       "name": "file_write",
-      "source": "file_write.c",
+      "source": "class03-01/file_write.c",
+      "dir": "class03-01",
+      "also": ["class03-01/io_helpers.h"],
       "summary": "truncate 모드는 O_TRUNC, append 모드는 O_APPEND로 파일을 열어 TEXT 바이트만 그대로 write한다. 덮어쓰기와 추가의 차이를 보여 준다.",
       "steps": [
         { "cmd": "./file_write truncate note.txt ABCDEFGHIJ; cat note.txt; echo", "note": "파일이 없으면 만들고 10바이트를 쓴다. 개행은 저장되지 않는다." },
@@ -33,7 +36,9 @@
     },
     {
       "name": "file_read",
-      "source": "file_read.c",
+      "source": "class03-01/file_read.c",
+      "dir": "class03-01",
+      "also": ["class03-01/io_helpers.h"],
       "summary": "16바이트 버퍼로 read를 반복해 0(EOF)이 나올 때까지 읽고, 실제 읽은 바이트 수만큼만 표준 출력에 쓴다.",
       "steps": [
         { "cmd": "printf '0123456789abcdefghijklmnopqrstuv' > long.txt; ./file_read long.txt; echo", "note": "32바이트 파일 내용이 그대로 출력된다." },
@@ -48,7 +53,9 @@
     },
     {
       "name": "file_seek",
-      "source": "file_seek.c",
+      "source": "class03-01/file_seek.c",
+      "dir": "class03-01",
+      "also": ["class03-01/io_helpers.h"],
       "summary": "lseek로 지정한 바이트 위치로 이동해 최대 16바이트를 읽어 보여 준 뒤, 다시 같은 위치로 lseek해서 TEXT를 덮어쓴다.",
       "steps": [
         { "cmd": "printf 'ABCDEFGHIJ' > note.txt; ./file_seek note.txt 3 XY; echo", "note": "stderr에 안내문, stdout에 수정 전 내용 DEFGHIJ(오프셋 3부터 7바이트)가 나온다." },

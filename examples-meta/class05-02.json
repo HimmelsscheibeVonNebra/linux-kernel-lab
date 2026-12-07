@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "calendar_demo",
-      "source": "calendar_demo.c",
+      "source": "class05-02/calendar_demo.c",
+      "dir": "class05-02",
       "summary": "time(2)으로 에포크 초를 얻어 localtime·gmtime·strftime으로 문자열로 바꾸고, 약 1.2초 뒤 다시 읽어 difftime을 출력합니다. TZ 환경변수가 local 문자열을 바꿉니다.",
       "steps": [
         {
@@ -31,7 +32,8 @@
     },
     {
       "name": "tm_normalize",
-      "source": "tm_normalize.c",
+      "source": "class05-02/tm_normalize.c",
+      "dir": "class05-02",
       "summary": "struct tm을 직접 채워 mktime(3)에 넘기면 범위를 벗어난 날짜가 정규화되는 것을 보여 줍니다. tm_mon이 0부터 시작하는 것과 윤년 처리를 확인합니다.",
       "steps": [
         {
@@ -53,7 +55,8 @@
     },
     {
       "name": "elapsed_demo",
-      "source": "elapsed_demo.c",
+      "source": "class05-02/elapsed_demo.c",
+      "dir": "class05-02",
       "summary": "CLOCK_MONOTONIC을 나노초 정수로 바꿔 같은 작업을 다섯 번 측정하고 min·median·max를 출력합니다. --clocks는 시계별 현재 값과 해상도(clock_getres)를 보여 줍니다.",
       "steps": [
         {
@@ -79,7 +82,8 @@
     },
     {
       "name": "tslog",
-      "source": "tslog.c",
+      "source": "class05-02/tslog.c",
+      "dir": "class05-02",
       "summary": "달력 시각 + 단조 시계 경과 시간 + 메시지로 로그 한 줄을 만듭니다. 기본은 stderr, -o FILE은 추가 모드로 열어 기록하고 줄마다 fflush합니다.",
       "steps": [
         {
@@ -108,7 +112,8 @@
     },
     {
       "name": "clock_show",
-      "source": "clock_show.c",
+      "source": "class05-02/clock_show.c",
+      "dir": "class05-02",
       "summary": "CLOCK_REALTIME, MONOTONIC, MONOTONIC_RAW, BOOTTIME, PROCESS/THREAD_CPUTIME_ID의 현재 값과 해상도를 출력하고, 지원하지 않는 시계는 unsupported로 표시합니다.",
       "steps": [
         {

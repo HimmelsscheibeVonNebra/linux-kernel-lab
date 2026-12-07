@@ -5,7 +5,9 @@
   "examples": [
     {
       "name": "echosrv",
-      "source": "echosrv.c",
+      "source": "class14-02/echosrv.c",
+      "dir": "class14-02",
+      "also": ["class14-02/echo.h"],
       "summary": "줄 단위 TCP 메아리 서버입니다. 포트 9100에서 연결을 받아, 받은 줄마다 \"#번호 줄\"을 돌려줍니다. 줄은 net.h의 lb_readline이 연결마다 둔 상자에 바이트를 모았다가 줄바꿈까지 꺼냅니다. 연결 하나를 끝까지 처리해야 다음 연결을 받는 반복 서버입니다.",
       "steps": [
         { "cmd": "./echosrv & sleep 1", "note": "'[서버 PID] 포트 9100 (반복 서버)'를 출력하고 accept에서 잔다." },
@@ -20,7 +22,9 @@
     },
     {
       "name": "echocli",
-      "source": "echocli.c",
+      "source": "class14-02/echocli.c",
+      "dir": "class14-02",
+      "also": ["class14-02/net.h"],
       "summary": "줄 단위 TCP 클라이언트입니다. 호스트 이름과 포트를 getaddrinfo로 주소 후보 목록으로 바꾸고, 후보를 차례로 connect해 처음 성공한 연결을 씁니다. 표준 입력에서 한 줄 보내고 서버의 답 한 줄을 받아 출력합니다.",
       "steps": [
         { "cmd": "echo hi | ./echocli; echo \"exit=$?\"", "note": "서버가 없으면 connect: Connection refused, exit=1. 이름은 풀렸지만 그 주소의 포트에서 아무도 기다리지 않는다." },
@@ -35,7 +39,9 @@
     },
     {
       "name": "thsrv",
-      "source": "thsrv.c",
+      "source": "class14-02/thsrv.c",
+      "dir": "class14-02",
+      "also": ["class14-02/echo.h"],
       "summary": "echosrv와 같은 일을 연결마다 스레드 하나로 합니다. 메인 스레드는 accept만 하고, 받은 fd를 값으로(intptr_t) 새 스레드에 넘긴 뒤 detach하고 바로 다음 accept로 갑니다. 연결 수(next_id · active)는 모든 스레드가 함께 보므로 뮤텍스로 잠그고 고칩니다.",
       "steps": [
         { "cmd": "./thsrv & sleep 1", "note": "'[서버 PID] 포트 9100 (연결마다 스레드)'." },
@@ -51,7 +57,9 @@
     },
     {
       "name": "chatsrv",
-      "source": "chatsrv.c",
+      "source": "class14-02/chatsrv.c",
+      "dir": "class14-02",
+      "also": ["class14-02/net.h"],
       "summary": "여러 사람이 줄을 주고받는 채팅 서버입니다(포트 9200). 첫 줄은 이름, 그다음 줄은 보낸 사람을 뺀 모두에게 \"[이름] 내용\"으로 갑니다. /who는 접속자 목록, /quit은 나가기. 접속자 표(clients[16])를 뮤텍스 하나로 지키고, 나갈 때는 목록에서 빼고 → 닫고 → 알립니다.",
       "steps": [
         { "cmd": "./chatsrv & sleep 1", "note": "'[채팅 PID] 포트 9200'." },
@@ -67,7 +75,9 @@
     },
     {
       "name": "chatcli",
-      "source": "chatcli.c",
+      "source": "class14-02/chatcli.c",
+      "dir": "class14-02",
+      "also": ["class14-02/net.h"],
       "summary": "채팅 클라이언트입니다. 키보드(fd 0)와 소켓 두 입력을 스레드 둘이 맡습니다: 메인 스레드는 키보드 → 서버, 받는 스레드는 서버 → 화면. 입력이 끝나면(Ctrl-D) shutdown(SHUT_WR)으로 보내는 쪽만 닫고, 서버가 닫으면 받는 스레드가 fflush 뒤 _exit로 프로그램을 끝냅니다.",
       "steps": [
         { "cmd": "./chatsrv & sleep 1", "note": "서버를 띄운다." },

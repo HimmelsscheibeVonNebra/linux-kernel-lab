@@ -5,10 +5,10 @@
 <tr><th>1차시에 관찰한 것</th><th>이번 차시의 질문</th><th>실습 프로그램</th></tr>
 </thead>
 <tbody>
-<tr><td>VmRSS가 VmSize보다 작다</td><td>RSS는 언제, 얼마씩 커지나?</td><td><a href="pagetouch.html">pagetouch</a></td></tr>
-<tr><td>STAT가 S 또는 R이다</td><td>CPU를 얼마나 쓰고, 얼마나 자주 잠드나?</td><td><a href="pstat.html">pstat</a> · <a href="cpu_wait.html">cpu_wait</a></td></tr>
-<tr><td>ps에 Z가 보인다</td><td>좀비는 언제 생기고 누가 치우나? 부모가 먼저 죽으면?</td><td><a href="reap_show.html">reap_show</a></td></tr>
-<tr><td>NOFILE soft 한계는 1024다</td><td>한계를 넘으면 정확히 무엇이 일어나나?</td><td><a href="limit_lab.html">limit_lab</a></td></tr>
+<tr><td>VmRSS가 VmSize보다 작다</td><td>RSS는 언제, 얼마씩 커지나?</td><td><a href="#ex=pagetouch">pagetouch</a></td></tr>
+<tr><td>STAT가 S 또는 R이다</td><td>CPU를 얼마나 쓰고, 얼마나 자주 잠드나?</td><td><a href="#ex=pstat">pstat</a> · <a href="#ex=cpu_wait">cpu_wait</a></td></tr>
+<tr><td>ps에 Z가 보인다</td><td>좀비는 언제 생기고 누가 치우나? 부모가 먼저 죽으면?</td><td><a href="#ex=reap_show">reap_show</a></td></tr>
+<tr><td>NOFILE soft 한계는 1024다</td><td>한계를 넘으면 정확히 무엇이 일어나나?</td><td><a href="#ex=limit_lab">limit_lab</a></td></tr>
 </tbody>
 </table>
 
@@ -57,7 +57,7 @@
 
 <h3>pagetouch: 페이지마다 한 바이트</h3>
 
-<p><a href="pagetouch.html">pagetouch</a>는 요구 페이징을 숫자로 확인하는 프로그램입니다. 큰 블록을 <code>malloc</code>한 뒤 단계마다 <code>report</code>를 불러 그 시점의 값을 찍습니다. <code>report</code>는 <code>getrusage</code>의 minflt·majflt와 <code>/proc/self/status</code>의 VmRSS를 한 줄로 출력합니다.</p>
+<p><a href="#ex=pagetouch">pagetouch</a>는 요구 페이징을 숫자로 확인하는 프로그램입니다. 큰 블록을 <code>malloc</code>한 뒤 단계마다 <code>report</code>를 불러 그 시점의 값을 찍습니다. <code>report</code>는 <code>getrusage</code>의 minflt·majflt와 <code>/proc/self/status</code>의 VmRSS를 한 줄로 출력합니다.</p>
 
 <pre><code>report("start");
 volatile char *buf = malloc(size);      /* 예약만 */
@@ -203,7 +203,7 @@ cat /proc/sys/vm/overcommit_memory</code></pre>
 
 <h3>pagetouch 코드 읽기</h3>
 
-<p><a href="pagetouch.html">pagetouch.c</a>는 94행이며, 보조 함수 둘(<code>rss_kib</code>, <code>report</code>)이 static 함수이고 큰 힙 블록 하나를 지역 포인터 <code>buf</code>가 가리키는 구조입니다. 헤더 가운데 <code>sys/resource.h</code>는 <code>getrusage</code>를, <code>unistd.h</code>는 <code>sysconf</code>를 위해 넣었습니다. 파일 첫머리의 주석은 가설과 두 출처를 밝힙니다. minflt는 표준 API인 <code>getrusage</code>에서, VmRSS는 Linux의 <code>/proc/self/status</code>에서 읽으며, <code>/proc</code>가 없으면 <code>rss_kib=unavailable</code>로 표시합니다.</p>
+<p><a href="#ex=pagetouch">pagetouch.c</a>는 94행이며, 보조 함수 둘(<code>rss_kib</code>, <code>report</code>)이 static 함수이고 큰 힙 블록 하나를 지역 포인터 <code>buf</code>가 가리키는 구조입니다. 헤더 가운데 <code>sys/resource.h</code>는 <code>getrusage</code>를, <code>unistd.h</code>는 <code>sysconf</code>를 위해 넣었습니다. 파일 첫머리의 주석은 가설과 두 출처를 밝힙니다. minflt는 표준 API인 <code>getrusage</code>에서, VmRSS는 Linux의 <code>/proc/self/status</code>에서 읽으며, <code>/proc</code>가 없으면 <code>rss_kib=unavailable</code>로 표시합니다.</p>
 
 <ul>
 <li><strong><code>rss_kib</code></strong>: <code>/proc/self/status</code>를 열지 못하면 -1을 돌려주어 "알 수 없음"을 알립니다. <code>char line[256]</code>은 지역 배열이라 256바이트가 통째로 스택에 있습니다. <code>sizeof line</code>이 256인 것도 포인터가 아니라 배열이기 때문입니다. <code>VmRSS:</code>로 시작하는 행을 찾아 <code>strtol</code>로 숫자를 꺼냅니다.</li>
@@ -254,7 +254,7 @@ cat /proc/sys/vm/overcommit_memory</code></pre>
 
 <h3>pstat: stat 한 줄 파싱</h3>
 
-<p><a href="pstat.html">pstat</a>은 stat 한 줄을 해석해 미니 top 한 줄을 만드는 프로그램입니다. 파싱의 핵심 부분은 다음과 같습니다.</p>
+<p><a href="#ex=pstat">pstat</a>은 stat 한 줄을 해석해 미니 top 한 줄을 만드는 프로그램입니다. 파싱의 핵심 부분은 다음과 같습니다.</p>
 
 <pre><code>char *open = strchr(line, '(');
 char *close = strrchr(line, ')');       /* 마지막 ) */
@@ -307,7 +307,7 @@ state=R cpu=100% utime=4.19 stime=0.00 ...</code></pre>
 
 <h3>cpu_wait: 같은 1초, 다른 숫자</h3>
 
-<p><a href="cpu_wait.html">cpu_wait</a>는 같은 1초를 세 가지 방식으로 보내고, 방식마다 숫자가 어떻게 달라지는지 보여 줍니다. busy는 사용자 모드 계산을, sys는 짧은 시스템 호출을, sleep은 잠자기를 반복합니다.</p>
+<p><a href="#ex=cpu_wait">cpu_wait</a>는 같은 1초를 세 가지 방식으로 보내고, 방식마다 숫자가 어떻게 달라지는지 보여 줍니다. busy는 사용자 모드 계산을, sys는 짧은 시스템 호출을, sleep은 잠자기를 반복합니다.</p>
 
 <pre><code>/* sys 모드의 반복 본문 */
 if (write(devnull, &amp;byte, 1) == -1) { ... }
@@ -375,7 +375,7 @@ wait ; rm "./a) b"
 
 <h3>pstat 코드 읽기</h3>
 
-<p><a href="pstat.html">pstat.c</a>는 117행입니다. 파일 범위에 타입 정의가 하나 있고, <code>read_stat</code>이 포인터 매개변수로 <code>main</code>의 지역 변수를 채우는 구조입니다.</p>
+<p><a href="#ex=pstat">pstat.c</a>는 117행입니다. 파일 범위에 타입 정의가 하나 있고, <code>read_stat</code>이 포인터 매개변수로 <code>main</code>의 지역 변수를 채우는 구조입니다.</p>
 
 <ul>
 <li><strong><code>struct pstat</code></strong>: 파일 범위에 있지만 변수가 아니라 틀(타입 정의)입니다. 실제 변수는 <code>main</code>의 <code>struct pstat prev, cur;</code>에서 만들어지며, 구조체 둘이 통째로 스택에 놓입니다. 그래서 이 파일에도 전역 변수는 없습니다.</li>
@@ -394,7 +394,7 @@ wait ; rm "./a) b"
 
 <h3>cpu_wait 코드 읽기</h3>
 
-<p><a href="cpu_wait.html">cpu_wait.c</a>는 90행이며 static 함수 셋(<code>now_sec</code>, <code>tv</code>, <code>run</code>)과 지역 변수뿐입니다. 세 모드로 1초씩 돌면서 <code>getrusage</code>의 전후 차이를 보고합니다.</p>
+<p><a href="#ex=cpu_wait">cpu_wait.c</a>는 90행이며 static 함수 셋(<code>now_sec</code>, <code>tv</code>, <code>run</code>)과 지역 변수뿐입니다. 세 모드로 1초씩 돌면서 <code>getrusage</code>의 전후 차이를 보고합니다.</p>
 
 <ul>
 <li><strong><code>now_sec</code></strong>: <code>clock_gettime(CLOCK_MONOTONIC, …)</code>로 현재 시각을 초로 돌려줍니다. 1차시의 state_show에 있던 것과 같은 함수입니다.</li>
@@ -407,7 +407,7 @@ wait ; rm "./a) b"
 
 <h2>3부 수명: 좀비와 고아</h2>
 
-<p>3부에서는 종료와 회수 사이의 상태, 그리고 부모가 먼저 끝난 경우를 직접 만들어 봅니다. <code>fork</code>와 <code>waitpid</code>의 정식 계약은 10주차에 다루며, 여기서 <a href="reap_show.html">reap_show</a>는 두 경우를 만들어 주는 관찰 도구입니다.</p>
+<p>3부에서는 종료와 회수 사이의 상태, 그리고 부모가 먼저 끝난 경우를 직접 만들어 봅니다. <code>fork</code>와 <code>waitpid</code>의 정식 계약은 10주차에 다루며, 여기서 <a href="#ex=reap_show">reap_show</a>는 두 경우를 만들어 주는 관찰 도구입니다.</p>
 
 <h3>부모와 자식, 누가 먼저 끝나나</h3>
 
@@ -489,7 +489,7 @@ ps -eo pid,ppid,stat,command | awk '$3 ~ /^Z/'</code></pre>
 
 <h3>reap_show 코드 읽기</h3>
 
-<p><a href="reap_show.html">reap_show.c</a>는 92행이며 static 함수 셋(<code>flush_or_die</code>, <code>zombie</code>, <code>orphan</code>)으로 이루어져 있습니다. 변수는 모두 지역인데, <code>fork</code> 뒤에는 같은 지역 변수가 두 프로세스에 각각 존재하며 값이 다르다는 점이 이 예제의 읽을거리입니다. <code>sys/wait.h</code>는 <code>waitpid</code>와 <code>WIFEXITED</code>·<code>WEXITSTATUS</code>를 위해 넣었습니다.</p>
+<p><a href="#ex=reap_show">reap_show.c</a>는 92행이며 static 함수 셋(<code>flush_or_die</code>, <code>zombie</code>, <code>orphan</code>)으로 이루어져 있습니다. 변수는 모두 지역인데, <code>fork</code> 뒤에는 같은 지역 변수가 두 프로세스에 각각 존재하며 값이 다르다는 점이 이 예제의 읽을거리입니다. <code>sys/wait.h</code>는 <code>waitpid</code>와 <code>WIFEXITED</code>·<code>WEXITSTATUS</code>를 위해 넣었습니다.</p>
 
 <ul>
 <li><strong><code>flush_or_die</code></strong>: 지역 변수가 없는 함수입니다. <code>fork</code> 전후의 출력이 섞이지 않도록 매번 stdout을 비웁니다.</li>
@@ -522,7 +522,7 @@ ps -eo pid,ppid,stat,command | awk '$3 ~ /^Z/'</code></pre>
 </tbody>
 </table>
 
-<p>자세한 내용은 <code>man 2 getrlimit</code>에 있습니다. 이 가운데 NOFILE, AS, CPU 세 가지를 <a href="limit_lab.html">limit_lab</a>으로 실험합니다. 표에서 보듯 한계를 넘은 결과는 두 갈래입니다. 호출이 <code>errno</code>와 함께 실패하거나, 시그널을 받습니다.</p>
+<p>자세한 내용은 <code>man 2 getrlimit</code>에 있습니다. 이 가운데 NOFILE, AS, CPU 세 가지를 <a href="#ex=limit_lab">limit_lab</a>으로 실험합니다. 표에서 보듯 한계를 넘은 결과는 두 갈래입니다. 호출이 <code>errno</code>와 함께 실패하거나, 시그널을 받습니다.</p>
 
 <h3>limit_lab: soft를 낮추고 넘기기</h3>
 
@@ -599,7 +599,7 @@ prlimit --pid $$</code></pre>
 
 <h3>limit_lab 코드 읽기</h3>
 
-<p><a href="limit_lab.html">limit_lab.c</a>는 108행이며 static 함수 넷(<code>lower_soft</code>, <code>nofile</code>, <code>as_limit</code>, <code>cpu_limit</code>)과 지역 변수뿐입니다. 파일 첫머리의 주석은 세 모드와 적용 범위를 설명합니다. 낮춘 한계는 이 프로세스와 이후의 자식에만 적용되고 셸에는 영향이 없습니다.</p>
+<p><a href="#ex=limit_lab">limit_lab.c</a>는 108행이며 static 함수 넷(<code>lower_soft</code>, <code>nofile</code>, <code>as_limit</code>, <code>cpu_limit</code>)과 지역 변수뿐입니다. 파일 첫머리의 주석은 세 모드와 적용 범위를 설명합니다. 낮춘 한계는 이 프로세스와 이후의 자식에만 적용되고 셸에는 영향이 없습니다.</p>
 
 <ul>
 <li><strong><code>lower_soft</code>의 <code>value</code></strong>: 매개변수 <code>value</code>는 호출자 값의 사본입니다. hard로 자르는 줄에서 <code>value</code>를 바꿔도 호출자는 그 사실을 모릅니다. 그래서 함수가 실제 적용값을 반환값으로 돌려줍니다(실패하면 -1). 지역 변수 <code>lim</code>이 soft·hard 쌍을 담습니다.</li>

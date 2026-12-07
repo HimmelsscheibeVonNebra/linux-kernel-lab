@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "helloworld",
-      "source": "helloworld.c",
+      "source": "class02-02/helloworld.c",
+      "dir": "class02-02",
       "summary": "while (1) 안에서 Hello, world!를 출력하고 fflush한 뒤 sleep(2)로 쉬는 무한 반복 프로그램이다. 스스로 끝나지 않으므로 신호로 종료한다.",
       "steps": [
         { "cmd": "./helloworld & sleep 5; kill $!; wait $!; echo \"exit=$?\"", "note": "5초 동안 2초 간격으로 세 번 출력된다. kill(SIGTERM)로 끝냈으므로 종료 상태는 143(128+15)이다." },
@@ -15,11 +16,12 @@
       ],
       "manual": false,
       "expect": "Hello, world!",
-      "notes": "직접 ./helloworld만 실행하면 Ctrl+C를 누를 때까지 끝나지 않는다. 이 VM에는 make, gcc, systemd, sudo가 없어 README의 Makefile 빌드와 서비스 등록·journalctl 단계는 실행할 수 없다."
+      "notes": "직접 ./helloworld만 실행하면 Ctrl+C를 누를 때까지 끝나지 않는다. 이 VM에는 systemd, sudo가 없어 서비스 등록·journalctl 단계는 실행할 수 없다. Makefile 빌드는 make로 할 수 있다(처음 컴파일할 때 컴파일러를 내려받아 잠시 걸린다)."
     },
     {
-      "name": "helloworld",
-      "source": "gdb/helloworld.c",
+      "name": "gdb_helloworld",
+      "source": "class02-02/gdb/helloworld.c",
+      "dir": "class02-02",
       "summary": "count를 1씩 증가시키며 2초마다 count=N을 출력하는 GDB 연습용 반복 프로그램이다. 여기서는 실행 결과와 시스템 콜만 관찰한다.",
       "steps": [
         { "cmd": "./gdb/helloworld & sleep 5; kill $!; wait $!; echo \"exit=$?\"", "note": "count=1, 2, 3이 2초 간격으로 출력된 뒤 SIGTERM으로 종료된다(상태 143)." },

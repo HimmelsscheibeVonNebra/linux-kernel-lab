@@ -22,7 +22,7 @@
 <p>Linux에서 파이프는 pipefs라는 내부 파일 시스템의 inode이고, <code>/proc/PID/fd</code>에서 <code>pipe:[inode 번호]</code>로 보입니다. 이 표시는 뒤에서 멈춘 프로그램을 진단할 때 씁니다.</p>
 
 <h3>입문 예제 pipe_basic</h3>
-<p><a href="pipe_basic.html">pipe_basic</a>은 가장 작은 파이프 프로그램입니다. <code>fork</code> 없이 프로세스 하나가 파이프를 만들고, 한 줄을 쓰고, 다시 읽습니다. 실제로 이렇게 쓸 일은 없지만 두 fd의 역할과 EOF가 생기는 시점을 다른 것에 방해받지 않고 볼 수 있습니다.</p>
+<p><a href="#ex=pipe_basic">pipe_basic</a>은 가장 작은 파이프 프로그램입니다. <code>fork</code> 없이 프로세스 하나가 파이프를 만들고, 한 줄을 쓰고, 다시 읽습니다. 실제로 이렇게 쓸 일은 없지만 두 fd의 역할과 EOF가 생기는 시점을 다른 것에 방해받지 않고 볼 수 있습니다.</p>
 <pre><code>int fd[2];                  /* fd[0]: 읽기 끝, fd[1]: 쓰기 끝 */
 
 if (pipe(fd) == -1) {       /* 성공 0, 실패 -1 */
@@ -112,7 +112,7 @@ int pipe(int fd[2]);</code></pre>
 <p>둘째 상태가 까다로운 이유는 읽고 있는 자식 자신이 그 쓰기 끝을 쥐고 있기 때문입니다. 자기 자신도 세어지므로 자기 때문에 EOF를 못 받습니다. 게다가 증상은 "멈춤"뿐입니다. 오류 메시지가 없고 그냥 끝나지 않으며, <code>ps</code>로 보면 S 상태입니다. 그래서 규칙은 이렇습니다. <code>pipe</code>를 만든 뒤 <code>fork</code>를 했다면 모든 프로세스에서 "내가 쓰지 않는 끝"을 닫았는지 하나씩 확인합니다. 읽는 쪽은 <code>fd[1]</code>을, 쓰는 쪽은 <code>fd[0]</code>을 닫습니다.</p>
 
 <h3>예제 pipemsg</h3>
-<p><a href="pipemsg.html">pipemsg</a>는 부모가 파이프로 두 줄을 보내고 자식이 EOF까지 읽는 프로그램에, 일부러 잘못된 경우를 만드는 모드를 붙인 것입니다. 사용법은 <code>./pipemsg ok | leak | sigpipe | epipe | cap</code>이고, 다섯 모드가 앞의 규칙 표의 줄 하나씩에 대응합니다. ok는 정상, leak은 <code>read</code>가 기다리는 경우, sigpipe와 epipe는 읽기 끝이 없는 경우, cap은 가득 찬 경우입니다.</p>
+<p><a href="#ex=pipemsg">pipemsg</a>는 부모가 파이프로 두 줄을 보내고 자식이 EOF까지 읽는 프로그램에, 일부러 잘못된 경우를 만드는 모드를 붙인 것입니다. 사용법은 <code>./pipemsg ok | leak | sigpipe | epipe | cap</code>이고, 다섯 모드가 앞의 규칙 표의 줄 하나씩에 대응합니다. ok는 정상, leak은 <code>read</code>가 기다리는 경우, sigpipe와 epipe는 읽기 끝이 없는 경우, cap은 가득 찬 경우입니다.</p>
 <p>ok 모드의 흐름은 다음과 같습니다. 부모는 <code>pipe</code> → <code>fork</code> → <code>close(fd[0])</code> → "첫 번째 줄" 쓰기 → 0.2초 쉼 → "두 번째 줄" 쓰기 → <code>close(fd[1])</code> → <code>waitpid</code> 순서로 움직입니다. 자식은 fd 3과 4를 물려받아 <code>close(fd[1])</code>을 하고, <code>read</code>로 15바이트를 두 번 받은 뒤 <code>read</code>가 0을 돌려주면 <code>exit(0)</code>합니다. 두 프로세스 사이에는 서로 다른 세 통로가 있습니다. 데이터는 <code>write</code>로, 끝은 <code>close</code>로, 종료는 <code>wait</code>로 전해집니다.</p>
 <p>자식 쪽 코드의 핵심은 다음 부분입니다.</p>
 <pre><code>if (!leak)
@@ -236,7 +236,7 @@ int dup2(int oldfd, int newfd);</code></pre>
 <p>파이프라인의 <code>$?</code>는 마지막 명령의 값입니다. <code>yes</code>가 시그널로 죽어도 <code>$?</code>는 <code>head</code>의 0입니다. 앞쪽 상태를 보려면 bash의 <code>${PIPESTATUS[@]}</code>를 쓰며 여기서는 <code>141 0</code>이 나옵니다. <code>set -o pipefail</code>을 켜면 <code>$?</code>가 141이 됩니다.</p>
 
 <h3>예제 pipe2</h3>
-<p><a href="pipe2.html">pipe2</a>는 셸의 <code>CMD1 | CMD2 &gt; FILE</code>을 <code>pipe</code> · <code>fork</code> · <code>dup2</code> · <code>exec</code>로 만든 프로그램입니다. 사용법은 <code>./pipe2 [-k] [-o FILE] CMD1 [ARG...] -- CMD2 [ARG...]</code>입니다. <code>--</code>가 세로 막대 자리입니다(진짜 세로 막대를 쓰면 셸이 가로챕니다). <code>-o</code>는 <code>&gt; FILE</code>이고, <code>-k</code>는 부모가 쓰기 끝을 닫지 않게 하는 실험용 옵션입니다.</p>
+<p><a href="#ex=pipe2">pipe2</a>는 셸의 <code>CMD1 | CMD2 &gt; FILE</code>을 <code>pipe</code> · <code>fork</code> · <code>dup2</code> · <code>exec</code>로 만든 프로그램입니다. 사용법은 <code>./pipe2 [-k] [-o FILE] CMD1 [ARG...] -- CMD2 [ARG...]</code>입니다. <code>--</code>가 세로 막대 자리입니다(진짜 세로 막대를 쓰면 셸이 가로챕니다). <code>-o</code>는 <code>&gt; FILE</code>이고, <code>-k</code>는 부모가 쓰기 끝을 닫지 않게 하는 실험용 옵션입니다.</p>
 <p>부모는 argv를 <code>--</code>에서 둘로 자르고, <code>pipe</code>를 만들고, <code>fork</code>를 두 번 한 뒤 <code>close(fd[0])</code> · <code>close(fd[1])</code>을 하고 두 자식을 <code>waitpid</code>로 거두어 마지막 명령의 상태로 종료합니다. 부모의 <code>close</code> 두 번이 <code>waitpid</code>보다 먼저여야 합니다. 순서가 바뀌면 CMD2가 EOF를 못 받아 <code>waitpid</code>가 끝나지 않습니다.</p>
 <p>왼쪽 자식은 표준 출력을 파이프에 연결합니다.</p>
 <pre><code>if (p1 == 0) {                      /* 왼쪽 명령: 표준 출력 → 파이프 */
@@ -351,7 +351,7 @@ int mkfifo(const char *path, mode_t mode);</code></pre>
 <p>규칙은 누가 먼저 쓰고 누가 먼저 읽는지(프로토콜)를 정하고, 다 쓴 쪽은 쓰기 끝을 닫아 끝을 알리는 것입니다. 해결 방법으로는 조금씩 쓰고 읽기, 읽는 프로세스를 따로 두기, 13–14주차에 배울 다른 IPC를 쓰는 것이 있습니다.</p>
 
 <h3>예제 pipeio</h3>
-<p><a href="pipeio.html">pipeio</a>는 <code>popen</code>으로 명령의 출력을 읽는 모드와, FIFO로 다른 터미널의 프로세스와 만나는 모드를 가진 프로그램입니다. 사용법은 <code>./pipeio popen "COMMAND" | recv FIFO | send FIFO TEXT</code>입니다. popen 모드는 혼자 실행하고, recv와 send는 터미널 둘로 실행합니다.</p>
+<p><a href="#ex=pipeio">pipeio</a>는 <code>popen</code>으로 명령의 출력을 읽는 모드와, FIFO로 다른 터미널의 프로세스와 만나는 모드를 가진 프로그램입니다. 사용법은 <code>./pipeio popen "COMMAND" | recv FIFO | send FIFO TEXT</code>입니다. popen 모드는 혼자 실행하고, recv와 send는 터미널 둘로 실행합니다.</p>
 <p>popen 모드는 세 줄이 전부입니다.</p>
 <pre><code>FILE *fp = popen(cmd, "r");         /* "r": 명령의 표준 출력을 읽는다 */
 ...

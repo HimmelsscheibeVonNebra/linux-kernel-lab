@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "sysprobe",
-      "source": "sysprobe.c",
+      "source": "class05-01/sysprobe.c",
+      "dir": "class05-01",
       "summary": "uname(2)의 필드와 sysconf(3) 값(온라인 CPU 수, 페이지 크기, CLK_TCK, OPEN_MAX, ARG_MAX)을 출력합니다. sysconf의 -1 반환을 errno로 구분하는 계약을 보여 줍니다.",
       "steps": [
         { "cmd": "./sysprobe", "note": "sysname, release, machine과 cpus_online, pagesize, clk_tck, open_max, arg_max 값을 확인합니다." },
@@ -20,7 +21,8 @@
     },
     {
       "name": "limit_show",
-      "source": "limit_show.c",
+      "source": "class05-01/limit_show.c",
+      "dir": "class05-01",
       "summary": "getrlimit(2)로 nofile, as, stack, fsize, cpu, nproc, core의 soft·hard 한계를 출력하고 RLIM_INFINITY는 unlimited로 표시합니다.",
       "steps": [
         { "cmd": "./limit_show", "note": "자원별 soft·hard 값을 봅니다. unlimited는 RLIM_INFINITY입니다." },
@@ -34,7 +36,8 @@
     },
     {
       "name": "nofile_demo",
-      "source": "nofile_demo.c",
+      "source": "class05-01/nofile_demo.c",
+      "dir": "class05-01",
       "summary": "/dev/null을 EMFILE이 날 때까지 반복해서 열어 FD 한계를 실험합니다. --raise N을 주면 setrlimit(2)로 soft 한계를 N(hard 이하)으로 바꾼 뒤 측정합니다.",
       "steps": [
         { "cmd": "./nofile_demo", "note": "opened는 soft 한계보다 3 정도 작습니다(표준 입출력 FD 0~2가 이미 열려 있음). stopped=EMFILE을 확인합니다." },
@@ -49,7 +52,8 @@
     },
     {
       "name": "proc_probe",
-      "source": "proc_probe.c",
+      "source": "class05-01/proc_probe.c",
+      "dir": "class05-01",
       "summary": "/proc/self/status에서 VmRSS·Threads 줄을 골라 출력하고, /proc/loadavg 첫 줄과 /proc/self/fd의 항목 수를 셉니다.",
       "steps": [
         { "cmd": "./proc_probe", "note": "VmRSS, Threads, loadavg, fd 개수(count)를 확인합니다. opendir 자체가 FD 하나를 쓰므로 count는 보통 4입니다." },
@@ -63,7 +67,8 @@
     },
     {
       "name": "sysinfo_demo",
-      "source": "sysinfo_demo.c",
+      "source": "class05-01/sysinfo_demo.c",
+      "dir": "class05-01",
       "summary": "Linux 전용 sysinfo(2)로 uptime, 부하 평균(고정소수점), 프로세스 수, 전체·여유 메모리를 출력합니다. 조건부 컴파일로 플랫폼을 구분하는 예입니다.",
       "steps": [
         { "cmd": "./sysinfo_demo", "note": "uptime, loadavg, procs, totalram, freeram, mem_unit을 확인합니다." },

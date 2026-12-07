@@ -1,0 +1,101 @@
+{
+ "class": "class02-01",
+ "title": {
+  "ko": "소스 분석 — Hello World 가 커널을 지나가는 자리"
+ },
+ "intro": {
+  "ko": "<p>이 수업의 예제는 <code>./service/helloworld</code> 하나와 그 주변을 지켜보는 셸 명령들이다. 게스트에서 <code>strace</code> 로 보면 프로그램은 <code>statx</code>(동적 로더가 <code>/etc/ld.so.cache</code> 를 찾는 호출), <code>brk</code>, <code>write</code>, <code>exit_group</code> 로 끝난다. <code>cat</code> 은 <code>openat</code> → <code>sendfile64</code> → <code>close</code>, <code>ls</code> 와 <code>ps</code> 는 <code>getdents64</code> 로 디렉터리를 훑는다. 아래는 그 호출이 Linux 6.12.40 에서 어떤 함수로 이어지는지, 실제 줄 번호와 함께 본 것이다. 시스템 콜이 커널에 들어오는 공통 진입(<code>int 0x80</code> → <code>sys_call_table</code>)은 <a href=\"../kernel-modules/index.html\">커널 모듈 장</a>의 소스 분석에 있다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "write(2): __do_sys_write → ksys_write"
+   },
+   "file": "fs/read_write.c",
+   "lines": "725-749",
+   "symbols": [
+    "__do_sys_write",
+    "ksys_write",
+    "fdget_pos",
+    "vfs_write",
+    "file_ppos"
+   ],
+   "text": {
+    "ko": "<p>첫 프로그램 <code>./service/helloworld</code> 가 커널에 부르는 것은 사실상 두 개다: <code>write</code> 와 <code>exit_group</code>. <code>ksys_write</code> 는 번호 <code>fd</code> 로 <code>fdget_pos</code> 을 불러 <code>struct file</code> 을 얻고(없으면 <code>-EBADF</code>), 파일 오프셋 <code>f_pos</code> 를 지역 변수로 복제한 뒤 <code>vfs_write</code> 에 넘긴다. 쓰기가 성공하면 <strong>커널이</strong> 그 지역 변수를 <code>f_pos</code> 에 다시 저장한다. 사용자 프로그램은 오프셋을 전혀 모르지만 다음 <code>write</code> 는 이어서 쓰이는 이유가 이 줄이다. <code>FMODE_STREAM</code> 파일(터미널·파이프)은 <code>file_ppos</code> 가 <code>NULL</code> 이라 오프셋을 건드리지 않는다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "vfs_write: f_op->write 아니면 write_iter"
+   },
+   "file": "fs/read_write.c",
+   "lines": "663-693",
+   "symbols": [
+    "vfs_write",
+    "new_sync_write",
+    "MAX_RW_COUNT"
+   ],
+   "text": {
+    "ko": "<p><code>vfs_write</code> 는 VFS 의 공통 관문이다. 쓰기 모드로 열렸는지(<code>FMODE_WRITE</code>), 쓰기를 지원하는 파일인지(<code>FMODE_CAN_WRITE</code>), 사용자 버퍼 주소가 유효한지(<code>access_ok</code>)를 차례로 검사하고, 한 번에 처리할 길이를 <code>MAX_RW_COUNT</code>(약 2 GB)까지만 허용한다. 그 다음 파일 종류별 함수 표 <code>f_op</code> 로 간다. 이 커널의 파일 대부분은 <code>write</code> 대신 <code>write_iter</code> 를 구현하므로 <code>new_sync_write</code> 이 그것을 부른다. 표준 출력이 터미널이면 터미널 드라이버가, <code>&gt; hello.txt</code> 처럼 파일이면 페이지 캐시에 쓰는 <code>generic_file_write_iter</code> 계열이 결국 실행된다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "exit_group: 스레드 그룹 전체를 끝낸다"
+   },
+   "file": "kernel/exit.c",
+   "lines": "1064-1103",
+   "symbols": [
+    "__do_sys_exit_group",
+    "do_group_exit",
+    "zap_other_threads",
+    "do_exit"
+   ],
+   "text": {
+    "ko": "<p>라이브러리의 <code>main</code> 반환·<code>exit(3)</code> 은 <code>exit_group</code> 으로 나간다. <code>do_group_exit</code> 는 <code>siglock</code> 을 쥐고 <code>signal-&gt;flags</code> 에 <code>SIGNAL_GROUP_EXIT</code> 를 적은 뒤 <code>zap_other_threads</code> 로 같은 그룹의 다른 스레드를 모두 끝낸다. 이 프로그램은 스레드가 하나뿐이라 곧장 <code>do_exit</code> 으로 간다. 트레이스에서 <code>exit_group</code> 뒤에 아무것도 없는 이유는 이 함수가 사용자 공간으로 돌아가지 않기 때문이다(<code>NOTREACHED</code>). 종료 코드가 <code>(error_code &amp; 0xff) &lt;&lt; 8</code> 로 바뀌는 것은 9·10주차에 <code>wait</code> 의 상태 워드를 해석할 때 다시 보인다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "cat: sendfile64 — 커널 안에서 파일을 터미널로"
+   },
+   "file": "fs/read_write.c",
+   "lines": "1441-1456",
+   "symbols": [
+    "__do_sys_sendfile64",
+    "do_sendfile"
+   ],
+   "text": {
+    "ko": "<p><code>cat hello.txt</code>, <code>cat /proc/1/comm</code> 는 <code>read</code>+<code>write</code> 를 쓰지 않고 <code>sendfile64</code> 한 번으로 끝낸다. 사용자 버퍼를 거치지 않고 커널이 입력 파일에서 출력 파일로 바로 복사하는 호출이다. 게스트는 32비트(i686)라 <code>offset</code> 인수가 64비트 <code>loff_t</code> 인 <code>sendfile64</code> 변형이 쓰인다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "do_sendfile ① 두 fd 의 자격 검사"
+   },
+   "file": "fs/read_write.c",
+   "lines": "1315-1395",
+   "symbols": [
+    "do_sendfile"
+   ],
+   "text": {
+    "ko": "<p><code>do_sendfile</code> 은 먼저 입력 쪽을 검사한다. <code>fdget</code> 으로 파일을 얻고, 읽기 가능해야 하고(<code>FMODE_READ</code>), <code>offset</code> 이 <code>NULL</code> 이면 파일의 현재 위치 <code>f_pos</code> 에서 시작한다. 이어서 출력 쪽이 쓰기 가능한지 등을 검사한 뒤 출력이 파이프가 아니면 <code>do_splice_direct</code> 로(터미널도 이쪽이다), 파이프이면 <code>splice_file_to_pipe</code> 로 간다. 배경: <code>do_splice_direct</code> 안에서는 페이지 캐시에서 직접 읽어 <code>-&gt;write_iter</code> 로 넘긴다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "ls · ps: getdents64 — 디렉터리의 항목을 한 덩어리로"
+   },
+   "file": "fs/readdir.c",
+   "lines": "392-422",
+   "symbols": [
+    "__do_sys_getdents64",
+    "iterate_dir",
+    "filldir64"
+   ],
+   "text": {
+    "ko": "<p><code>ls -l</code> 과 <code>ps</code> 는 디렉터리마다 <code>openat</code> → <code>getdents64</code> … → <code>close</code> 를 되풀이한다. <code>getdents64</code> 는 호출 하나로 여러 항목을 사용자 버퍼에 채운다. 구조체 <code>getdents_callback64</code> 에 콜백 <code>filldir64</code> 와 버퍼 위치를 넣어 <code>iterate_dir</code> 에 건넨다. 파일 시스템의 디렉터리 읽기 함수가 항목을 하나 찾을 때마다 <code>filldir64</code> 가 <code>d_ino</code>·<code>d_off</code>·<code>d_reclen</code>·<code>d_type</code>·이름을 차례로 쓰고 버퍼가 다 차면 그만둔다. 반환값은 채운 바이트 수이며, 0 이 되면 디렉터리의 끝이다. 각 항목의 크기·권한은 트레이스의 <code>statx</code> 로 항목마다 따로 묻는다.</p>"
+   }
+  }
+ ]
+}

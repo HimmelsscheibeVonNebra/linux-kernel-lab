@@ -1,0 +1,109 @@
+{
+ "class": "class13-01",
+ "title": {
+  "ko": "소스 분석 — 메시지 큐는 /dev/mqueue 의 파일이다"
+ },
+ "intro": {
+  "ko": "<p>트레이스는 아주 단순하다. <code>mq_open</code>, <code>mq_timedsend_time64</code>, <code>mq_timedreceive_time64</code>, <code>mq_getsetattr</code>, <code>close</code>, <code>mq_unlink</code>. 각각이 사용자 공간 함수 이름 그대로 시스템 콜이다. 아래는 Linux 6.12.40 의 <code>ipc/mqueue.c</code> 에서 큐가 무엇으로 저장되고 메시지가 어떻게 줄 서는지 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "mq_open(2): __do_sys_mq_open → do_mq_open"
+   },
+   "file": "ipc/mqueue.c",
+   "lines": "894-952",
+   "symbols": [
+    "__do_sys_mq_open",
+    "do_mq_open",
+    "mqueue_create_attr",
+    "prepare_open"
+   ],
+   "text": {
+    "ko": "<p>메시지 큐는 <code>/dev/mqueue</code> 아래의 파일이다. <code>mq_open(&quot;/lab&quot;, …)</code> 는 이 특수 파일 시스템 안에서 <code>name</code> 의 파일을 열고, <code>O_CREAT</code> 면 <code>mqueue_create_attr</code> 로 만든다. 그 뒤 fd 로 다룬다. <code>pmq create</code> 의 트레이스가 <code>mq_open … close</code> 뿐인 이유다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "mqueue_get_inode: 큐의 속성이 inode 에 든다"
+   },
+   "file": "ipc/mqueue.c",
+   "lines": "290-330",
+   "symbols": [
+    "mqueue_get_inode",
+    "mqueue_inode_info"
+   ],
+   "text": {
+    "ko": "<p>생성 시점에 넘어온 <code>mq_maxmsg</code>·<code>mq_msgsize</code> 는 inode 안의 <code>mqueue_inode_info</code> 에 저장된다. 큐마다 메시지를 꺼내는 함수(<code>pipelined_send</code>)와 대기 큐도 여기 붙는다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "mq_timedsend: 우선순위 자리에 끼워 넣는다"
+   },
+   "file": "ipc/mqueue.c",
+   "lines": "1062-1100",
+   "symbols": [
+    "do_mq_timedsend",
+    "pipelined_send"
+   ],
+   "text": {
+    "ko": "<p>메시지는 큐 안에서 우선순위 순으로 늘어선다. 트레이스에서 <code>pmq send /lab 5 urgent</code> 와 <code>1 low-a</code> 는 같은 <code>mq_timedsend_time64</code> 호출이다. 커널은 메시지마다 우선순위를 받아 제멋대로 줄을 세우지 않는다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "mq_timedreceive: 가장 앞선 메시지"
+   },
+   "file": "ipc/mqueue.c",
+   "lines": "1181-1215",
+   "symbols": [
+    "do_mq_timedreceive"
+   ],
+   "text": {
+    "ko": "<p>큐가 비어 있으면 논블로킹(<code>O_NONBLOCK</code>)일 때 <code>-EAGAIN</code>, 아니면 시간 제한까지 기다린다. <code>pmq recv /lab -n</code> 가 빈 큐에서 오류를 내는 줄이다. 큐가 차 있으면 우선순위가 가장 높은 것부터 꺼낸다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "mq_getsetattr: 큐의 현재 상태"
+   },
+   "file": "ipc/mqueue.c",
+   "lines": "1453-1495",
+   "symbols": [
+    "do_mq_getsetattr"
+   ],
+   "text": {
+    "ko": "<p><code>pmq stat</code> 의 <code>mq_getsetattr</code> 다. 큐에 든 메시지 수, 최대 개수, 최대 크기, 플래그를 사용자 공간으로 복사해 준다. <code>cat /dev/mqueue/lab</code> 는 같은 내용을 파일 읽기로 보여 주는 것이라 시스템 콜이 <code>sendfile64</code> 다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "mqueue_flush_file: 닫으면 사라지는 큐"
+   },
+   "file": "ipc/mqueue.c",
+   "lines": "664-674",
+   "symbols": [
+    "mqueue_flush_file",
+    "mqueue_evict_inode"
+   ],
+   "text": {
+    "ko": "<p>이름 없는 큐는 마지막 fd 가 닫힐 때 지워진다. <code>cat</code> 으로 열어 보았을 때 파일이 존재하는 이유다. 이름 있는 큐(<code>mq_unlink</code> 로 지우기 전까지)는 남는다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "fork 뒤에는 메모리가 격리된다"
+   },
+   "file": "kernel/fork.c",
+   "lines": "1721-1757",
+   "symbols": [
+    "copy_mm",
+    "dup_mm"
+   ],
+   "text": {
+    "ko": "<p><code>./isolated</code> 는 fork 로 자식을 만들어 변수를 바꾸어 부모에게 보이지 않음을 보인다. 이유는 <code>copy_mm</code> 에 있다. 자식은 부모의 주소 공간을 복사하되 페이지는 쓰기 시 복사로 나뉘므로, 한쪽의 쓰기는 다른 쪽에 영향을 주지 않는다. IPC 는 이 벽을 넘는 통로다.</p>"
+   }
+  }
+ ]
+}

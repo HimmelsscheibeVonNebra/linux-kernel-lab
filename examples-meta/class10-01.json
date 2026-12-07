@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "fork",
-      "source": "fork.c",
+      "source": "class10-01/fork.c",
+      "dir": "class10-01",
       "summary": "fork가 한 번 호출되어 부모(자식 PID 반환)와 자식(0 반환)에서 두 번 반환되는 것을 getpid·getppid 출력으로 확인한다.",
       "steps": [
         { "cmd": "./fork; sleep 1", "note": "부모·자식이 각각 한 줄씩 찍고 'End of fork'가 두 번 나온다" },
@@ -18,7 +19,8 @@
     },
     {
       "name": "execlp",
-      "source": "execlp.c",
+      "source": "class10-01/execlp.c",
+      "dir": "class10-01",
       "summary": "execlp가 PATH에서 ls를 찾아 현재 프로세스를 교체하므로 성공하면 exec 뒤의 코드는 실행되지 않고, 실패할 때만 -1로 돌아옴을 보여 준다.",
       "steps": [
         { "cmd": "./execlp", "note": "'Before' 다음에 ls -a 결과가 나오고 'After'는 나오지 않는다" },
@@ -32,7 +34,8 @@
     },
     {
       "name": "execv",
-      "source": "execv.c",
+      "source": "class10-01/execv.c",
+      "dir": "class10-01",
       "summary": "execv에 실행 파일 경로(/bin/ls)와 인자 배열을 직접 넘겨 프로세스를 교체한다. PATH 탐색이 없다는 점이 execlp와 다르다.",
       "steps": [
         { "cmd": "./execv", "note": "'Before exec function' 다음에 ls -a 결과, 'After'는 없다" },
@@ -45,7 +48,8 @@
     },
     {
       "name": "forkNexec",
-      "source": "forkNexec.c",
+      "source": "class10-01/forkNexec.c",
+      "dir": "class10-01",
       "summary": "fork한 자식에서 execlp로 ls를 실행하는, 셸이 명령을 실행하는 방식(fork + exec)을 보여 준다. 부모는 기다리지 않고 끝난다.",
       "steps": [
         { "cmd": "./forkNexec; sleep 1", "note": "부모는 PID만 찍고 끝나고, 자식은 '--> Child Process' 뒤 ls -a로 바뀐다" },
@@ -58,7 +62,8 @@
     },
     {
       "name": "wait",
-      "source": "wait.c",
+      "source": "class10-01/wait.c",
+      "dir": "class10-01",
       "summary": "자식이 exit(2)로 끝나면 부모가 wait로 회수해 status(512 = 0x200)와 WEXITSTATUS(2)를 출력한다.",
       "steps": [
         { "cmd": "./wait; echo \"exit=$?\"", "note": "Status: 512, 200 → 상위 바이트가 종료 코드 2. 부모 자신의 종료 상태는 0" },
@@ -70,7 +75,8 @@
     },
     {
       "name": "waitpid",
-      "source": "waitpid.c",
+      "source": "class10-01/waitpid.c",
+      "dir": "class10-01",
       "summary": "자식이 3초 자는 동안 부모가 waitpid(WNOHANG)로 1초마다 찔러 보고(0 반환), 자식이 끝나면 종료 코드 3을 회수한다.",
       "steps": [
         { "cmd": "./waitpid", "note": "'Parent still wait...'가 3~4번 찍힌 뒤 Child Exit Status : 3" },
@@ -82,7 +88,8 @@
     },
     {
       "name": "atexit",
-      "source": "atexit.c",
+      "source": "class10-01/atexit.c",
+      "dir": "class10-01",
       "summary": "atexit로 등록한 정리 함수가 exit 호출 시 등록의 역순으로 실행됨을 보여 준다.",
       "steps": [
         { "cmd": "./atexit; echo \"exit=$?\"", "note": "Cleanup 2가 먼저, Cleanup 1이 나중에 호출된다. exit=0" },

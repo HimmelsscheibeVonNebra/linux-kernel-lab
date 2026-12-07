@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "pagetouch",
-      "source": "pagetouch.c",
+      "source": "class07-02/pagetouch.c",
+      "dir": "class07-02",
       "summary": "큰 블록을 malloc한 뒤 페이지를 하나씩 건드리며 VmRSS와 minor page fault(getrusage의 minflt) 변화를 단계별로 출력해 요구 페이징을 보여 준다.",
       "steps": [
         { "cmd": "./pagetouch 8", "note": "after_malloc에서는 rss가 그대로, touch_half·touch_all에서 rss와 minflt가 페이지 수만큼 증가" },
@@ -18,7 +19,8 @@
     },
     {
       "name": "pstat",
-      "source": "pstat.c",
+      "source": "class07-02/pstat.c",
+      "dir": "class07-02",
       "summary": "/proc/PID/stat 한 줄을 해석해 상태·CPU 시간·메모리·폴트 수를 출력하고, 1초 간격 표본의 틱 차이로 %CPU를 계산하는 미니 top이다.",
       "steps": [
         { "cmd": "./pstat self", "note": "자기 자신: comm=(pstat) state=R, clk_tck 값 확인" },
@@ -33,7 +35,8 @@
     },
     {
       "name": "cpu_wait",
-      "source": "cpu_wait.c",
+      "source": "class07-02/cpu_wait.c",
+      "dir": "class07-02",
       "summary": "같은 1초를 사용자 모드 계산(busy), 시스템 호출 반복(sys), 잠자기(sleep)로 보내고 getrusage로 user·sys CPU 시간과 자발적·비자발적 문맥 교환 횟수를 비교한다.",
       "steps": [
         { "cmd": "./cpu_wait", "note": "busy는 user≈1, sys는 sys 시간이 큼, sleep은 둘 다 0에 가깝고 nvcsw가 많다" },
@@ -47,7 +50,8 @@
     },
     {
       "name": "reap_show",
-      "source": "reap_show.c",
+      "source": "class07-02/reap_show.c",
+      "dir": "class07-02",
       "summary": "fork한 자식이 먼저 끝났는데 부모가 waitpid를 미루면 좀비(Z)가 되고, 부모가 먼저 끝나면 고아가 되어 새 부모에게 입양되는 과정을 보여 준다.",
       "steps": [
         { "cmd": "./reap_show zombie 3 & sleep 1; grep -s State /proc/[0-9]*/status | grep Z; wait", "note": "회수 전 자식이 State: Z (zombie)로 보이고, 3초 뒤 reaped … exit_status=7" },
@@ -61,7 +65,8 @@
     },
     {
       "name": "limit_lab",
-      "source": "limit_lab.c",
+      "source": "class07-02/limit_lab.c",
+      "dir": "class07-02",
       "summary": "setrlimit으로 soft 한계(NOFILE·AS·CPU)를 낮춘 뒤 일부러 넘겨 EMFILE, ENOMEM, SIGXCPU가 각각 어떻게 나타나는지 확인한다.",
       "steps": [
         { "cmd": "./limit_lab nofile 16", "note": "13번 연 뒤 errno=24(EMFILE)로 실패: 16 - 표준 스트림 3개" },

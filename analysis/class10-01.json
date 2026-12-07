@@ -1,0 +1,154 @@
+{
+ "class": "class10-01",
+ "title": {
+  "ko": "소스 분석 — fork 는 복사, exec 는 교체, wait 는 수거"
+ },
+ "intro": {
+  "ko": "<p>트레이스는 세 단어로 요약된다. <code>fork</code> 를 부른 프로그램의 첫 시스템 콜은 <code>clone</code> 이고, <code>exec</code> 를 부른 프로그램의 트레이스는 아예 새 이름(<code>/bin/ls</code>)으로 바뀌며, <code>wait</code> 계열은 <code>wait4</code> 다. 아래는 Linux 6.12.40 의 <code>kernel/fork.c</code>, <code>fs/exec.c</code>, <code>kernel/exit.c</code> 에서 세 단계를 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "fork(2): clone 플래그의 조합"
+   },
+   "file": "kernel/fork.c",
+   "lines": "2892-2904",
+   "symbols": [
+    "__do_sys_fork",
+    "kernel_clone"
+   ],
+   "text": {
+    "ko": "<p>트레이스에서 <code>./fork</code> 의 첫 호출은 <code>clone</code> 이다. <code>fork</code> 도 <code>kernel_clone</code> 에 넘기는 인자가 다를 뿐이다. clone 플래그는 하나도 켜지 않았고(그래서 메모리·파일 표·신호 처리가 통째로 복사된다) 다만 자식이 끝날 때 부모에게 보낼 시그널(<code>exit_signal</code>)로 <code>SIGCHLD</code> 가 들어 있어 부모가 <code>SIGCHLD</code> 를 받는다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "kernel_clone 뒷부분: 만든 자식을 깨운다"
+   },
+   "file": "kernel/fork.c",
+   "lines": "2800-2854",
+   "symbols": [
+    "kernel_clone",
+    "copy_process",
+    "wake_up_new_task"
+   ],
+   "text": {
+    "ko": "<p>무거운 일은 <code>copy_process</code> 가 다 한다. 그 뒤 이 코드가 자식을 깨워 실행 대기열에 넣는다(<code>wake_up_new_task</code>). 부모에게는 자식의 pid 가, 자식에게는 0 이 돌려지는 것은 각기 다른 <code>task_struct</code> 가 같은 코드의 다음 줄에서 실행을 이어가기 때문이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "copy_mm: fork 의 실제 복사 비용"
+   },
+   "file": "kernel/fork.c",
+   "lines": "1721-1757",
+   "symbols": [
+    "copy_mm",
+    "dup_mm"
+   ],
+   "text": {
+    "ko": "<p>자식은 부모의 메모리를 통째로 복사하지 않는다. 페이지 표를 항목별로 복사하되(발췌 밖 <code>dup_mm</code> 안의 <code>dup_mmap</code>) 물리 페이지는 공유하고 쓰기 가능한 페이지는 읽기 전용으로 바꿔 둔다. 누군가 쓰면 페이지 폴트가 나서 그때 한 쪽만 복사한다(쓰기 시 복사). <code>clone</code> 플래그에 <code>CLONE_VM</code> 이 있으면 스레드이므로 아예 <code>mm</code> 를 공유한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "copy_files: fd 표는 복사되지만 파일은 공유된다"
+   },
+   "file": "kernel/fork.c",
+   "lines": "1780-1808",
+   "symbols": [
+    "copy_files",
+    "dup_fd"
+   ],
+   "text": {
+    "ko": "<p><code>fork</code> 에서는 <code>dup_fd</code> 로 fd 표의 배열을 새로 만들지만, 칸이 가리키는 <code>struct file</code> 은 같은 객체다. 그래서 자식과 부모가 같은 파일의 오프셋을 공유한다. <code>CLONE_FILES</code> 이면 표 자체도 공유한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "execve(2): __do_sys_execve → do_execve"
+   },
+   "file": "fs/exec.c",
+   "lines": "2130-2136",
+   "symbols": [
+    "__do_sys_execve",
+    "do_execve",
+    "getname"
+   ],
+   "text": {
+    "ko": "<p><code>execlp</code> 와 <code>execv</code> 의 트레이스에는 <code>execve</code> 가 보이지 않는다. strace 는 호출이 성공하면 새 프로그램의 이름(<code>/bin/ls</code>)으로 표시하기 때문이다. 같은 pid 로 프로세스의 내용이 통째로 바뀐다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "do_execveat_common: 인자와 환경을 커널 쪽으로 모은다"
+   },
+   "file": "fs/exec.c",
+   "lines": "1936-1987",
+   "symbols": [
+    "do_execveat_common",
+    "alloc_bprm",
+    "copy_string_kernel",
+    "copy_strings",
+    "bprm_execve"
+   ],
+   "text": {
+    "ko": "<p>exec 의 준비는 <code>struct linux_binprm</code> 하나로 정리된다. 프로그램 파일을 열고(<code>alloc_bprm</code> 안, 발췌 밖), 사용자 공간에 흩어진 인자·환경 변수 문자열을 <code>copy_string_kernel</code>·<code>copy_strings</code> 으로 커널 쪽 임시 페이지에 복사한다. 옛 메모리가 사라진 뒤에도 새 프로그램의 스택에 그대로 옮겨 심기 위해서다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "exec_binprm: 처리할 포맷을 찾는다"
+   },
+   "file": "fs/exec.c",
+   "lines": "1811-1854",
+   "symbols": [
+    "exec_binprm",
+    "search_binary_handler"
+   ],
+   "text": {
+    "ko": "<p>커널은 등록된 이진 포맷 처리기(ELF, <code>#!</code> 스크립트 등)를 차례로 시도한다. ELF 파일이면 <code>load_elf_binary</code> 가, <code>#!</code> 로 시작하면 스크립트 처리기가 인수를 바꿔 다시 exec 를 돌린다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "load_elf_binary ① ELF 헤더 검사"
+   },
+   "file": "fs/binfmt_elf.c",
+   "lines": "819-850",
+   "symbols": [
+    "load_elf_binary"
+   ],
+   "text": {
+    "ko": "<p>ELF 처리기의 시작 부분이다. 파일의 ELF 식별자·형식(<code>ET_EXEC</code>/<code>ET_DYN</code>)·클래스(32/64비트)와 기계 종류(<code>elf_check_arch</code>)가 이 커널에서 실행할 수 있는 것인지 검사한다. 게스트는 32비트 커널이므로 32비트 ELF(<code>EM_386</code>)만 통과한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "exec_mmap: 주소 공간을 통째로 바꾼다"
+   },
+   "file": "fs/exec.c",
+   "lines": "962-1023",
+   "symbols": [
+    "exec_mmap"
+   ],
+   "text": {
+    "ko": "<p>만들어 둔 새 프로그램의 <code>mm</code> 를 <code>current-&gt;mm</code> 과 바꿔 끼운다. 옛 주소 공간은 더 쓰는 스레드가 없으면 그때 해제된다. 변수·힙·stdio 버퍼가 모두 사라지는 이유이고, <code>atexit</code> 예제에서 등록한 함수가 exec 뒤에는 호출되지 않는 이유이기도 하다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "wait4 가 좀비에서 읽는 곳: wait_task_zombie"
+   },
+   "file": "kernel/exit.c",
+   "lines": "1232-1268",
+   "symbols": [
+    "wait_task_zombie",
+    "release_task"
+   ],
+   "text": {
+    "ko": "<p><code>do_wait</code> 이 자식 후보를 하나씩 검사할 때 상태가 좀비이면 이 함수가 실행된다. 종료 코드 워드를 조립해 <code>wo-&gt;wo_stat</code> 에 넣고(사용자 공간 <code>stat_addr</code> 로의 복사는 발췌 밖에서), <code>release_task</code> 을 부른다. <code>waitpid</code> 의 트레이스에 <code>wait4 … restart_syscall wait4</code> 가 보이는 것은 시그널로 방해받은 대기를 커널이 이어서 다시 하기 때문이다.</p>"
+   }
+  }
+ ]
+}

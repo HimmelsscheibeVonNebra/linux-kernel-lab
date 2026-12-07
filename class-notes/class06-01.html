@@ -17,7 +17,7 @@ printf("pid=%ld\n", (long)pid);</code></pre>
 <p>부모가 자식보다 먼저 종료하면 자식은 고아 프로세스가 되고, PID 1 아래로 재수용됩니다. 이때 자식의 PPID는 1이 됩니다. 부모-자식 관계는 프로세스가 만들어진 시점의 사실이라는 점을 기억해 둡니다. 트리는 Linux에서는 <code>pstree -p</code>, 또는 <code>ps -ef</code>로 확인합니다.</p>
 
 <h3>id_probe: 정체성 조회</h3>
-<p><a href="id_probe.html">id_probe</a>는 네 가지 정체성 값을 같은 서식으로 출력하는 예제입니다.</p>
+<p><a href="#ex=id_probe">id_probe</a>는 네 가지 정체성 값을 같은 서식으로 출력하는 예제입니다.</p>
 <pre><code>printf("pid=%ld\n", (long)getpid());
 printf("ppid=%ld\n", (long)getppid());
 printf("pgid=%ld\n", (long)getpgrp());
@@ -86,7 +86,7 @@ pstree -p | less    # Linux · macOS는 ps -ef</code></pre>
 <p>각 문자열은 <code>\0</code>으로 끝나고, 배열 자체는 <code>NULL</code>로 끝납니다. <code>argv[argc] == NULL</code>은 보장되는 사실입니다. 따라서 배열의 끝을 알리는 표시가 개수(<code>argc</code>)와 <code>NULL</code> 두 가지인 셈이고, 두 번째 끝 표시 덕분에 <code>argc</code> 없이도 배열을 순회할 수 있습니다. 인덱스의 의미로 보면 <code>argv[0]</code>은 관례상 프로그램 이름이지만, 뒤에서 보듯이 보증된 것은 아닙니다.</p>
 
 <h3>arg_show: 인자 순회</h3>
-<p><a href="arg_show.html">arg_show</a>는 이 구조를 그대로 출력해 보는 예제입니다.</p>
+<p><a href="#ex=arg_show">arg_show</a>는 이 구조를 그대로 출력해 보는 예제입니다.</p>
 <pre><code>printf("argc=%d\n", argc);
 for (int i = 0; i &lt; argc; i++) {
     printf("argv[%d]=%s\n", i, argv[i]);
@@ -113,7 +113,7 @@ for (char **e = environ; *e != NULL; e++)
 <p><code>extern char **environ;</code>은 프로그램이 직접 선언합니다. 헤더의 선언은 조건부이기 때문입니다. glibc에서는 <code>_GNU_SOURCE</code>를 정의할 때만 <code>unistd.h</code>가 <code>environ</code>을 선언합니다. <code>main</code>의 세 번째 인자 <code>envp</code>로 받는 방법도 있지만 이것은 POSIX 표준이 아닙니다. 프로세스의 환경은 부모 프로세스 환경의 복사본으로 시작합니다.</p>
 
 <h3>env_dump: 환경 순회와 변경</h3>
-<p><a href="env_dump.html">env_dump</a>는 <code>environ</code>을 순회하고, <code>getenv</code>·<code>setenv</code>·<code>unsetenv</code>로 조회·변경하는 계약을 관찰하는 예제입니다. <code>stdlib.h</code>는 <code>getenv</code>·<code>setenv</code>를 위해, <code>string.h</code>는 <code>strcmp</code>·<code>strchr</code>를 위해 포함합니다. 런타임이 정의한 전역 배열 <code>environ</code>은 <code>extern</code>으로 가져다 씁니다.</p>
+<p><a href="#ex=env_dump">env_dump</a>는 <code>environ</code>을 순회하고, <code>getenv</code>·<code>setenv</code>·<code>unsetenv</code>로 조회·변경하는 계약을 관찰하는 예제입니다. <code>stdlib.h</code>는 <code>getenv</code>·<code>setenv</code>를 위해, <code>string.h</code>는 <code>strcmp</code>·<code>strchr</code>를 위해 포함합니다. 런타임이 정의한 전역 배열 <code>environ</code>은 <code>extern</code>으로 가져다 씁니다.</p>
 <pre><code>extern char **environ;
 
 static int count_env(void)
@@ -223,7 +223,7 @@ env -i PATH=/usr/bin ./env_dump</code></pre>
 <p>이 조회들은 <code>&lt;unistd.h&gt;</code>와 <code>&lt;sys/types.h&gt;</code>를 사용합니다. 더 자세한 내용은 <code>credentials(7)</code>에 있고, 14주차 IPC 권한에서 이어집니다.</p>
 
 <h3>procinfo: 자격 증명과 문맥</h3>
-<p><a href="procinfo.html">procinfo</a>는 오늘 배운 실행 문맥을 한 프로그램으로 종합한 예제입니다. 정체성(pid·ppid·pgid·sid), 자격 증명(uid·euid·gid·egid), 작업 디렉터리, 인자, 환경 요약을 같은 조회-출력 규칙으로 출력합니다. <code>--env</code>를 주면 환경 전체를, <code>--argv</code>를 주면 인자 전체를 나열합니다.</p>
+<p><a href="#ex=procinfo">procinfo</a>는 오늘 배운 실행 문맥을 한 프로그램으로 종합한 예제입니다. 정체성(pid·ppid·pgid·sid), 자격 증명(uid·euid·gid·egid), 작업 디렉터리, 인자, 환경 요약을 같은 조회-출력 규칙으로 출력합니다. <code>--env</code>를 주면 환경 전체를, <code>--argv</code>를 주면 인자 전체를 나열합니다.</p>
 <pre><code>printf("uid=%ld euid=%ld\n",
        (long)getuid(), (long)geteuid());
 printf("gid=%ld egid=%ld\n",
@@ -259,7 +259,7 @@ for (int i = 1; i &lt; argc; i++) {
 <p><code>getcwd</code>의 호출 형태는 두 가지입니다. 호출자가 버퍼를 넘기는 형태가 POSIX 기본형입니다. <code>getcwd(NULL, 0)</code>은 glibc·BSD 확장으로, 라이브러리가 알아서 할당해 주며 호출자가 <code>free</code>해야 합니다. 실패 경로는 <code>getcwd</code>가 <code>ERANGE</code>·<code>ENOENT</code>, <code>chdir</code>이 <code>ENOENT</code>·<code>ENOTDIR</code>입니다. CWD는 프로세스별 속성이어서 <code>chdir</code>은 그 프로세스 안에서만 유효합니다.</p>
 
 <h3>cwd_probe: chdir 실험</h3>
-<p><a href="cwd_probe.html">cwd_probe</a>는 <code>getcwd</code>의 두 형태와 <code>chdir</code>의 성공·실패 경로를 관찰하는 예제입니다. 먼저 호출자 버퍼 형태입니다. 호출자가 준 버퍼에 결과를 담고, 실패는 <code>perror</code>로 보고합니다.</p>
+<p><a href="#ex=cwd_probe">cwd_probe</a>는 <code>getcwd</code>의 두 형태와 <code>chdir</code>의 성공·실패 경로를 관찰하는 예제입니다. 먼저 호출자 버퍼 형태입니다. 호출자가 준 버퍼에 결과를 담고, 실패는 <code>perror</code>로 보고합니다.</p>
 <pre><code>static int show_cwd(const char *label)
 {
     char buf[4096];
@@ -370,7 +370,7 @@ kill $P</code></pre>
 <tr><td>작업 디렉터리</td><td><code>getcwd</code> · <code>chdir</code></td><td><code>pwd</code> · <code>/proc/PID/cwd</code></td></tr>
 </tbody>
 </table>
-<p>두 창의 값이 일치하는지가 신뢰의 근거입니다. <a href="procinfo.html">procinfo</a> 하나로 전체를 다시 확인할 수 있습니다.</p>
+<p>두 창의 값이 일치하는지가 신뢰의 근거입니다. <a href="#ex=procinfo">procinfo</a> 하나로 전체를 다시 확인할 수 있습니다.</p>
 
 <h2>정리</h2>
 <ul>

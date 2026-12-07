@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "forkpool",
-      "source": "forkpool.c",
+      "source": "class10-03/forkpool.c",
+      "dir": "class10-03",
       "summary": "시그널 없이 fork와 waitpid(-1)만으로 작업 풀을 만듭니다. 동시에 도는 자식 수를 MAXPAR로 제한하고, 종료 코드로 성공·실패를 판정해 실패한 작업(작업 3의 첫 시도)을 한 번 더 시킵니다.",
       "steps": [
         { "cmd": "./forkpool 6 2", "note": "작업 6개를 두 자리로 돌린다. start가 7번(6개 + 재시도 1번) 나오고, job 3은 FAIL (exit 1) -> retry 뒤 try 2로 다시 시작한다. 동시에 도는 자식은 2개를 넘지 않는다." },
@@ -18,7 +19,8 @@
     },
     {
       "name": "sigctl",
-      "source": "sigctl.c",
+      "source": "class10-03/sigctl.c",
+      "dir": "class10-03",
       "summary": "부모가 kill로 SIGUSR1(보고 요청), SIGSTOP(멈춤), SIGCONT(재개), SIGTERM(정리 종료) 또는 SIGKILL(강제 종료)을 보내고, waitpid(WUNTRACED | WCONTINUED)로 자식의 상태 변화를 확인합니다. 자식의 핸들러는 깃발만 세웁니다.",
       "steps": [
         { "cmd": "./sigctl", "note": "보고 → 멈춤(stopped by signal 19) → 재개(continued) → 보고 → SIGTERM. 멈춘 동안에는 ticks가 늘지 않고, 마지막에 자식이 정리한 뒤 exited with 0으로 끝난다." },

@@ -91,7 +91,7 @@
 <p>inode 번호는 파일시스템마다 겹칠 수 있으므로 <code>st_ino</code>만으로는 서로 다른 파일시스템의 파일을 비교할 수 없고, <code>st_dev</code>를 함께 비교해야 합니다. <code>st_dev</code>는 그 파일이 들어 있는 파일시스템의 장치를 뜻하며, 장치 파일 자체가 나타내는 장치인 <code>st_rdev</code>와는 다릅니다. 시각 필드는 Linux의 POSIX 필드명을 사용했고, <code>st_atime</code> 같은 이름은 그 초 부분에 접근하는 호환 이름으로 볼 수 있습니다. 마지막으로, 모든 필드가 하나의 원자적인 시점을 찍은 스냅샷이라는 보장은 없습니다.</p>
 
 <h3>file_attr: 조회 후 필드 출력</h3>
-<p>예제 <a href="file_attr.html">file_attr</a>는 경로 하나를 조회해 필드를 출력하는 프로그램입니다.</p>
+<p>예제 <a href="#ex=file_attr">file_attr</a>는 경로 하나를 조회해 필드를 출력하는 프로그램입니다.</p>
 <ul>
 <li><strong>기본 동작</strong>: 기본적으로 <code>lstat</code>을 호출합니다.</li>
 <li><strong><code>--follow</code> 옵션</strong>: 옵션을 주면 <code>stat</code>으로 바꾸어 대상 파일을 따라갑니다. <code>--follow</code>는 이 예제에서 정의한 옵션입니다.</li>
@@ -135,7 +135,7 @@ printf("permissions=%04jo\n",
 <p>inode 번호는 파일이 제거된 뒤 재사용될 수 있으므로 영구적인 식별자로 저장해 두어서는 안 됩니다.</p>
 
 <h3>실습 1: 링크의 속성 비교</h3>
-<p>같은 임시 폴더 안에 원본, 하드 링크, 심볼릭 링크를 만들고 <a href="file_attr.html">file_attr</a>로 각각 조회합니다. 숫자를 따로따로 적기보다 무엇이 같고 무엇이 다른지를 표시해 봅니다.</p>
+<p>같은 임시 폴더 안에 원본, 하드 링크, 심볼릭 링크를 만들고 <a href="#ex=file_attr">file_attr</a>로 각각 조회합니다. 숫자를 따로따로 적기보다 무엇이 같고 무엇이 다른지를 표시해 봅니다.</p>
 <pre><code>RUN=$(mktemp -d)
 printf 'ABC\n' &gt; "$RUN/note.txt"
 ln "$RUN/note.txt" "$RUN/hard.txt"
@@ -188,7 +188,7 @@ char out[10];
 for (int i = 0; i &lt; 9; i++)
     out[i] = (mode &amp; bits[i]) ? "rwx"[i % 3] : '-';
 out[9] = '\0';</code></pre>
-<p>위 코드는 기본 <code>rwx</code> 부분만 발췌한 것입니다. 완성된 <a href="file_attr.html">file_attr</a>는 set-user-ID·set-group-ID·sticky 비트를 실행 문자 자리에 <code>s</code>/<code>S</code>/<code>t</code>/<code>T</code>로 표시하는 처리도 합니다. 예를 들어 set-user-ID가 켜져 있을 때 실행 비트가 없으면 <code>S</code>, 있으면 <code>s</code>입니다.</p>
+<p>위 코드는 기본 <code>rwx</code> 부분만 발췌한 것입니다. 완성된 <a href="#ex=file_attr">file_attr</a>는 set-user-ID·set-group-ID·sticky 비트를 실행 문자 자리에 <code>s</code>/<code>S</code>/<code>t</code>/<code>T</code>로 표시하는 처리도 합니다. 예를 들어 set-user-ID가 켜져 있을 때 실행 비트가 없으면 <code>S</code>, 있으면 <code>s</code>입니다.</p>
 
 <h3>일반 파일과 디렉토리의 권한</h3>
 <p>같은 <code>rwx</code>라도 일반 파일과 디렉토리에서 의미가 다릅니다.</p>
@@ -240,7 +240,7 @@ result    = 0600;   /* 0666 &amp; ~0077 */
 <p>또한 Linux에서 부모 디렉토리에 기본 ACL이 있으면 생성 권한을 정할 때 그 ACL이 사용되므로 이 단순한 공식을 그대로 적용할 수 없습니다. 이번 실습은 기본 ACL이 없는 환경을 가정합니다.</p>
 
 <h3>생성 후 fstat으로 권한 확인</h3>
-<p>예제 <a href="mode_demo.html">mode_demo</a>는 umask를 임시로 바꾸어 파일을 만든 다음, 실제로 어떤 권한으로 만들어졌는지 <code>fstat</code>으로 확인합니다.</p>
+<p>예제 <a href="#ex=mode_demo">mode_demo</a>는 umask를 임시로 바꾸어 파일을 만든 다음, 실제로 어떤 권한으로 만들어졌는지 <code>fstat</code>으로 확인합니다.</p>
 <pre><code>mode_t old = umask(0077);
 int fd = open(path, O_WRONLY | O_CREAT | O_EXCL,
               0666);
@@ -282,7 +282,7 @@ chmod 600 "$RUN/note.txt"
 ./file_attr "$RUN/hard.txt"</code></pre>
 <ul>
 <li><strong>예상 권한</strong>: 요청 <code>0666</code>과 mask <code>022</code>는 <code>0644</code>, mask <code>077</code>은 <code>0600</code>입니다. 디렉토리 <code>groupdir</code>는 <code>0777</code> 요청과 mask <code>0027</code>로 <code>0750</code>이 예상됩니다.</li>
-<li><strong>생성 후 변경</strong>: <a href="mode_demo.html">mode_demo</a>는 첫 파일을 만든 직후의 권한을 먼저 출력하고, 이어서 <code>fchmod</code>로 <code>0640</code>으로 바꿉니다. 그래서 mode_demo의 출력에는 생성 직후의 <code>0644</code>와 <code>fchmod</code> 후의 <code>0640</code>이 각각 나오고, 나중에 <a href="file_attr.html">file_attr</a>로 <code>mask022.txt</code>를 조회하면 <code>0640</code>이어야 합니다. 이 값이 <code>0644</code>가 아니라고 umask 계산이 틀린 것이 아니므로, 두 출력 시점을 구분해서 기록합니다.</li>
+<li><strong>생성 후 변경</strong>: <a href="#ex=mode_demo">mode_demo</a>는 첫 파일을 만든 직후의 권한을 먼저 출력하고, 이어서 <code>fchmod</code>로 <code>0640</code>으로 바꿉니다. 그래서 mode_demo의 출력에는 생성 직후의 <code>0644</code>와 <code>fchmod</code> 후의 <code>0640</code>이 각각 나오고, 나중에 <a href="#ex=file_attr">file_attr</a>로 <code>mask022.txt</code>를 조회하면 <code>0640</code>이어야 합니다. 이 값이 <code>0644</code>가 아니라고 umask 계산이 틀린 것이 아니므로, 두 출력 시점을 구분해서 기록합니다.</li>
 <li><strong>하드 링크</strong>: <code>note.txt</code>라는 이름으로 권한을 바꾸면 <code>hard.txt</code>로 조회해도 같은 변경이 보입니다. 권한은 이름이 아니라 두 이름이 공유하는 파일의 속성이기 때문입니다.</li>
 </ul>
 <p>mode_demo를 같은 디렉토리에 두 번째로 실행하면 기존 이름 때문에 실패하는데, 이것이 정상입니다.</p>
@@ -304,7 +304,7 @@ chmod 600 "$RUN/note.txt"
 <p>이름이 비슷하지만 <code>st_blksize</code>는 <code>st_blocks</code>의 단위가 아니므로 둘을 곱하면 안 됩니다. 예를 들어 <code>st_blocks</code>가 8이고 <code>st_blksize</code>가 4096이라면 할당량은 8×4096이 아니라 8×512바이트입니다. 그리고 <code>st_blocks × 512</code>와 <code>st_size</code>는 서로 다른 질문에 답하는 값입니다. 앞의 것은 "얼마나 할당되었는가", 뒤의 것은 "논리적으로 얼마나 긴가"입니다. 압축, 희소 파일, 파일시스템 정책 등에 따라 할당량은 달라집니다. 디렉토리의 크기 역시 내부 파일 크기의 합이나 파일 개수가 아닙니다.</p>
 
 <h3>실습 3: 희소 파일의 크기</h3>
-<p>예제 <a href="sparse_demo.html">sparse_demo</a>는 새 파일의 1 MiB 위치로 이동한 뒤 한 바이트만 써서, 논리적 크기와 할당 공간이 다를 수 있음을 보여 줍니다.</p>
+<p>예제 <a href="#ex=sparse_demo">sparse_demo</a>는 새 파일의 1 MiB 위치로 이동한 뒤 한 바이트만 써서, 논리적 크기와 할당 공간이 다를 수 있음을 보여 줍니다.</p>
 <pre><code>./sparse_demo "$RUN/sparse.bin"
 ./file_attr "$RUN/sparse.bin"
 
@@ -368,7 +368,7 @@ if (futimens(fd, ts) == -1) {
 <li><strong>특수 지정</strong>: <code>tv_nsec</code>에 <code>UTIME_NOW</code>를 넣으면 현재 시각, <code>UTIME_OMIT</code>을 넣으면 기존 값 유지입니다. 예를 들어 atime은 그대로 두고 mtime만 바꾸려면 atime 항목의 <code>tv_nsec</code>에 <code>UTIME_OMIT</code>을 씁니다.</li>
 <li><strong>권한 조건</strong>: 임의의 시각을 지정하는 것은 보통 파일 소유자나 특권이 필요합니다. 두 값을 지금 시각으로 갱신하는 경우와 임의 값을 지정하는 경우의 권한 조건은 서로 다릅니다.</li>
 </ul>
-<p>실습은 자신이 새로 만든 파일에 수행합니다. <code>utimensat</code>에 <code>AT_SYMLINK_NOFOLLOW</code>를 주면 마지막 링크 자체를 대상으로 삼을 수 있습니다. 완성 예제는 <a href="time_attrs.html">time_attrs</a>입니다.</p>
+<p>실습은 자신이 새로 만든 파일에 수행합니다. <code>utimensat</code>에 <code>AT_SYMLINK_NOFOLLOW</code>를 주면 마지막 링크 자체를 대상으로 삼을 수 있습니다. 완성 예제는 <a href="#ex=time_attrs">time_attrs</a>입니다.</p>
 
 <h3>실습 4: 시간 속성의 의미</h3>
 <pre><code>./time_attrs "$RUN/times.txt"
@@ -381,7 +381,7 @@ stat -c 'atime=%X mtime=%Y ctime=%Z' \
 # 프로그램의 두 출력 단계
 # after_futimens: atime과 mtime을 과거로 설정
 # after_fchmod:   권한만 0640으로 변경</code></pre>
-<p><a href="time_attrs.html">time_attrs</a>는 두 단계로 출력합니다. 첫 단계에서 atime과 mtime을 고정하고, 두 번째 단계에서는 권한만 바꿉니다.</p>
+<p><a href="#ex=time_attrs">time_attrs</a>는 두 단계로 출력합니다. 첫 단계에서 atime과 mtime을 고정하고, 두 번째 단계에서는 권한만 바꿉니다.</p>
 <ul>
 <li><strong>고정한 시각</strong>: atime은 1704067200, mtime은 1704153600입니다.</li>
 <li><strong>권한 변경 후</strong>: <code>fchmod</code> 뒤에도 atime과 mtime이 그대로 유지되는지 확인합니다.</li>
@@ -412,7 +412,7 @@ stat -c 'atime=%X mtime=%Y ctime=%Z' \
 # read:    열린 FD로 "hello" 읽기
 # close:   열린 참조 정리</code></pre>
 <ul>
-<li><strong>전용 임시 파일</strong>: <a href="fd_unlink_demo.html">fd_unlink_demo</a>는 명령 인자를 받지 않고, <code>mkstemp</code>로 만든 자기 임시 파일만 대상으로 생성·삭제합니다. 다른 파일을 건드리지 않습니다.</li>
+<li><strong>전용 임시 파일</strong>: <a href="#ex=fd_unlink_demo">fd_unlink_demo</a>는 명령 인자를 받지 않고, <code>mkstemp</code>로 만든 자기 임시 파일만 대상으로 생성·삭제합니다. 다른 파일을 건드리지 않습니다.</li>
 <li><strong>속성 비교</strong>: before와 after의 inode와 크기가 같은지, 링크 수가 1에서 0으로 바뀌는지 비교합니다.</li>
 <li><strong>결과 설명</strong>: 이름이 없는데도 마지막 <code>read</code>에서 <code>hello</code>가 나오는 이유를, 이름의 존재와 열린 객체의 수명을 구별해서 설명합니다. 열린 FD가 같은 파일을 계속 참조하고 있기 때문에 내용을 읽을 수 있습니다.</li>
 </ul>
@@ -430,7 +430,7 @@ stat -c 'atime=%X mtime=%Y ctime=%Z' \
 
 <h2>정리</h2>
 <ul>
-<li><a href="file_attr.html">file_attr</a>가 출력하는 필드를 종류·권한·소유권·크기·시간으로 나누어 설명할 수 있어야 합니다.</li>
+<li><a href="#ex=file_attr">file_attr</a>가 출력하는 필드를 종류·권한·소유권·크기·시간으로 나누어 설명할 수 있어야 합니다.</li>
 <li>링크 종류(하드 링크, 심볼릭 링크, 깨진 링크)에 따른 조회 결과와 실패하는 경로를 기록합니다.</li>
 <li><code>umask</code>와 <code>chmod</code> 전후의 권한 변화를 비교합니다. umask는 생성 시점에, chmod는 이미 있는 파일에 적용됩니다.</li>
 <li>논리적 크기와 할당 공간, mtime과 ctime을 구별합니다.</li>

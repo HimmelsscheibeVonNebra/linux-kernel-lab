@@ -1,0 +1,266 @@
+{
+  "class": "kernel-modules",
+  "title": { "ko": "소스 분석 — 모듈은 어떻게 커널에 붙고 빠지는가" },
+  "intro": { "ko": "<p>이 장의 예제는 전부 <code>root</code> 셸의 명령 몇 개로 이루어진다. 게스트에서 <code>strace</code>로 보면 <code>insmod hello.ko</code>는 <code>finit_module(3, &quot;&quot;, 0)</code>, <code>rmmod hello</code>는 <code>delete_module(&quot;hello&quot;, O_NONBLOCK|0x80)</code> 을 부르고, <code>dmesg</code>는 <code>syslog(10, …)</code> 로 버퍼 크기를 묻고 <code>syslog(3, …)</code> 로 내용을 통째로 읽는다. <code>cat /proc/kernellab</code> 과 <code>cat /sys/kernel/kernellab/value</code> 는 <code>sendfile64</code> 로, <code>cat /dev/kernellab</code> 은 <code>sendfile64</code> 가 <code>EINVAL</code> 을 돌려주자 <code>read</code> 로 바꿔 읽는다. 아래는 이 호출들이 Linux 6.12.40 소스에서 어떤 함수를 지나 모듈의 <code>hello_init</code>, <code>kernellab_show</code>, <code>value_store</code>, <code>lab_write</code> 까지 닿는지를 순서대로 읽은 것이다.</p>" },
+  "reading": [
+    {
+      "title": { "ko": "진입: int 0x80 과 entry_INT80_32" },
+      "file": "arch/x86/entry/entry_32.S",
+      "lines": "912-940",
+      "symbols": ["entry_INT80_32"],
+      "text": { "ko": "<p>이 게스트는 32비트 커널(i686)이라 사용자 프로그램의 모든 시스템 콜이 <code>int $0x80</code> 으로 커널에 들어온다. 위 주석이 말하듯 vdso 의 <code>__kernel_vsyscall</code> 도 빠른 진입(sysenter)을 쓸 수 없는 CPU 에서는 이 문으로 돌아오고, 신호 등으로 <em>다시 시작</em>되는 시스템 콜도 처음에 무엇을 썼는지와 상관없이 이 문으로 들어온다. 사용자 공간은 <code>%eax</code> 에 시스템 콜 번호, <code>%ebx %ecx %edx %esi %edi %ebp</code> 에 인자를 넣어 둔다. <code>entry_INT80_32</code> 는 그 <code>%eax</code> 를 <code>pt_regs-&gt;orig_ax</code> 로 먼저 저장한다(커널이 반환값으로 <code>%eax</code> 를 덮어쓰기 전에 번호를 남겨 두는 것), <code>SAVE_ALL</code> 로 나머지 레지스터를 저장하고 <code>do_int80_syscall_32</code> 를 부른다.</p>" }
+    },
+    {
+      "title": { "ko": "do_int80_syscall_32: 번호를 꺼내 표의 함수를 부른다" },
+      "file": "arch/x86/entry/common.c",
+      "lines": "326-343",
+      "symbols": ["do_int80_syscall_32"],
+      "text": { "ko": "<p><code>syscall_32_enter</code> 가 <code>regs-&gt;orig_ax</code> 에서 번호를 가져온다(바로 위 <code>entry_INT80_32</code> 가 저장한 값). <code>syscall_enter_from_user_mode</code> 는 ptrace·감사(audit)·시점 추적 같은 진입 공통 작업을 처리하고 번호를 돌려준다. 실제 호출은 <code>do_syscall_32_irqs_on</code> 이고, 끝나면 <code>syscall_exit_to_user_mode</code> 이 사용자 공간으로 돌아가기 전에 신호·리스케줄 여부를 검사한다.</p>" }
+    },
+    {
+      "title": { "ko": "do_syscall_32_irqs_on: sys_call_table[번호]" },
+      "file": "arch/x86/entry/common.c",
+      "lines": "155-169",
+      "symbols": ["do_syscall_32_irqs_on"],
+      "text": { "ko": "<p>번호가 <code>IA32_NR_syscalls</code> 보다 작으면 <code>ia32_sys_call(regs, unr)</code> 이 표의 함수를 부르고 반환값을 <code>regs-&gt;ax</code> 에 넣는다. 표의 한 칸은 <code>arch/x86/entry/syscalls/syscall_32.tbl</code> 에서 만들어지며, <code>finit_module</code>(번호 350) 칸에는 <code>__ia32_sys_finit_module</code> 이 들어 있다. 범위를 벗어난 번호는 <code>__ia32_sys_ni_syscall</code> 로 <code>-ENOSYS</code> 를 돌려준다.</p>" }
+    },
+    {
+      "title": { "ko": "표의 함수를 만드는 매크로 __SYSCALL_DEFINEx" },
+      "file": "arch/x86/include/asm/syscall_wrapper.h",
+      "lines": "223-235",
+      "symbols": ["__SYSCALL_DEFINEx"],
+      "text": { "ko": "<p>소스의 <code>SYSCALL_DEFINE3(finit_module, …)</code> 은 이 매크로로 펼쳐진다. 표에 들어가는 <code>__ia32_sys_finit_module(const struct pt_regs *regs)</code> 는 저장된 레지스터에서 인자 세 개를 꺼내 <code>__se_sys_finit_module</code> 에 넘기고, 그것이 다시 <code>__do_sys_finit_module</code> 을 부른다. 파일 머리 주석(14–53행)이 이 구조와 레지스터↔인자 대응을 그림으로 설명한다. 이 사이트의 소스 인덱스는 시스템 콜을 이 가장 안쪽의 <code>__do_sys_이름</code> 으로 기록한다.</p>" }
+    },
+    {
+      "title": { "ko": "finit_module: fd 로 받은 모듈 파일" },
+      "file": "kernel/module/main.c",
+      "lines": "3221-3241",
+      "symbols": ["__do_sys_finit_module", "may_init_module"],
+      "text": { "ko": "<p>BusyBox 의 <code>insmod</code> 는 파일을 열어 그 fd 와 함께 <code>finit_module</code> 을 부른다(추적: <code>openat(&quot;/root/hello.ko&quot;) = 3</code>, <code>finit_module(3, &quot;&quot;, 0) = 0</code>). 커널 쪽에서는 먼저 <code>may_init_module</code> 로 권한을 검사하고, 알 수 없는 <code>flags</code> 면 <code>-EINVAL</code>, 그 다음 <code>fdget</code> 으로 fd 를 <code>struct file</code> 로 바꿔 <code>idempotent_init_module</code> 에 넘긴다. 그 안에서 파일 내용을 커널 메모리로 읽어 <code>load_module</code> 을 부른다.</p>" }
+    },
+    {
+      "title": { "ko": "may_init_module: CAP_SYS_MODULE 이 있는가" },
+      "file": "kernel/module/main.c",
+      "lines": "2645-2651",
+      "symbols": ["may_init_module"],
+      "text": { "ko": "<p>모듈을 넣고 빼는 것은 <code>CAP_SYS_MODULE</code> 능력이 있는 프로세스만 할 수 있다. 그래서 이 장은 <code>root</code> 셸로 부팅하고(커널 명령행에 <code>lab.dir=</code> 가 없다), 수업 페이지의 <code>student</code>(uid 1000) 로는 <code>insmod</code> 가 <code>EPERM</code> 으로 거부된다. 모듈은 커널 안에서 아무 코드나 실행할 수 있으므로 이 검사가 사실상 유일한 문지기다.</p>" }
+    },
+    {
+      "title": { "ko": "load_module ① 서명 검사 · ELF 검사 · 메모리 배치" },
+      "file": "kernel/module/main.c",
+      "lines": "2855-2897",
+      "symbols": ["load_module", "layout_and_allocate"],
+      "text": { "ko": "<p><code>.ko</code> 는 재배치 가능한 ELF 파일이다. <code>module_sig_check</code> 는 필요하면 서명을 확인하고(이 커널은 <code>CONFIG_MODULE_SIG</code> 이 없으므로 건너뛴다), <code>elf_validity_cache_copy</code> 와 <code>early_mod_check</code> 는 ELF 머리·섹션 표와 버전 마법(vermagic)이 실행 중인 커널과 맞는지 본다. 커널을 다시 빌드하면 <code>.ko</code> 를 같이 다시 만들어야 하는 이유가 여기 있다. <code>layout_and_allocate</code> 는 섹션들을 <code>struct module</code> 주변에 배치하고 모듈 전용 영역(<code>module_alloc</code>)에 메모리를 받는다.</p>" }
+    },
+    {
+      "title": { "ko": "load_module ② 심볼 풀기와 재배치" },
+      "file": "kernel/module/main.c",
+      "lines": "2941-2954",
+      "symbols": ["simplify_symbols", "apply_relocations"],
+      "text": { "ko": "<p>모듈이 부르는 <code>printk</code>, <code>proc_create_single</code>, <code>copy_from_user</code> 는 모두 커널이 미리 내보낸(export) 심볼이다. <code>simplify_symbols</code> 은 모듈의 심볼 표를 훑어 각 이름을 커널의 실제 주소로 바꾸고(없는 심볼이면 <code>Unknown symbol</code> 오류로 로딩이 실패한다), <code>apply_relocations</code> 는 그 주소를 코드의 호출 지점에 채워 넣는다. <code>flush_module_icache</code> 는 방금 고친 명령어를 명령 캐시에도 반영한다.</p>" }
+    },
+    {
+      "title": { "ko": "load_module ③ 모듈을 목록과 sysfs 에 등록" },
+      "file": "kernel/module/main.c",
+      "lines": "2968-2975",
+      "symbols": ["complete_formation", "prepare_coming_module"],
+      "text": { "ko": "<p><code>complete_formation</code> 은 모듈이 내보내는 심볼이 기존 커널·모듈 것과 겹치지 않는지 검사하고, 코드는 읽기 전용·실행만, 데이터는 쓰기·읽기만 되도록 메모리 권한을 정리한 뒤(이 커널은 <code>CONFIG_STRICT_MODULE_RWX</code>) <code>MODULE_STATE_COMING</code> 으로 바꾼다. <code>prepare_coming_module</code> 은 모듈을 전체 목록에 이어 <code>lsmod</code>(<code>/proc/modules</code>) 와 <code>/sys/module/hello/</code> 에 보이게 만든다. 이어지는 <code>mod_sysfs_setup</code>(2992행)이 <code>/sys/module/&lt;이름&gt;/</code> 디렉터리를 만든다.</p>" }
+    },
+    {
+      "title": { "ko": "load_module ④ do_init_module: mod->init() 을 부른다" },
+      "file": "kernel/module/main.c",
+      "lines": "3007-3010",
+      "symbols": ["do_init_module"],
+      "text": { "ko": "<p>준비가 끝나면 <code>return do_init_module(mod)</code>. 여기서 비로소 모듈 안의 함수가 실행된다.</p>" }
+    },
+    {
+      "title": { "ko": "do_init_module: hello_init 이 실행되는 순간" },
+      "file": "kernel/module/main.c",
+      "lines": "2513-2558",
+      "symbols": ["do_init_module"],
+      "text": { "ko": "<p><code>do_one_initcall(mod-&gt;init)</code> 이 모듈의 초기화 함수, 즉 <code>hello_init</code> 을 부른다. 그 안의 <code>pr_info</code> 가 <code>Hello from Linux Kernel!</code> 을 커널 로그에 남긴다. 반환값이 음수이면 로딩이 실패하고(0 또는 음수 오류 코드를 돌려주는 규칙), 0 이면 <code>mod-&gt;state = MODULE_STATE_LIVE</code> 로 바꾸어 정식 모듈이 된다. 그 뒤 <code>__init</code> 으로 표시한 초기화 전용 코드·데이터는 버린다(2590행 <code>mod_tree_remove_init</code>).</p>" }
+    },
+    {
+      "title": { "ko": "module_init · module_exit 매크로" },
+      "file": "include/linux/module.h",
+      "lines": "129-143",
+      "symbols": ["module_init", "module_exit"],
+      "text": { "ko": "<p><code>module_init(hello_init)</code> 는 <code>hello_init</code> 을 직접 부르지 않는다. 컴파일러 속성 <code>alias</code> 로 <code>hello_init</code> 의 별명 <code>init_module</code> 을 하나 더 만들 뿐이다. 로더는 ELF 심볼 표에서 <code>init_module</code> 이라는 이름을 찾아 <code>mod-&gt;init</code> 에 넣고, <code>do_init_module</code> 이 그것을 부른다. 같은 방식으로 <code>module_exit(hello_exit)</code> 는 <code>cleanup_module</code> 이라는 별명을 만들고, 이것이 <code>mod-&gt;exit</code> 가 된다. 커널에 미리 들어 있는(built-in) 코드에서는 같은 매크로가 다른 뜻(88·100행, 부팅 시 한 번 호출)이 된다.</p>" }
+    },
+    {
+      "title": { "ko": "__init · __exit: 따로 모아 두는 초기화 전용 코드" },
+      "file": "include/linux/init.h",
+      "lines": "52-53",
+      "symbols": ["__init", "__initdata"],
+      "text": { "ko": "<p><code>__init</code> 은 함수를 <code>.init.text</code> 섹션에 넣는 매크로다. 초기화가 끝나면 그 섹션 전체를 버릴 수 있으므로 메모리가 절약된다. <code>__exit</code>(85행)은 <code>.exit.text</code> 에 넣으며, 내장 코드에서는 쓸 일이 없어 아예 지워진다.</p>" }
+    },
+    {
+      "title": { "ko": "pr_info: printk 를 감싼 매크로" },
+      "file": "include/linux/printk.h",
+      "lines": "568-569",
+      "symbols": ["pr_info"],
+      "text": { "ko": "<p><code>pr_info(…)</code> 는 우선순위 <code>KERN_INFO</code>(6) 를 앞에 붙인 <code>printk</code> 다. 이 장의 커널 콘솔 로그 단계는 7 이라 6 이하의 메시지가 화면(ttyS0)에 바로 찍히고, 수업 페이지는 커널 명령행의 <code>loglevel=4</code> 로 화면 출력을 줄여 두었다.</p>" }
+    },
+    {
+      "title": { "ko": "vprintk_emit: 로그 버퍼에 남기고 콘솔로 내보낸다" },
+      "file": "kernel/printk/printk.c",
+      "lines": "2353-2383",
+      "symbols": ["vprintk_emit"],
+      "text": { "ko": "<p>서식을 푼 문자열은 <code>vprintk_store</code> 에서 커널 로그 버퍼(이 게스트에서 131072바이트, 아래 <code>syslog(10)</code> 이 그 값을 돌려줬다)의 레코드로 저장된다. 이어지는 분기들(2385행 이하)이 등록된 콘솔로 지금 찍을지, 다른 CPU 나 kthread 에 맡길지 정한다. <code>dmesg</code> 로 보는 내용은 콘솔 출력이 아니라 이 버퍼다.</p>" }
+    },
+    {
+      "title": { "ko": "dmesg: syslog(2) 의 SYSLOG_ACTION_READ_ALL" },
+      "file": "kernel/printk/printk.c",
+      "lines": "1773-1781",
+      "symbols": ["do_syslog", "syslog_print_all"],
+      "text": { "ko": "<p>BusyBox <code>dmesg</code> 는 <code>klogctl</code> 로 <code>syslog(10)</code>(<code>SYSLOG_ACTION_SIZE_BUFFER</code>) 을 불러 버퍼 크기를 알고, 그만한 버퍼를 <code>mmap2</code> 로 받은 뒤 <code>syslog(3, buf, size)</code>(<code>READ_ALL</code>) 로 전체를 복사해 온다. 추적에서 <code>syslog(3, …, 131072) = 13422</code> 는 13422바이트를 읽었다는 뜻이다. <code>do_syslog</code> 의 이 <code>case</code> 가 <code>syslog_print_all</code> 을 부르는 곳이다. 읽기에는 <code>check_syslog_permissions</code> 의 검사가 있어 일반 사용자는 <code>dmesg_restrict</code> 설정에 따라 막힐 수 있다.</p>" }
+    },
+    {
+      "title": { "ko": "rmmod: delete_module 의 검사" },
+      "file": "kernel/module/main.c",
+      "lines": "700-752",
+      "symbols": ["__do_sys_delete_module", "try_stop_module", "find_module"],
+      "text": { "ko": "<p><code>rmmod</code> 의 <code>delete_module(&quot;hello&quot;, O_NONBLOCK|0x80)</code> 이 여기에 들어온다. <code>capable(CAP_SYS_MODULE)</code> 검사 뒤, 사용자 공간의 이름을 복사하고(<code>strncpy_from_user</code>), <code>module_mutex</code> 를 잡고 <code>find_module</code> 으로 찾는다. 다른 모듈이 나를 쓰고 있으면(<code>source_list</code>) <code>-EWOULDBLOCK</code>, init 함수가 있는데 exit 함수가 없으면 내릴 수 없으므로 <code>-EBUSY</code> 다. <code>module_exit</code> 을 빼 먹은 모듈을 <code>rmmod</code> 할 수 없는 이유다.</p>" }
+    },
+    {
+      "title": { "ko": "try_stop_module: 참조 계수가 0 이어야 내린다" },
+      "file": "kernel/module/main.c",
+      "lines": "654-681",
+      "symbols": ["try_release_module_ref", "try_stop_module"],
+      "text": { "ko": "<p>로딩할 때 <code>refcnt</code> 에 <code>MODULE_REF_BASE</code> 를 올려 두었는데, 내릴 때 그만큼을 뺀다. 결과가 0 이 아니면 누군가 아직 이 모듈을 쓰고 있다는 뜻이라 <code>-EWOULDBLOCK</code> 이다(문자 디바이스가 열려 있는 데 <code>rmmod</code> 하면 바로 여기서 거부된다). 0 이면 상태를 <code>MODULE_STATE_GOING</code> 으로 바꾼다. 이 상태였다면 사용자가 <code>lab_read</code> 의 중간에 모듈 코드가 사라지는 일은 없다.</p>" }
+    },
+    {
+      "title": { "ko": "exit 함수와 free_module" },
+      "file": "kernel/module/main.c",
+      "lines": "754-772",
+      "symbols": ["free_module"],
+      "text": { "ko": "<p><code>module_mutex</code> 를 놓은 뒤 <code>mod-&gt;exit()</code>, 즉 <code>hello_exit</code> 을 부른다(<code>Goodbye from Linux Kernel!</code>). 알림 체인에 <code>MODULE_STATE_GOING</code> 을 알리고, <code>free_module</code> 이 모듈 메모리와 <code>struct module</code> 을 돌려준다. 커널이 <em>사용자 코드를</em> 부르는 몇 안 되는 순간이 이 <code>mod-&gt;init()</code> 과 <code>mod-&gt;exit()</code> 다.</p>" }
+    },
+    {
+      "title": { "ko": "proc_create_single: show 함수 하나로 /proc 파일 만들기" },
+      "file": "fs/proc/generic.c",
+      "lines": "638-666",
+      "symbols": ["proc_create_single_data", "proc_create_reg", "single_open"],
+      "text": { "ko": "<p><code>proc_demo_init</code> 의 <code>proc_create_single(&quot;kernellab&quot;, 0444, NULL, kernellab_show)</code> 은 인라인 래퍼로 이 함수에 온다. <code>proc_create_reg</code> 이 <code>struct proc_dir_entry</code> 를 만들어 이름·모드·부모를 정하고, 여기에 <code>proc_single_ops</code> 와 <code>show</code> 함수 포인터를 달아 <code>proc_register</code> 로 <code>/proc</code> 의 트리에 넣어 마무리한다. 모드 0444 는 읽기 전용이라 <code>echo &gt; /proc/kernellab</code> 은 거부된다.</p>" }
+    },
+    {
+      "title": { "ko": "읽기: proc_reg_read_iter → pde->proc_ops" },
+      "file": "fs/proc/inode.c",
+      "lines": "289-302",
+      "symbols": ["proc_reg_read_iter"],
+      "text": { "ko": "<p><code>cat /proc/kernellab</code> 의 <code>sendfile64</code> 는 커널 안에서 결국 <code>proc_reg_read_iter</code> 에 이른다(<code>struct proc_dir_entry</code> 는 모듈 소스의 <em>등록</em> 정보다). 이 함수는 inode에서 항목을 찾아 <code>pde-&gt;proc_ops-&gt;proc_read_iter</code> 를 부르는데, 위에서 달아 둔 것은 <code>seq_read_iter</code> 다. 모듈이 만든 항목은 영구적이 아니므로(<code>pde_is_permanent</code> 이 거짓) <code>use_pde</code>/<code>unuse_pde</code> 로 그 사이에 모듈이 내려가지 않게 지킨다.</p>" }
+    },
+    {
+      "title": { "ko": "seq_read_iter: 버퍼를 채운 뒤 한 번에 복사" },
+      "file": "fs/seq_file.c",
+      "lines": "208-250",
+      "symbols": ["seq_read_iter"],
+      "text": { "ko": "<p>seq_file 은 <em>내용을 함수로 만들어 내는</em> 파일을 위한 공통 장치다. 페이지 크기 버퍼를 얻어 <code>m-&gt;op-&gt;start</code> 로 첫 레코드를 얻고, <code>m-&gt;op-&gt;show</code> 로 버퍼에 쓰고, <code>next</code> 로 다음 레코드로 넘어가기를 끝날 때까지 반복한다. <code>single_open</code> 이 start·next 를 ‘한 번만’ 으로 바꿔 놓았으므로(<code>single_start</code>·<code>single_next</code>) <code>show</code> 는 <code>kernellab_show</code> 가 정확히 한 번 불린다. <code>kernellab_show</code> 의 <code>seq_puts</code>/<code>seq_printf</code> 는 이 버퍼에 쓰는 것이고, 사용자 공간으로의 복사(<code>copy_to_iter</code>)는 그 뒤 한 번에 일어난다. <code>cat</code> 을 두 번 하면 <code>read_count</code> 가 1, 2 로 늘어나는 것은 열 때마다 <code>show</code> 가 새로 불리기 때문이다.</p>" }
+    },
+    {
+      "title": { "ko": "remove_proc_entry: 트리에서 떼고 열린 파일이 끝나기를 기다린다" },
+      "file": "fs/proc/generic.c",
+      "lines": "706-728",
+      "symbols": ["remove_proc_entry"],
+      "text": { "ko": "<p><code>proc_demo_exit</code> 의 <code>remove_proc_entry</code> 는 쓰기 잠금 아래 항목을 트리에서 지운다(<code>rb_erase</code>). 이때 이미 열려 있는 <code>struct file</code> 이 있을 수 있으므로 <code>proc_entry_rundown</code> 이 그 사용이 끝나기를 보장한 뒤 참조를 내려 놓는다.</p>" }
+    },
+    {
+      "title": { "ko": "kobject_create_and_add: /sys/kernel 아래의 디렉터리" },
+      "file": "lib/kobject.c",
+      "lines": "789-805",
+      "symbols": ["kobject_create_and_add", "kobject_add"],
+      "text": { "ko": "<p>sysfs 의 모든 항목은 <code>struct kobject</code> 라는 공통 바탕 위에 선다. <code>kobject_create_and_add(&quot;kernellab&quot;, kernel_kobj)</code> 는 kobject 를 만들어 이름과 부모(<code>kernel_kobj</code> 는 <code>/sys/kernel</code>) 를 붙인다. <code>kobject_add</code> → <code>kobject_add_internal</code>(210행)이 <code>create_dir</code>(240행) 을 부르고, 그것이 sysfs 쪽 디렉터리를 만든다. 같은 이름이 이미 있으면 <code>-EEXIST</code> 다.</p>" }
+    },
+    {
+      "title": { "ko": "sysfs_create_file: 읽기·쓰기가 있는지로 ops 고르기" },
+      "file": "fs/sysfs/file.c",
+      "lines": "267-300",
+      "symbols": ["sysfs_add_file_mode_ns", "sysfs_create_file_ns"],
+      "text": { "ko": "<p><code>sysfs_create_file(lab_kobj, &amp;value_attr.attr)</code> 은 인라인 래퍼로 이 함수에 온다. kobject 의 <code>ktype-&gt;sysfs_ops</code> 에 <code>show</code> 와 <code>store</code> 가 모두 있으므로(아래 <code>kobj_sysfs_ops</code>) <code>sysfs_file_kfops_rw</code>(225행: <code>.seq_show</code> 와 <code>.write</code>) 가 선택된다. 속성의 <code>mode</code> 도 그대로 파일의 권한이 된다.</p>" }
+    },
+    {
+      "title": { "ko": "__ATTR_RW: 속성 파일의 이름·권한·함수를 한 줄로" },
+      "file": "include/linux/sysfs.h",
+      "lines": "256-256",
+      "symbols": ["__ATTR_RW"],
+      "text": { "ko": "<p><code>__ATTR_RW(value)</code> 는 <code>__ATTR(value, 0644, value_show, value_store)</code> 로 펼쳐진다. 이름 <code>value</code>, 권한 0644(그래서 <code>ls -l</code> 에 <code>-rw-r--r--</code> 로 보인다), 읽기·쓰기 함수가 여기서 정해진다.</p>" }
+    },
+    {
+      "title": { "ko": "cat: seq_show → kobj_attr_show → value_show" },
+      "file": "fs/sysfs/file.c",
+      "lines": "40-75",
+      "symbols": ["sysfs_kf_seq_show"],
+      "text": { "ko": "<p>읽기는 페이지 크기 버퍼를 0 으로 지운 뒤 <code>ops-&gt;show(kobj, attr, buf)</code> 를 부른다. 그 <code>show</code> 는 <code>sysfs_file_ops</code> 이 꺼낸 kobject 용 <code>kobj_attr_show</code>(다음 항목)이고, 결국 <code>value_show</code> 의 <code>sysfs_emit(buf, &quot;%d\\n&quot;, value)</code> 이 만든 <code>42\\n</code> 가 사용자 공간으로 간다. <code>sysfs_emit</code>(744행)은 버퍼가 페이지를 넘지 않게 하는 <code>scnprintf</code> 래퍼다. 반환 길이가 페이지 이상이면 잘못된 것으로 보고 경고를 찍는다(67–72행).</p>" }
+    },
+    {
+      "title": { "ko": "kobj_attr_show · kobj_attr_store: attribute 를 kobj_attribute 로 되돌리기" },
+      "file": "lib/kobject.c",
+      "lines": "820-842",
+      "symbols": ["kobj_attr_show", "kobj_attr_store"],
+      "text": { "ko": "<p>커널은 속성을 공통 타입 <code>struct attribute</code> 로 다루지만 모듈은 <code>struct kobj_attribute</code>(<code>attr</code> 과 <code>show</code>/<code>store</code> 포인터를 함께 담는 구조체) 를 만들었다. <code>container_of</code> 는 <code>attr</code> 주소에서 그것을 감싼 <code>kobj_attribute</code> 의 시작 주소를 계산하고, 거기서 <code>show</code>/<code>store</code> 포인터를 꺼내 부른다. <code>echo 42 &gt; …/value</code> 의 쪽은 이 함수의 <code>store</code> 이 <code>value_store</code> 다.</p>" }
+    },
+    {
+      "title": { "ko": "echo 42 >: kernfs_fop_write_iter" },
+      "file": "fs/kernfs/file.c",
+      "lines": "332-342",
+      "symbols": ["kernfs_fop_write_iter"],
+      "text": { "ko": "<p>셸의 <code>echo 42 &gt; 파일</code> 은 <code>openat(O_WRONLY|O_CREAT|O_TRUNC)</code>, <code>dup2</code>, <code>write(1, &quot;42\\n&quot;, 3)</code> 로 나타난다(추적). 그 <code>write</code> 의 내용을 커널이 먼저 페이지 버퍼로 복사하고(<code>copy_from_iter</code>), 문자열 끝에 <code>\\0</code> 를 붙인 뒤 여기서 항목의 <code>ops-&gt;write</code> 를 부른다. <code>kernfs_get_active</code> 는 쓰는 동안 이 노드(그리고 모듈)가 사라지지 않게 한다.</p>" }
+    },
+    {
+      "title": { "ko": "sysfs_kf_write → value_store → kstrtoint" },
+      "file": "fs/sysfs/file.c",
+      "lines": "127-137",
+      "symbols": ["sysfs_kf_write"],
+      "text": { "ko": "<p>sysfs 쪽의 콜백은 할 일이 하나뿐이다: kobject 의 <code>sysfs_ops-&gt;store</code> 에 버퍼와 길이를 넘긴다. <code>value_store</code> 는 <code>kstrtoint(buf, 10, &amp;value)</code> 로 숫자를 읽고, 받은 <code>count</code> 를 그대로 돌려준다(돌려주는 값이 셸의 <code>write</code> 결과가 된다). 숫자가 아니면 <code>kstrtoint</code> 의 오류 코드가 그대로 <code>write</code> 의 <code>-EINVAL</code> 로 나타난다.</p>" }
+    },
+    {
+      "title": { "ko": "alloc_chrdev_region: major 0 을 주면 빈 번호를 찾는다" },
+      "file": "fs/char_dev.c",
+      "lines": "236-245",
+      "symbols": ["alloc_chrdev_region", "__register_chrdev_region", "find_dynamic_major"],
+      "text": { "ko": "<p><code>alloc_chrdev_region(&amp;devno, 0, 1, &quot;kernellab&quot;)</code> 은 major 번호를 커널에 맡긴다. <code>__register_chrdev_region</code> 은 major 가 0 이면 <code>find_dynamic_major</code>(65행) 로 비어 있는 번호를 찾는다. 추적에서 <code>/dev/kernellab</code> 이 <code>253, 0</code> 으로 보였는데, 253 이 그렇게 할당된 동적 major 다(<code>MKDEV(cd-&gt;major, cd-&gt;baseminor)</code>).</p>" }
+    },
+    {
+      "title": { "ko": "cdev_add: 장치 번호 → struct cdev 등록" },
+      "file": "fs/char_dev.c",
+      "lines": "479-498",
+      "symbols": ["cdev_add", "cdev_init"],
+      "text": { "ko": "<p><code>cdev_init(&amp;lab_cdev, &amp;lab_fops)</code>(658행)은 <code>struct cdev</code> 를 초기화하고 <code>ops</code> 에 <code>lab_fops</code> 를 넣는다. <code>cdev_add(&amp;lab_cdev, devno, 1)</code> 은 <code>kobj_map</code> 으로 장치 번호 범위(253:0 부터 1개)와 이 <code>cdev</code> 를 연결한다. 즉 커널에는 ‘253:0 을 열면 <code>lab_fops</code> 를 쓴다’ 는 대응만 등록되고, <code>/dev</code> 에 파일이 생기는 일은 아직 아니다(다음 항목).</p>" }
+    },
+    {
+      "title": { "ko": "device_create 와 devtmpfs: /dev/kernellab 자동 생성" },
+      "file": "drivers/base/devtmpfs.c",
+      "lines": "114-139",
+      "symbols": ["devtmpfs_create_node"],
+      "text": { "ko": "<p><code>device_create(lab_class, NULL, devno, NULL, &quot;kernellab&quot;)</code>(<code>drivers/base/core.c</code> 4451행)은 <code>struct device</code> 를 만들어 등록한다. 등록되면 devtmpfs 가 불려 이 파일을 만든다. 모드를 따로 정하지 않았으므로 <code>0600</code> 에 <code>S_IFCHR</code> 을 더해 문자 장치 파일이 되고, 장치 번호는 <code>dev-&gt;devt</code> 에서 온다. 추적의 <code>crw------- … 253, 0 /dev/kernellab</code> 가 이 값들이다.</p>" }
+    },
+    {
+      "title": { "ko": "여는 순간: chrdev_open 가 f_op 를 lab_fops 로 바꾼다" },
+      "file": "fs/char_dev.c",
+      "lines": "407-419",
+      "symbols": ["chrdev_open"],
+      "text": { "ko": "<p><code>openat(&quot;/dev/kernellab&quot;)</code> 은 inode 의 장치 번호로 <code>cdev</code> 를 찾은 뒤(위 386행 <code>kobj_lookup</code>) 여기에 온다. <code>fops_get(p-&gt;ops)</code> 로 <code>lab_fops</code> 를 얻어 모듈 참조를 올리고, <code>replace_fops(filp, fops)</code> 로 이 파일의 <code>f_op</code> 을 <em>교체</em> 한다. 그리고 나서 <code>filp-&gt;f_op-&gt;open</code>, 즉 <code>lab_open</code> 을 부른다. <code>dmesg</code> 에 <code>chardev_demo: open</code> 이 찍히는 곳이다. 참조를 올렸기 때문에 이 파일을 닫기 전에는 <code>rmmod</code> 가 <code>try_release_module_ref</code> 에서 거부된다.</p>" }
+    },
+    {
+      "title": { "ko": "vfs_read: f_op->read 를 부르는 곳" },
+      "file": "fs/read_write.c",
+      "lines": "549-578",
+      "symbols": ["vfs_read"],
+      "text": { "ko": "<p><code>cat</code> 의 <code>read(3, …, 4096)</code> 는 <code>ksys_read</code> → <code>vfs_read</code> 로 온다. 파일이 읽기용으로 열렸는지(<code>FMODE_READ</code>), 사용자 버퍼 주소가 접근 가능한지(<code>access_ok</code>)를 확인한 뒤 <code>file-&gt;f_op-&gt;read</code> 가 있으면 그것을, 없으면 <code>read_iter</code> 로 부른다. <code>lab_fops</code> 는 <code>.read</code> 를 제공했으므로 <code>lab_read</code> 이 직접 불린다. <code>sendfile64</code> 가 <code>EINVAL</code> 을 돌려준 것은 이 파일에 <code>read_iter</code> 가 없기 때문이다.</p>" }
+    },
+    {
+      "title": { "ko": "vfs_write: f_op->write 를 부르는 곳" },
+      "file": "fs/read_write.c",
+      "lines": "663-693",
+      "symbols": ["vfs_write"],
+      "text": { "ko": "<p><code>echo hello-chardev &gt; /dev/kernellab</code> 의 <code>write(1, …, 14)</code> 도 같은 구조다(<code>FMODE_WRITE</code> 확인 → <code>f_op-&gt;write</code>). <code>lab_write</code> 가 <code>count</code> 를 그대로 돌려주므로 셸은 14바이트를 썼다고 본다.</p>" }
+    },
+    {
+      "title": { "ko": "simple_read_from_buffer: copy_to_user 를 감싼 도우미" },
+      "file": "fs/libfs.c",
+      "lines": "1104-1122",
+      "symbols": ["simple_read_from_buffer", "copy_to_user"],
+      "text": { "ko": "<p><code>lab_read</code> 의 본체다. 파일 위치가 저장한 길이(<code>available</code>)를 넘으면 0(EOF) 을 돌려주고, 요청이 남은 양보다 크면 잘린 다음 <code>copy_to_user</code> 로 복사한다. 한 바이트도 복사하지 못했으면 <code>-EFAULT</code>, 아니면 위치를 앞으로 옮기고 읽은 바이트 수를 돌려준다. 사용자 포인터를 직접 넘겨 읽는 <code>copy_to_user</code>/<code>copy_from_user</code>(<code>include/linux/uaccess.h</code> 205·217행)만이 사용자 메모리에 합법적으로 닿는 방법이다.</p>" }
+    }
+  ]
+}

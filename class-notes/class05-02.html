@@ -23,7 +23,7 @@
 <p><code>time_t</code>는 산술형이고 보통 64비트 정수입니다. 32비트 <code>time_t</code>는 2038년에 넘칩니다. 두 시각을 직접 빼도 되지만, 오버플로 없이 비교하는 공식적인 방법은 <code>difftime</code>입니다.</p>
 
 <h3>calendar_demo: 시각 조회와 출력</h3>
-<p><a href="calendar_demo.html">calendar_demo</a>의 앞부분은 달력 시간을 다루는 기본 흐름을 그대로 보여 줍니다. <code>time</code>으로 초를 얻고, <code>localtime</code>으로 연·월·일·시·분·초로 분해한 뒤, <code>strftime</code>으로 사람이 읽는 문자열을 만듭니다. 이 가운데 화면에 바로 쓸 수 있는 문자열을 주는 함수는 <code>strftime</code> 하나뿐입니다. 나머지는 숫자나 구조체를 주므로 문자열로 바꾸는 마지막 단계가 반드시 필요합니다.</p>
+<p><a href="#ex=calendar_demo">calendar_demo</a>의 앞부분은 달력 시간을 다루는 기본 흐름을 그대로 보여 줍니다. <code>time</code>으로 초를 얻고, <code>localtime</code>으로 연·월·일·시·분·초로 분해한 뒤, <code>strftime</code>으로 사람이 읽는 문자열을 만듭니다. 이 가운데 화면에 바로 쓸 수 있는 문자열을 주는 함수는 <code>strftime</code> 하나뿐입니다. 나머지는 숫자나 구조체를 주므로 문자열로 바꾸는 마지막 단계가 반드시 필요합니다.</p>
 <pre><code>time_t now = time(NULL);
 if (now == (time_t)-1) { perror("time"); return 1; }
 
@@ -78,7 +78,7 @@ date; date -u; date +%s</code></pre>
 <p>값을 먼저 예측한 뒤 실행해 확인합니다. 살펴볼 것은 세 가지입니다.</p>
 <ul>
 <li><strong>시간대 차이</strong>: 서울과 UTC로 실행한 local 문자열이 정확히 9시간 차이인지 봅니다.</li>
-<li><strong>정규화</strong>: <a href="tm_normalize.html">tm_normalize</a>에서 1월 32일, 2월 29일이 <code>mktime</code>을 거친 뒤 어떻게 바뀌는지 적습니다. 2025년은 평년이라 2월 29일이 없으므로 2025-02-29는 3월 1일로 정규화되지만, 윤년인 2024-02-29는 그대로 남습니다. 이 비교가 윤년 규칙을 관찰하는 지점입니다. 12월 32일이 다음 해 1월 1일이 되는 것도 확인합니다.</li>
+<li><strong>정규화</strong>: <a href="#ex=tm_normalize">tm_normalize</a>에서 1월 32일, 2월 29일이 <code>mktime</code>을 거친 뒤 어떻게 바뀌는지 적습니다. 2025년은 평년이라 2월 29일이 없으므로 2025-02-29는 3월 1일로 정규화되지만, 윤년인 2024-02-29는 그대로 남습니다. 이 비교가 윤년 규칙을 관찰하는 지점입니다. 12월 32일이 다음 해 1월 1일이 되는 것도 확인합니다.</li>
 <li><strong>교차 확인</strong>: epoch 값이 <code>date +%s</code>와 같은 초인지 확인합니다.</li>
 </ul>
 
@@ -145,7 +145,7 @@ printf("%lldns\n", elapsed);</code></pre>
 <p><code>double</code>로 바꿔서 빼면 값이 클 때 아래 자리가 떨어져 나갑니다. 정수로 빼면 오차가 생기지 않습니다. 그래서 계산은 나노초 정수로 하고, 밀리초로 보여 주고 싶을 때처럼 표시 직전에만 1e6으로 나눕니다. <code>long long</code>을 쓰는 이유는 초 값에 10의 9승을 곱하면 <code>int</code> 범위를 훌쩍 넘기 때문입니다. 1.5초는 나노초 정수로 15억입니다.</p>
 
 <h3>elapsed_demo: 측정 흐름</h3>
-<p><a href="elapsed_demo.html">elapsed_demo</a>는 배열을 훑는 작업을 재는 프로그램이며, 측정의 기본 흐름 세 가지를 담고 있습니다.</p>
+<p><a href="#ex=elapsed_demo">elapsed_demo</a>는 배열을 훑는 작업을 재는 프로그램이며, 측정의 기본 흐름 세 가지를 담고 있습니다.</p>
 <ul>
 <li><strong>시작·끝 기록</strong>: 작업 앞뒤로 <code>CLOCK_MONOTONIC</code>을 읽어 차를 구합니다.</li>
 <li><strong>반복 측정</strong>: 5번 재고 min·median·max를 뽑아 노이즈를 가려냅니다.</li>
@@ -214,7 +214,7 @@ for (int i = 0; i &lt; RUNS; ++i) {
 <p>형식의 예는 <code>2026-09-27 16:15:35 KST +00.0125s read config</code>입니다. 두 시간은 겹치는 정보처럼 보이지만 역할이 다릅니다. 경과 시간 열은 MONOTONIC 시계에서 얻은 값이라 거꾸로 가지 않고 단조 증가합니다.</p>
 
 <h3>tslog: 로그 한 줄 쓰기</h3>
-<p><a href="tslog.html">tslog</a>에서는 <code>log_line</code> 함수가 로그 한 줄을 씁니다.</p>
+<p><a href="#ex=tslog">tslog</a>에서는 <code>log_line</code> 함수가 로그 한 줄을 씁니다.</p>
 <pre><code>static int log_line(FILE *out, const char *message)
 {
     time_t now = time(NULL);
@@ -347,7 +347,7 @@ python3 -c 'print(24.5-12.5, "ms")'</code></pre>
 <p>단위는 계산과 표시에서 각각 고릅니다. 정수 나노초는 오차 없이 뺄 수 있고 실수로의 변환은 표시 직전에 한 번만 하면 되므로, 계산은 나노초 정수로 하고 표시할 때 단위를 바꿉니다. <code>timespec</code>은 항상 나노초 필드를 갖지만 실제 해상도는 <code>clock_getres</code> 값으로 확인합니다.</p>
 
 <h3>clock_show: 시계별 값과 해상도</h3>
-<p><a href="clock_show.html">clock_show</a>는 REALTIME, MONOTONIC, RAW, CPU 시간 등 여러 시계를 차례로 돌며 각 시계의 현재 값과 해상도를 표처럼 출력합니다.</p>
+<p><a href="#ex=clock_show">clock_show</a>는 REALTIME, MONOTONIC, RAW, CPU 시간 등 여러 시계를 차례로 돌며 각 시계의 현재 값과 해상도를 표처럼 출력합니다.</p>
 <pre><code>static int show(const char *name, clockid_t clock)
 {
     struct timespec now, res;

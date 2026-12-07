@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "mmap_basic",
-      "source": "mmap_basic.c",
+      "source": "class11-01/mmap_basic.c",
+      "dir": "class11-01",
       "summary": "파일 없이 정수 하나 크기의 익명 매핑(MAP_PRIVATE | MAP_ANONYMOUS)을 만들고 42를 쓰고 읽은 뒤 munmap으로 해제하는 입문 예제입니다.",
       "steps": [
         { "cmd": "./mmap_basic", "note": "*p = 42 가 출력된다. mmap이 돌려준 주소를 일반 포인터처럼 쓴다." },
@@ -17,7 +18,8 @@
     },
     {
       "name": "mapcat",
-      "source": "mapcat.c",
+      "source": "class11-01/mapcat.c",
+      "dir": "class11-01",
       "summary": "파일을 open · fstat한 뒤 mmap(PROT_READ, MAP_PRIVATE)으로 매핑해 read 없이 write로 표준 출력에 내보냅니다. -p 옵션은 매핑을 유지한 채 기다려 /proc/PID/maps를 관찰하게 합니다.",
       "steps": [
         { "cmd": "printf 'hello mmap\\nsecond line\\n' > hello.txt", "note": "매핑할 23바이트짜리 파일을 만든다." },
@@ -33,7 +35,8 @@
     },
     {
       "name": "mapmode",
-      "source": "mapmode.c",
+      "source": "class11-01/mapmode.c",
+      "dir": "class11-01",
       "summary": "매핑 플래그에 따라 수정이 어디까지 보이는지 확인합니다. private/shared는 첫 줄을 대문자로 바꾼 뒤 pread로 파일을 다시 읽고, anon은 fork 뒤 전역 변수와 익명 공유 매핑을 비교하며, race는 여러 자식이 공유 카운터를 잠금 없이 올립니다.",
       "steps": [
         { "cmd": "printf 'hello mmap\\nsecond line\\n' > p.txt; cp p.txt s.txt", "note": "같은 내용의 파일 두 개를 준비한다." },
@@ -49,7 +52,8 @@
     },
     {
       "name": "countnl",
-      "source": "countnl.c",
+      "source": "class11-01/countnl.c",
+      "dir": "class11-01",
       "summary": "같은 파일의 개행 수를 read(64 KiB 버퍼)와 mmap으로 세고, 경과 시간과 minor/major page fault 수(getrusage)를 출력합니다. drop은 posix_fadvise(DONTNEED)로 그 파일의 페이지 캐시를 비워 달라고 요청합니다.",
       "steps": [
         { "cmd": "seq 1 1000000 > lines.txt; ls -l lines.txt", "note": "100만 줄(약 6.9 MB)짜리 파일을 만든다." },

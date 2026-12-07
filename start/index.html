@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="ko" data-lang="ko" data-langs="ko" data-lang-key="linux-kernel-lab-lang" data-title-en="2주차 · 프로그램을 실행하고 관찰하기 · Linux Lab" data-title-ko="2주차 · 프로그램을 실행하고 관찰하기 · Linux Lab">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2주차 · 프로그램을 실행하고 관찰하기 · Linux Lab</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23306998'/%3E%3Ctext x='5' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%23ffd43b'%3E%3E_%3C/text%3E%3C/svg%3E">
+  <script src="../js/lang.js"></script>
+  <link rel="stylesheet" href="../css/style.css">
+<style>:root{--logo-bg: #1f2a36; --logo-fg: #ffc53d; --accent: #34527b; --accent-strong: #263e5c; --accent-soft: #e6edf5; --accent-text: #ffffff; --mark: #ffc53d;}@media (prefers-color-scheme: dark){:root{--accent: #8fb0dc; --accent-strong: #b0cbea; --accent-soft: #1c2735; --accent-text: #0d1520;}}</style>
+  <link rel="stylesheet" href="../vendor/xterm/xterm.css">
+  <script src="../vendor/xterm/xterm.js"></script>
+  <script src="../build/libv86.js"></script>
+  <script src="../js/vm.js"></script>
+</head>
+<body data-root="../" data-site="{&quot;sourceRoot&quot;:&quot;src&quot;,&quot;langs&quot;:[&quot;ko&quot;]}" data-vm="{&quot;memoryMb&quot;:256,&quot;vgaMemoryMb&quot;:2,&quot;display&quot;:&quot;serial&quot;,&quot;kernel&quot;:&quot;images/bzImage&quot;,&quot;initrd&quot;:&quot;images/rootfs.cpio.gz&quot;,&quot;cmdline&quot;:&quot;console=ttyS0 rdinit=/init&quot;,&quot;dirArg&quot;:&quot;loglevel=4 lab.dir={dir}&quot;,&quot;home&quot;:&quot;/home/student&quot;,&quot;cd&quot;:&quot;cd ~/{dir}&quot;,&quot;filesystem&quot;:{&quot;basefs&quot;:&quot;images/9p/fs.json&quot;,&quot;baseurl&quot;:&quot;images/9p/base/&quot;},&quot;liveSource&quot;:false,&quot;ready&quot;:&quot;Lab -- &quot;,&quot;prompt&quot;:&quot;(?:student@lab|kernel-lab):[^\\n]*[$#] $&quot;,&quot;bootSeconds&quot;:&quot;10–30&quot;,&quot;term&quot;:{&quot;cols&quot;:100,&quot;rows&quot;:30},&quot;termBar&quot;:&quot;Linux 6.12.40-kernellab · i686 · v86&quot;,&quot;dir&quot;:&quot;class02-01&quot;}">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html"><span class="logo" aria-hidden="true">&gt;_</span><span>Linux Lab</span></a>
+      <details class="toc">
+        <summary><span class="toc-num">02</span>2주차 · 프로그램을 실행하고 관찰하기<span class="toc-caret" aria-hidden="true">▾</span></summary>
+        <ol class="toc-menu">
+          <li><a href="../kernel-modules/index.html"><span class="toc-num">01</span>커널 모듈 실습 — insmod · proc · sys · dev</a></li>
+          <li><a href="../start/index.html" aria-current="page"><span class="toc-num">02</span>2주차 · 프로그램을 실행하고 관찰하기</a></li>
+          <li><a href="../file-io/index.html"><span class="toc-num">03</span>3주차 · 파일 입출력 — open · read · write · lseek</a></li>
+          <li><a href="../filesystem/index.html"><span class="toc-num">04</span>4주차 · 리눅스 파일 시스템 — 디렉터리와 파일 속성</a></li>
+          <li><a href="../system/index.html"><span class="toc-num">05</span>5주차 · 시스템 정보 · 자원 한계 · 시간</a></li>
+          <li><a href="../process-id/index.html"><span class="toc-num">06</span>6주차 · 프로세스의 정체성 — 인자 · 환경 · 작업 디렉터리</a></li>
+          <li><a href="../process/index.html"><span class="toc-num">07</span>7주차 · 프로세스의 내부 — 주소 공간 · 상태 · 자원</a></li>
+          <li><a href="../signals/index.html"><span class="toc-num">08</span>9주차 · 시그널 — 처리 · 블록 · 전달</a></li>
+          <li><a href="../fork-exec/index.html"><span class="toc-num">09</span>10주차 · 프로세스 생성과 실행 — fork · exec · wait</a></li>
+          <li><a href="../mmap/index.html"><span class="toc-num">10</span>11주차 · 메모리 매핑 — mmap</a></li>
+          <li><a href="../pipes/index.html"><span class="toc-num">11</span>12주차 · 파이프 — pipe · dup2 · FIFO</a></li>
+          <li><a href="../ipc/index.html"><span class="toc-num">12</span>13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화</a></li>
+          <li><a href="../sockets/index.html"><span class="toc-num">13</span>14주차 · 소켓 — 유닉스 도메인에서 TCP까지</a></li>
+
+        </ol>
+      </details>
+      <details class="toc src-toc" id="srctoc">
+        <summary>커널 소스<span class="toc-caret" aria-hidden="true">▾</span></summary>
+        <div class="toc-menu src-menu">
+          <input id="src-search" type="search" placeholder="심볼·파일 검색 (예: do_fork, fork.c)" autocomplete="off" spellcheck="false" aria-label="소스 검색">
+          <ol id="src-menu"></ol>
+        </div>
+      </details>
+      <nav class="chapnav" aria-label="장 바로가기">
+        <a href="../kernel-modules/index.html" title="커널 모듈 실습 — insmod · proc · sys · dev">커널 모듈</a>
+        <a href="../start/index.html" aria-current="page" title="2주차 · 프로그램을 실행하고 관찰하기">시작</a>
+        <a href="../file-io/index.html" title="3주차 · 파일 입출력 — open · read · write · lseek">파일 I/O</a>
+        <a href="../filesystem/index.html" title="4주차 · 리눅스 파일 시스템 — 디렉터리와 파일 속성">파일 시스템</a>
+        <a href="../system/index.html" title="5주차 · 시스템 정보 · 자원 한계 · 시간">시스템</a>
+        <a href="../process-id/index.html" title="6주차 · 프로세스의 정체성 — 인자 · 환경 · 작업 디렉터리">프로세스 ID</a>
+        <a href="../process/index.html" title="7주차 · 프로세스의 내부 — 주소 공간 · 상태 · 자원">프로세스</a>
+        <a href="../signals/index.html" title="9주차 · 시그널 — 처리 · 블록 · 전달">시그널</a>
+        <a href="../fork-exec/index.html" title="10주차 · 프로세스 생성과 실행 — fork · exec · wait">fork·exec</a>
+        <a href="../mmap/index.html" title="11주차 · 메모리 매핑 — mmap">mmap</a>
+        <a href="../pipes/index.html" title="12주차 · 파이프 — pipe · dup2 · FIFO">파이프</a>
+        <a href="../ipc/index.html" title="13주차 · IPC — 메시지 큐 · 공유 메모리 · 스레드 동기화">IPC</a>
+        <a href="../sockets/index.html" title="14주차 · 소켓 — 유닉스 도메인에서 TCP까지">소켓</a>
+      </nav>
+
+    </div>
+  </div>
+  <div class="page">
+  <header class="page-head">
+    <div class="page-head-top">
+      <span class="eyebrow">02장 · 2부분 · 예제 3개</span>
+      <nav class="pager" aria-label="Previous and next chapter / 이전·다음 장"><a class="prev" href="../kernel-modules/index.html" title="커널 모듈 실습 — insmod · proc · sys · dev">← 01 커널 모듈</a><a class="next" href="../file-io/index.html" title="3주차 · 파일 입출력 — open · read · write · lseek">03 파일 I/O →</a></nav>
+    </div>
+    <h1>2주차 · 프로그램을 실행하고 관찰하기</h1>
+        <ul class="sessions">
+      <li><a href="#notes-class02-01"><strong>첫 수업 실습: 실행하고 비교하기</strong><span class="sess-sum">파일·권한·프로세스를 셸 명령으로 관찰하고, 마지막에 Hello World C 프로그램을 직접 실행해 서비스 등록의 출발점을 확인한다.</span></a>
+        <p class="sess-links"><a href="#analysis-class02-01">소스 분석 ↓</a><a href="#notes-class02-01">강의 내용 ↓</a></p></li>
+      <li><a href="#notes-class02-02"><strong>while 반복 서비스와 Makefile</strong><span class="sess-sum">while(1)·printf·fflush·sleep으로 2초마다 출력하는 반복 프로그램을 실행하고, 백그라운드 실행과 kill로 프로세스를 관찰·종료한다.</span></a>
+        <p class="sess-links"><a href="#analysis-class02-02">소스 분석 ↓</a><a href="#notes-class02-02">강의 내용 ↓</a></p></li>
+    </ul>
+  </header>
+  <main>
+    <section class="machine">
+      <div class="toolbar">
+        <button id="reset" type="button">재부팅</button>
+        <label class="upload">파일 올리기<input id="upload" type="file" multiple hidden></label>
+        <form id="download-form" class="download">
+          <input id="download-name" type="text" placeholder="/mnt/host/file name" aria-label="File to download (in /mnt/host)" spellcheck="false" autocomplete="off">
+          <button type="submit">받기</button>
+        </form>
+        <span id="status" role="status">준비 중…</span>
+      </div>
+      <div class="term-window">
+        <div class="term-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span>Linux 6.12.40-kernellab · i686 · v86</span></div>
+        <div class="terminal-wrap"><div id="terminal"></div></div>
+      </div>
+      <div class="hint">예제는 <code>~/&lt;수업&gt;/</code>에 소스와 실행 파일로 들어 있고, 고치면 <code>gcc</code>·<code>make</code>로 다시 빌드할 수 있습니다(처음 컴파일할 때 컴파일러를 내려받아 잠시 걸립니다). 편집기는 <code>vi</code>이고, 시스템 콜은 <code>strace</code>로 직접 확인할 수 있습니다. 파일 올리기·받기는 <code>/mnt/host</code>를 거칩니다. 새로고침하거나 재부팅하면 처음 상태로 돌아갑니다.</div>
+      <div class="hint">예제 코드는 모두 가상 머신의 홈 디렉터리에 있습니다. 이 페이지의 예제는 모두 한 가상 머신에서 실행합니다. 다른 예제를 고르면 같은 머신에서 그 디렉터리로 이동하며, 고친 파일은 그대로 남습니다 (처음 상태로 돌리려면 재부팅).</div>
+    </section>
+    <aside class="guide">
+      <nav class="ex-picker" aria-label="Examples / 예제">
+        <h2>예제</h2>
+      <div class="ex-group">
+        <h3>첫 수업 실습: 실행하고 비교하기</h3>
+        <div class="ex-buttons">
+          <button type="button" data-pick="service_helloworld" aria-pressed="true">service_helloworld</button>
+        </div>
+      </div>
+      <div class="ex-group">
+        <h3>while 반복 서비스와 Makefile</h3>
+        <div class="ex-buttons">
+          <button type="button" data-pick="helloworld" aria-pressed="false">helloworld</button>
+          <button type="button" data-pick="gdb_helloworld" aria-pressed="false">gdb_helloworld</button>
+        </div>
+      </div>
+      </nav>
+      <section class="ex-panel" data-ex="service_helloworld" data-dir="class02-01">
+        <h2>service_helloworld <span class="muted">~/class02-01</span></h2>
+        <p>printf로 한 줄을 출력하고 0을 반환하며 끝나는 가장 단순한 프로그램이다. 종료 상태와 표준 출력 리다이렉션(&gt;, &gt;&gt;)을 관찰한다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./service/helloworld; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./service/helloworld; echo &quot;exit=$?&quot;">▶</button><code>./service/helloworld; echo &quot;exit=$?&quot;</code></div>
+          <p>Hello, world!가 한 번 출력되고 종료 상태는 0이다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./service/helloworld &gt; hello.txt; ./service/helloworld &gt;&gt; hello.txt; cat hello.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./service/helloworld &gt; hello.txt; ./service/helloworld &gt;&gt; hello.txt; cat hello.txt">▶</button><code>./service/helloworld &gt; hello.txt; ./service/helloworld &gt;&gt; hello.txt; cat hello.txt</code></div>
+          <p>&gt;는 덮어쓰기, &gt;&gt;는 덧붙이기이므로 파일에 두 줄이 남는다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="wc -l hello.txt" title="Run in the terminal / 터미널에서 실행" aria-label="Run: wc -l hello.txt">▶</button><code>wc -l hello.txt</code></div>
+          <p>줄 수가 2인지 확인한다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="strace -e trace=write ./service/helloworld" title="Run in the terminal / 터미널에서 실행" aria-label="Run: strace -e trace=write ./service/helloworld">▶</button><code>strace -e trace=write ./service/helloworld</code></div>
+          <p>printf가 결국 write(1, ...) 시스템 콜 한 번으로 이어지는 것을 본다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="cat /proc/1/comm" title="Run in the terminal / 터미널에서 실행" aria-label="Run: cat /proc/1/comm">▶</button><code>cat /proc/1/comm</code></div>
+          <p>PID 1이 systemd가 아니므로 이 VM에서는 서비스 등록 단계를 진행할 수 없다.</p>
+        </li>
+      </ol>
+      <p class="callout">이 VM에는 systemd, sudo가 없어 서비스 등록(systemctl, journalctl) 단계는 실행할 수 없다. 컴파일은 gcc·make로 할 수 있다(처음 컴파일할 때 컴파일러를 내려받아 잠시 걸린다). 실습 1~6의 apt, python3 웹 서버, curl 등도 사용할 수 없다.</p>
+      </section>
+      <section class="ex-panel" data-ex="helloworld" data-dir="class02-02" hidden>
+        <h2>helloworld <span class="muted">~/class02-02</span></h2>
+        <p>while (1) 안에서 Hello, world!를 출력하고 fflush한 뒤 sleep(2)로 쉬는 무한 반복 프로그램이다. 스스로 끝나지 않으므로 신호로 종료한다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./helloworld &amp; sleep 5; kill $!; wait $!; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./helloworld &amp; sleep 5; kill $!; wait $!; echo &quot;exit=$?&quot;">▶</button><code>./helloworld &amp; sleep 5; kill $!; wait $!; echo &quot;exit=$?&quot;</code></div>
+          <p>5초 동안 2초 간격으로 세 번 출력된다. kill(SIGTERM)로 끝냈으므로 종료 상태는 143(128+15)이다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./helloworld &gt; hello.log &amp; sleep 3; ps | grep &apos;[h]elloworld&apos;; kill $!" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./helloworld &gt; hello.log &amp; sleep 3; ps | grep &apos;[h]elloworld&apos;; kill $!">▶</button><code>./helloworld &gt; hello.log &amp; sleep 3; ps | grep '[h]elloworld'; kill $!</code></div>
+          <p>백그라운드로 실행 중인 프로세스의 PID를 ps로 확인한 뒤 종료한다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="cat hello.log" title="Run in the terminal / 터미널에서 실행" aria-label="Run: cat hello.log">▶</button><code>cat hello.log</code></div>
+          <p>fflush 덕분에 파일로 보낸 출력도 바로 기록되어 두 줄이 남아 있다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="ps | grep &apos;[h]elloworld&apos;; echo &quot;남은 프로세스 확인: grep 종료 상태=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ps | grep &apos;[h]elloworld&apos;; echo &quot;남은 프로세스 확인: grep 종료 상태=$?&quot;">▶</button><code>ps | grep '[h]elloworld'; echo &quot;남은 프로세스 확인: grep 종료 상태=$?&quot;</code></div>
+          <p>아무 줄도 나오지 않고 상태가 1이면 프로세스가 남아 있지 않은 것이다.</p>
+        </li>
+      </ol>
+      <p class="callout">직접 ./helloworld만 실행하면 Ctrl+C를 누를 때까지 끝나지 않는다. 이 VM에는 systemd, sudo가 없어 서비스 등록·journalctl 단계는 실행할 수 없다. Makefile 빌드는 make로 할 수 있다(처음 컴파일할 때 컴파일러를 내려받아 잠시 걸린다).</p>
+      </section>
+      <section class="ex-panel" data-ex="gdb_helloworld" data-dir="class02-02" hidden>
+        <h2>gdb_helloworld <span class="muted">~/class02-02</span></h2>
+        <p>count를 1씩 증가시키며 2초마다 count=N을 출력하는 GDB 연습용 반복 프로그램이다. 여기서는 실행 결과와 시스템 콜만 관찰한다.</p>
+        <h3>실행 순서</h3>
+        <ol class="steps">
+        <li>
+          <div class="cmd"><button type="button" data-cmd="./gdb/helloworld &amp; sleep 5; kill $!; wait $!; echo &quot;exit=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ./gdb/helloworld &amp; sleep 5; kill $!; wait $!; echo &quot;exit=$?&quot;">▶</button><code>./gdb/helloworld &amp; sleep 5; kill $!; wait $!; echo &quot;exit=$?&quot;</code></div>
+          <p>count=1, 2, 3이 2초 간격으로 출력된 뒤 SIGTERM으로 종료된다(상태 143).</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="strace -f -e trace=write timeout 5 ./gdb/helloworld" title="Run in the terminal / 터미널에서 실행" aria-label="Run: strace -f -e trace=write timeout 5 ./gdb/helloworld">▶</button><code>strace -f -e trace=write timeout 5 ./gdb/helloworld</code></div>
+          <p>반복마다 write(1, &quot;count=N\n&quot;, ...)가 한 번씩 호출되는 것을 본다. timeout이 5초 뒤 SIGTERM을 보내 종료시킨다.</p>
+        </li>
+        <li>
+          <div class="cmd"><button type="button" data-cmd="ps | grep &apos;[h]elloworld&apos;; echo &quot;남은 프로세스 확인: grep 종료 상태=$?&quot;" title="Run in the terminal / 터미널에서 실행" aria-label="Run: ps | grep &apos;[h]elloworld&apos;; echo &quot;남은 프로세스 확인: grep 종료 상태=$?&quot;">▶</button><code>ps | grep '[h]elloworld'; echo &quot;남은 프로세스 확인: grep 종료 상태=$?&quot;</code></div>
+          <p>상태가 1이면 남은 프로세스가 없는 것이다.</p>
+        </li>
+      </ol>
+      <p class="callout">이 VM에는 gdb가 없어 README의 break/next/print 실습은 할 수 없다. 대신 strace로 반복 동작을 관찰한다.</p>
+      </section>
+
+    </aside>
+  </main>
+  <section class="sources">
+    <h2>소스</h2>
+    <div class="ex-sources" data-ex="service_helloworld">
+    <details class="source" open data-path="/home/student/class02-01/service/helloworld.c">
+      <summary>service/helloworld.c <span class="muted src-lines" data-lines="9">9줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">int main(void)</span>
+<span class="ln">{</span>
+<span class="ln">    /* printf로 문자열을 출력하고 \n으로 줄을 바꿉니다. */</span>
+<span class="ln">    printf(&quot;Hello, world!\n&quot;);</span>
+<span class="ln">    /* 한 번 출력한 뒤 정상 종료합니다. 서비스 로그에서 결과를 확인합니다. */</span>
+<span class="ln">    return 0;</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="helloworld" hidden>
+    <details class="source" open data-path="/home/student/class02-02/helloworld.c">
+      <summary>helloworld.c <span class="muted src-lines" data-lines="14">14줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;unistd.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">int main(void)</span>
+<span class="ln">{</span>
+<span class="ln">    /* 1은 항상 참이므로 아래 작업을 계속 반복합니다. */</span>
+<span class="ln">    while (1) {</span>
+<span class="ln">        printf(&quot;Hello, world!\n&quot;);</span>
+<span class="ln">        /* 서비스 로그에도 출력이 바로 보이도록 합니다. */</span>
+<span class="ln">        fflush(stdout);</span>
+<span class="ln">        /* 2초간 기다린 뒤 다음 반복을 실행합니다. */</span>
+<span class="ln">        sleep(2);</span>
+<span class="ln">    }</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+    <div class="ex-sources" data-ex="gdb_helloworld" hidden>
+    <details class="source" open data-path="/home/student/class02-02/gdb/helloworld.c">
+      <summary>gdb/helloworld.c <span class="muted src-lines" data-lines="13">13줄</span><span class="src-edited" hidden>터미널에서 수정됨</span></summary>
+      <pre class="code"><code><span class="ln">#include &lt;stdio.h&gt;</span>
+<span class="ln">#include &lt;unistd.h&gt;</span>
+<span class="ln"> </span>
+<span class="ln">int main(void)</span>
+<span class="ln">{</span>
+<span class="ln">    int count = 0; // 반복 횟수 초기화</span>
+<span class="ln">    while (1) {</span>
+<span class="ln">        count++; // 이 줄에 중단점 설정</span>
+<span class="ln">        printf(&quot;count=%d\n&quot;, count);</span>
+<span class="ln">        fflush(stdout);</span>
+<span class="ln">        sleep(2);</span>
+<span class="ln">    }</span>
+<span class="ln">}</span></code></pre>
+    </details>
+    </div>
+  </section>
+    <section class="analysis" id="analysis-class02-01">
+      <h2>소스 분석 — Hello World 가 커널을 지나가는 자리</h2>
+      <div class="analysis-intro"><p>이 수업의 예제는 <code>./service/helloworld</code> 하나와 그 주변을 지켜보는 셸 명령들이다. 게스트에서 <code>strace</code> 로 보면 프로그램은 <code>statx</code>(동적 로더가 <code>/etc/ld.so.cache</code> 를 찾는 호출), <code>brk</code>, <code>write</code>, <code>exit_group</code> 로 끝난다. <code>cat</code> 은 <code>openat</code> → <code>sendfile64</code> → <code>close</code>, <code>ls</code> 와 <code>ps</code> 는 <code>getdents64</code> 로 디렉터리를 훑는다. 아래는 그 호출이 Linux 6.12.40 에서 어떤 함수로 이어지는지, 실제 줄 번호와 함께 본 것이다. 시스템 콜이 커널에 들어오는 공통 진입(<code>int 0x80</code> → <code>sys_call_table</code>)은 <a href="../kernel-modules/index.html">커널 모듈 장</a>의 소스 분석에 있다.</p></div>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">1</span>
+          <h3>write(2): __do_sys_write → ksys_write</h3>
+          <a class="read-where" href="#src=fs/read_write.c:725" title="소스 뷰어에서 열기"><code>fs/read_write.c</code> 725–749 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_write"><code>__do_sys_write</code></a><a href="#sym=ksys_write"><code>ksys_write</code></a><a href="#sym=fdget_pos"><code>fdget_pos</code></a><a href="#sym=vfs_write"><code>vfs_write</code></a><a href="#sym=file_ppos"><code>file_ppos</code></a></span>
+        </div>
+        <div class="read-text"><p>첫 프로그램 <code>./service/helloworld</code> 가 커널에 부르는 것은 사실상 두 개다: <code>write</code> 와 <code>exit_group</code>. <code>ksys_write</code> 는 번호 <code>fd</code> 로 <code>fdget_pos</code> 을 불러 <code>struct file</code> 을 얻고(없으면 <code>-EBADF</code>), 파일 오프셋 <code>f_pos</code> 를 지역 변수로 복제한 뒤 <code>vfs_write</code> 에 넘긴다. 쓰기가 성공하면 <strong>커널이</strong> 그 지역 변수를 <code>f_pos</code> 에 다시 저장한다. 사용자 프로그램은 오프셋을 전혀 모르지만 다음 <code>write</code> 는 이어서 쓰이는 이유가 이 줄이다. <code>FMODE_STREAM</code> 파일(터미널·파이프)은 <code>file_ppos</code> 가 <code>NULL</code> 이라 오프셋을 건드리지 않는다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 725–749 · 25줄</summary>
+          <pre class="code excerpt" data-src="fs/read_write.c" data-from="725" data-to="749"><code><span class="ln" data-n="725">ssize_t ksys_write(unsigned int fd, const char __user *buf, size_t count)</span>
+<span class="ln" data-n="726">{</span>
+<span class="ln" data-n="727">	struct fd f = fdget_pos(fd);</span>
+<span class="ln" data-n="728">	ssize_t ret = -EBADF;</span>
+<span class="ln" data-n="729"> </span>
+<span class="ln" data-n="730">	if (fd_file(f)) {</span>
+<span class="ln" data-n="731">		loff_t pos, *ppos = file_ppos(fd_file(f));</span>
+<span class="ln" data-n="732">		if (ppos) {</span>
+<span class="ln" data-n="733">			pos = *ppos;</span>
+<span class="ln" data-n="734">			ppos = &amp;pos;</span>
+<span class="ln" data-n="735">		}</span>
+<span class="ln" data-n="736">		ret = vfs_write(fd_file(f), buf, count, ppos);</span>
+<span class="ln" data-n="737">		if (ret &gt;= 0 &amp;&amp; ppos)</span>
+<span class="ln" data-n="738">			fd_file(f)-&gt;f_pos = pos;</span>
+<span class="ln" data-n="739">		fdput_pos(f);</span>
+<span class="ln" data-n="740">	}</span>
+<span class="ln" data-n="741"> </span>
+<span class="ln" data-n="742">	return ret;</span>
+<span class="ln" data-n="743">}</span>
+<span class="ln" data-n="744"> </span>
+<span class="ln" data-n="745">SYSCALL_DEFINE3(write, unsigned int, fd, const char __user *, buf,</span>
+<span class="ln" data-n="746">		size_t, count)</span>
+<span class="ln" data-n="747">{</span>
+<span class="ln" data-n="748">	return ksys_write(fd, buf, count);</span>
+<span class="ln" data-n="749">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">2</span>
+          <h3>vfs_write: f_op-&gt;write 아니면 write_iter</h3>
+          <a class="read-where" href="#src=fs/read_write.c:663" title="소스 뷰어에서 열기"><code>fs/read_write.c</code> 663–693 ↗</a>
+          <span class="read-syms"><a href="#sym=vfs_write"><code>vfs_write</code></a><a href="#sym=new_sync_write"><code>new_sync_write</code></a><a href="#sym=MAX_RW_COUNT"><code>MAX_RW_COUNT</code></a></span>
+        </div>
+        <div class="read-text"><p><code>vfs_write</code> 는 VFS 의 공통 관문이다. 쓰기 모드로 열렸는지(<code>FMODE_WRITE</code>), 쓰기를 지원하는 파일인지(<code>FMODE_CAN_WRITE</code>), 사용자 버퍼 주소가 유효한지(<code>access_ok</code>)를 차례로 검사하고, 한 번에 처리할 길이를 <code>MAX_RW_COUNT</code>(약 2 GB)까지만 허용한다. 그 다음 파일 종류별 함수 표 <code>f_op</code> 로 간다. 이 커널의 파일 대부분은 <code>write</code> 대신 <code>write_iter</code> 를 구현하므로 <code>new_sync_write</code> 이 그것을 부른다. 표준 출력이 터미널이면 터미널 드라이버가, <code>&gt; hello.txt</code> 처럼 파일이면 페이지 캐시에 쓰는 <code>generic_file_write_iter</code> 계열이 결국 실행된다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 663–693 · 31줄</summary>
+          <pre class="code excerpt" data-src="fs/read_write.c" data-from="663" data-to="693"><code><span class="ln" data-n="663">ssize_t vfs_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)</span>
+<span class="ln" data-n="664">{</span>
+<span class="ln" data-n="665">	ssize_t ret;</span>
+<span class="ln" data-n="666"> </span>
+<span class="ln" data-n="667">	if (!(file-&gt;f_mode &amp; FMODE_WRITE))</span>
+<span class="ln" data-n="668">		return -EBADF;</span>
+<span class="ln" data-n="669">	if (!(file-&gt;f_mode &amp; FMODE_CAN_WRITE))</span>
+<span class="ln" data-n="670">		return -EINVAL;</span>
+<span class="ln" data-n="671">	if (unlikely(!access_ok(buf, count)))</span>
+<span class="ln" data-n="672">		return -EFAULT;</span>
+<span class="ln" data-n="673"> </span>
+<span class="ln" data-n="674">	ret = rw_verify_area(WRITE, file, pos, count);</span>
+<span class="ln" data-n="675">	if (ret)</span>
+<span class="ln" data-n="676">		return ret;</span>
+<span class="ln" data-n="677">	if (count &gt; MAX_RW_COUNT)</span>
+<span class="ln" data-n="678">		count =  MAX_RW_COUNT;</span>
+<span class="ln" data-n="679">	file_start_write(file);</span>
+<span class="ln" data-n="680">	if (file-&gt;f_op-&gt;write)</span>
+<span class="ln" data-n="681">		ret = file-&gt;f_op-&gt;write(file, buf, count, pos);</span>
+<span class="ln" data-n="682">	else if (file-&gt;f_op-&gt;write_iter)</span>
+<span class="ln" data-n="683">		ret = new_sync_write(file, buf, count, pos);</span>
+<span class="ln" data-n="684">	else</span>
+<span class="ln" data-n="685">		ret = -EINVAL;</span>
+<span class="ln" data-n="686">	if (ret &gt; 0) {</span>
+<span class="ln" data-n="687">		fsnotify_modify(file);</span>
+<span class="ln" data-n="688">		add_wchar(current, ret);</span>
+<span class="ln" data-n="689">	}</span>
+<span class="ln" data-n="690">	inc_syscw(current);</span>
+<span class="ln" data-n="691">	file_end_write(file);</span>
+<span class="ln" data-n="692">	return ret;</span>
+<span class="ln" data-n="693">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">3</span>
+          <h3>exit_group: 스레드 그룹 전체를 끝낸다</h3>
+          <a class="read-where" href="#src=kernel/exit.c:1064" title="소스 뷰어에서 열기"><code>kernel/exit.c</code> 1064–1103 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_exit_group"><code>__do_sys_exit_group</code></a><a href="#sym=do_group_exit"><code>do_group_exit</code></a><a href="#sym=zap_other_threads"><code>zap_other_threads</code></a><a href="#sym=do_exit"><code>do_exit</code></a></span>
+        </div>
+        <div class="read-text"><p>라이브러리의 <code>main</code> 반환·<code>exit(3)</code> 은 <code>exit_group</code> 으로 나간다. <code>do_group_exit</code> 는 <code>siglock</code> 을 쥐고 <code>signal-&gt;flags</code> 에 <code>SIGNAL_GROUP_EXIT</code> 를 적은 뒤 <code>zap_other_threads</code> 로 같은 그룹의 다른 스레드를 모두 끝낸다. 이 프로그램은 스레드가 하나뿐이라 곧장 <code>do_exit</code> 으로 간다. 트레이스에서 <code>exit_group</code> 뒤에 아무것도 없는 이유는 이 함수가 사용자 공간으로 돌아가지 않기 때문이다(<code>NOTREACHED</code>). 종료 코드가 <code>(error_code &amp; 0xff) &lt;&lt; 8</code> 로 바뀌는 것은 9·10주차에 <code>wait</code> 의 상태 워드를 해석할 때 다시 보인다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1064–1103 · 40줄</summary>
+          <pre class="code excerpt" data-src="kernel/exit.c" data-from="1064" data-to="1103"><code><span class="ln" data-n="1064">do_group_exit(int exit_code)</span>
+<span class="ln" data-n="1065">{</span>
+<span class="ln" data-n="1066">	struct signal_struct *sig = current-&gt;signal;</span>
+<span class="ln" data-n="1067"> </span>
+<span class="ln" data-n="1068">	if (sig-&gt;flags &amp; SIGNAL_GROUP_EXIT)</span>
+<span class="ln" data-n="1069">		exit_code = sig-&gt;group_exit_code;</span>
+<span class="ln" data-n="1070">	else if (sig-&gt;group_exec_task)</span>
+<span class="ln" data-n="1071">		exit_code = 0;</span>
+<span class="ln" data-n="1072">	else {</span>
+<span class="ln" data-n="1073">		struct sighand_struct *const sighand = current-&gt;sighand;</span>
+<span class="ln" data-n="1074"> </span>
+<span class="ln" data-n="1075">		spin_lock_irq(&amp;sighand-&gt;siglock);</span>
+<span class="ln" data-n="1076">		if (sig-&gt;flags &amp; SIGNAL_GROUP_EXIT)</span>
+<span class="ln" data-n="1077">			/* Another thread got here before we took the lock.  */</span>
+<span class="ln" data-n="1078">			exit_code = sig-&gt;group_exit_code;</span>
+<span class="ln" data-n="1079">		else if (sig-&gt;group_exec_task)</span>
+<span class="ln" data-n="1080">			exit_code = 0;</span>
+<span class="ln" data-n="1081">		else {</span>
+<span class="ln" data-n="1082">			sig-&gt;group_exit_code = exit_code;</span>
+<span class="ln" data-n="1083">			sig-&gt;flags = SIGNAL_GROUP_EXIT;</span>
+<span class="ln" data-n="1084">			zap_other_threads(current);</span>
+<span class="ln" data-n="1085">		}</span>
+<span class="ln" data-n="1086">		spin_unlock_irq(&amp;sighand-&gt;siglock);</span>
+<span class="ln" data-n="1087">	}</span>
+<span class="ln" data-n="1088"> </span>
+<span class="ln" data-n="1089">	do_exit(exit_code);</span>
+<span class="ln" data-n="1090">	/* NOTREACHED */</span>
+<span class="ln" data-n="1091">}</span>
+<span class="ln" data-n="1092"> </span>
+<span class="ln" data-n="1093">/*</span>
+<span class="ln" data-n="1094"> * this kills every thread in the thread group. Note that any externally</span>
+<span class="ln" data-n="1095"> * wait4()-ing process will get the correct exit code - even if this</span>
+<span class="ln" data-n="1096"> * thread is not the thread group leader.</span>
+<span class="ln" data-n="1097"> */</span>
+<span class="ln" data-n="1098">SYSCALL_DEFINE1(exit_group, int, error_code)</span>
+<span class="ln" data-n="1099">{</span>
+<span class="ln" data-n="1100">	do_group_exit((error_code &amp; 0xff) &lt;&lt; 8);</span>
+<span class="ln" data-n="1101">	/* NOTREACHED */</span>
+<span class="ln" data-n="1102">	return 0;</span>
+<span class="ln" data-n="1103">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">4</span>
+          <h3>cat: sendfile64 — 커널 안에서 파일을 터미널로</h3>
+          <a class="read-where" href="#src=fs/read_write.c:1441" title="소스 뷰어에서 열기"><code>fs/read_write.c</code> 1441–1456 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_sendfile64"><code>__do_sys_sendfile64</code></a><a href="#sym=do_sendfile"><code>do_sendfile</code></a></span>
+        </div>
+        <div class="read-text"><p><code>cat hello.txt</code>, <code>cat /proc/1/comm</code> 는 <code>read</code>+<code>write</code> 를 쓰지 않고 <code>sendfile64</code> 한 번으로 끝낸다. 사용자 버퍼를 거치지 않고 커널이 입력 파일에서 출력 파일로 바로 복사하는 호출이다. 게스트는 32비트(i686)라 <code>offset</code> 인수가 64비트 <code>loff_t</code> 인 <code>sendfile64</code> 변형이 쓰인다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1441–1456 · 16줄</summary>
+          <pre class="code excerpt" data-src="fs/read_write.c" data-from="1441" data-to="1456"><code><span class="ln" data-n="1441">SYSCALL_DEFINE4(sendfile64, int, out_fd, int, in_fd, loff_t __user *, offset, size_t, count)</span>
+<span class="ln" data-n="1442">{</span>
+<span class="ln" data-n="1443">	loff_t pos;</span>
+<span class="ln" data-n="1444">	ssize_t ret;</span>
+<span class="ln" data-n="1445"> </span>
+<span class="ln" data-n="1446">	if (offset) {</span>
+<span class="ln" data-n="1447">		if (unlikely(copy_from_user(&amp;pos, offset, sizeof(loff_t))))</span>
+<span class="ln" data-n="1448">			return -EFAULT;</span>
+<span class="ln" data-n="1449">		ret = do_sendfile(out_fd, in_fd, &amp;pos, count, 0);</span>
+<span class="ln" data-n="1450">		if (unlikely(put_user(pos, offset)))</span>
+<span class="ln" data-n="1451">			return -EFAULT;</span>
+<span class="ln" data-n="1452">		return ret;</span>
+<span class="ln" data-n="1453">	}</span>
+<span class="ln" data-n="1454"> </span>
+<span class="ln" data-n="1455">	return do_sendfile(out_fd, in_fd, NULL, count, 0);</span>
+<span class="ln" data-n="1456">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">5</span>
+          <h3>do_sendfile ① 두 fd 의 자격 검사</h3>
+          <a class="read-where" href="#src=fs/read_write.c:1315" title="소스 뷰어에서 열기"><code>fs/read_write.c</code> 1315–1395 ↗</a>
+          <span class="read-syms"><a href="#sym=do_sendfile"><code>do_sendfile</code></a></span>
+        </div>
+        <div class="read-text"><p><code>do_sendfile</code> 은 먼저 입력 쪽을 검사한다. <code>fdget</code> 으로 파일을 얻고, 읽기 가능해야 하고(<code>FMODE_READ</code>), <code>offset</code> 이 <code>NULL</code> 이면 파일의 현재 위치 <code>f_pos</code> 에서 시작한다. 이어서 출력 쪽이 쓰기 가능한지 등을 검사한 뒤 출력이 파이프가 아니면 <code>do_splice_direct</code> 로(터미널도 이쪽이다), 파이프이면 <code>splice_file_to_pipe</code> 로 간다. 배경: <code>do_splice_direct</code> 안에서는 페이지 캐시에서 직접 읽어 <code>-&gt;write_iter</code> 로 넘긴다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1315–1395 · 81줄</summary>
+          <pre class="code excerpt" data-src="fs/read_write.c" data-from="1315" data-to="1395"><code><span class="ln" data-n="1315">static ssize_t do_sendfile(int out_fd, int in_fd, loff_t *ppos,</span>
+<span class="ln" data-n="1316">			   size_t count, loff_t max)</span>
+<span class="ln" data-n="1317">{</span>
+<span class="ln" data-n="1318">	struct fd in, out;</span>
+<span class="ln" data-n="1319">	struct inode *in_inode, *out_inode;</span>
+<span class="ln" data-n="1320">	struct pipe_inode_info *opipe;</span>
+<span class="ln" data-n="1321">	loff_t pos;</span>
+<span class="ln" data-n="1322">	loff_t out_pos;</span>
+<span class="ln" data-n="1323">	ssize_t retval;</span>
+<span class="ln" data-n="1324">	int fl;</span>
+<span class="ln" data-n="1325"> </span>
+<span class="ln" data-n="1326">	/*</span>
+<span class="ln" data-n="1327">	 * Get input file, and verify that it is ok..</span>
+<span class="ln" data-n="1328">	 */</span>
+<span class="ln" data-n="1329">	retval = -EBADF;</span>
+<span class="ln" data-n="1330">	in = fdget(in_fd);</span>
+<span class="ln" data-n="1331">	if (!fd_file(in))</span>
+<span class="ln" data-n="1332">		goto out;</span>
+<span class="ln" data-n="1333">	if (!(fd_file(in)-&gt;f_mode &amp; FMODE_READ))</span>
+<span class="ln" data-n="1334">		goto fput_in;</span>
+<span class="ln" data-n="1335">	retval = -ESPIPE;</span>
+<span class="ln" data-n="1336">	if (!ppos) {</span>
+<span class="ln" data-n="1337">		pos = fd_file(in)-&gt;f_pos;</span>
+<span class="ln" data-n="1338">	} else {</span>
+<span class="ln" data-n="1339">		pos = *ppos;</span>
+<span class="ln" data-n="1340">		if (!(fd_file(in)-&gt;f_mode &amp; FMODE_PREAD))</span>
+<span class="ln" data-n="1341">			goto fput_in;</span>
+<span class="ln" data-n="1342">	}</span>
+<span class="ln" data-n="1343">	retval = rw_verify_area(READ, fd_file(in), &amp;pos, count);</span>
+<span class="ln" data-n="1344">	if (retval &lt; 0)</span>
+<span class="ln" data-n="1345">		goto fput_in;</span>
+<span class="ln" data-n="1346">	if (count &gt; MAX_RW_COUNT)</span>
+<span class="ln" data-n="1347">		count =  MAX_RW_COUNT;</span>
+<span class="ln" data-n="1348"> </span>
+<span class="ln" data-n="1349">	/*</span>
+<span class="ln" data-n="1350">	 * Get output file, and verify that it is ok..</span>
+<span class="ln" data-n="1351">	 */</span>
+<span class="ln" data-n="1352">	retval = -EBADF;</span>
+<span class="ln" data-n="1353">	out = fdget(out_fd);</span>
+<span class="ln" data-n="1354">	if (!fd_file(out))</span>
+<span class="ln" data-n="1355">		goto fput_in;</span>
+<span class="ln" data-n="1356">	if (!(fd_file(out)-&gt;f_mode &amp; FMODE_WRITE))</span>
+<span class="ln" data-n="1357">		goto fput_out;</span>
+<span class="ln" data-n="1358">	in_inode = file_inode(fd_file(in));</span>
+<span class="ln" data-n="1359">	out_inode = file_inode(fd_file(out));</span>
+<span class="ln" data-n="1360">	out_pos = fd_file(out)-&gt;f_pos;</span>
+<span class="ln" data-n="1361"> </span>
+<span class="ln" data-n="1362">	if (!max)</span>
+<span class="ln" data-n="1363">		max = min(in_inode-&gt;i_sb-&gt;s_maxbytes, out_inode-&gt;i_sb-&gt;s_maxbytes);</span>
+<span class="ln" data-n="1364"> </span>
+<span class="ln" data-n="1365">	if (unlikely(pos + count &gt; max)) {</span>
+<span class="ln" data-n="1366">		retval = -EOVERFLOW;</span>
+<span class="ln" data-n="1367">		if (pos &gt;= max)</span>
+<span class="ln" data-n="1368">			goto fput_out;</span>
+<span class="ln" data-n="1369">		count = max - pos;</span>
+<span class="ln" data-n="1370">	}</span>
+<span class="ln" data-n="1371"> </span>
+<span class="ln" data-n="1372">	fl = 0;</span>
+<span class="ln" data-n="1373">#if 0</span>
+<span class="ln" data-n="1374">	/*</span>
+<span class="ln" data-n="1375">	 * We need to debate whether we can enable this or not. The</span>
+<span class="ln" data-n="1376">	 * man page documents EAGAIN return for the output at least,</span>
+<span class="ln" data-n="1377">	 * and the application is arguably buggy if it doesn't expect</span>
+<span class="ln" data-n="1378">	 * EAGAIN on a non-blocking file descriptor.</span>
+<span class="ln" data-n="1379">	 */</span>
+<span class="ln" data-n="1380">	if (fd_file(in)-&gt;f_flags &amp; O_NONBLOCK)</span>
+<span class="ln" data-n="1381">		fl = SPLICE_F_NONBLOCK;</span>
+<span class="ln" data-n="1382">#endif</span>
+<span class="ln" data-n="1383">	opipe = get_pipe_info(fd_file(out), true);</span>
+<span class="ln" data-n="1384">	if (!opipe) {</span>
+<span class="ln" data-n="1385">		retval = rw_verify_area(WRITE, fd_file(out), &amp;out_pos, count);</span>
+<span class="ln" data-n="1386">		if (retval &lt; 0)</span>
+<span class="ln" data-n="1387">			goto fput_out;</span>
+<span class="ln" data-n="1388">		retval = do_splice_direct(fd_file(in), &amp;pos, fd_file(out), &amp;out_pos,</span>
+<span class="ln" data-n="1389">					  count, fl);</span>
+<span class="ln" data-n="1390">	} else {</span>
+<span class="ln" data-n="1391">		if (fd_file(out)-&gt;f_flags &amp; O_NONBLOCK)</span>
+<span class="ln" data-n="1392">			fl |= SPLICE_F_NONBLOCK;</span>
+<span class="ln" data-n="1393"> </span>
+<span class="ln" data-n="1394">		retval = splice_file_to_pipe(fd_file(in), opipe, &amp;pos, count, fl);</span>
+<span class="ln" data-n="1395">	}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">6</span>
+          <h3>ls · ps: getdents64 — 디렉터리의 항목을 한 덩어리로</h3>
+          <a class="read-where" href="#src=fs/readdir.c:392" title="소스 뷰어에서 열기"><code>fs/readdir.c</code> 392–422 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_getdents64"><code>__do_sys_getdents64</code></a><a href="#sym=iterate_dir"><code>iterate_dir</code></a><a href="#sym=filldir64"><code>filldir64</code></a></span>
+        </div>
+        <div class="read-text"><p><code>ls -l</code> 과 <code>ps</code> 는 디렉터리마다 <code>openat</code> → <code>getdents64</code> … → <code>close</code> 를 되풀이한다. <code>getdents64</code> 는 호출 하나로 여러 항목을 사용자 버퍼에 채운다. 구조체 <code>getdents_callback64</code> 에 콜백 <code>filldir64</code> 와 버퍼 위치를 넣어 <code>iterate_dir</code> 에 건넨다. 파일 시스템의 디렉터리 읽기 함수가 항목을 하나 찾을 때마다 <code>filldir64</code> 가 <code>d_ino</code>·<code>d_off</code>·<code>d_reclen</code>·<code>d_type</code>·이름을 차례로 쓰고 버퍼가 다 차면 그만둔다. 반환값은 채운 바이트 수이며, 0 이 되면 디렉터리의 끝이다. 각 항목의 크기·권한은 트레이스의 <code>statx</code> 로 항목마다 따로 묻는다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 392–422 · 31줄</summary>
+          <pre class="code excerpt" data-src="fs/readdir.c" data-from="392" data-to="422"><code><span class="ln" data-n="392">SYSCALL_DEFINE3(getdents64, unsigned int, fd,</span>
+<span class="ln" data-n="393">		struct linux_dirent64 __user *, dirent, unsigned int, count)</span>
+<span class="ln" data-n="394">{</span>
+<span class="ln" data-n="395">	struct fd f;</span>
+<span class="ln" data-n="396">	struct getdents_callback64 buf = {</span>
+<span class="ln" data-n="397">		.ctx.actor = filldir64,</span>
+<span class="ln" data-n="398">		.count = count,</span>
+<span class="ln" data-n="399">		.current_dir = dirent</span>
+<span class="ln" data-n="400">	};</span>
+<span class="ln" data-n="401">	int error;</span>
+<span class="ln" data-n="402"> </span>
+<span class="ln" data-n="403">	f = fdget_pos(fd);</span>
+<span class="ln" data-n="404">	if (!fd_file(f))</span>
+<span class="ln" data-n="405">		return -EBADF;</span>
+<span class="ln" data-n="406"> </span>
+<span class="ln" data-n="407">	error = iterate_dir(fd_file(f), &amp;buf.ctx);</span>
+<span class="ln" data-n="408">	if (error &gt;= 0)</span>
+<span class="ln" data-n="409">		error = buf.error;</span>
+<span class="ln" data-n="410">	if (buf.prev_reclen) {</span>
+<span class="ln" data-n="411">		struct linux_dirent64 __user * lastdirent;</span>
+<span class="ln" data-n="412">		typeof(lastdirent-&gt;d_off) d_off = buf.ctx.pos;</span>
+<span class="ln" data-n="413"> </span>
+<span class="ln" data-n="414">		lastdirent = (void __user *) buf.current_dir - buf.prev_reclen;</span>
+<span class="ln" data-n="415">		if (put_user(d_off, &amp;lastdirent-&gt;d_off))</span>
+<span class="ln" data-n="416">			error = -EFAULT;</span>
+<span class="ln" data-n="417">		else</span>
+<span class="ln" data-n="418">			error = count - buf.count;</span>
+<span class="ln" data-n="419">	}</span>
+<span class="ln" data-n="420">	fdput_pos(f);</span>
+<span class="ln" data-n="421">	return error;</span>
+<span class="ln" data-n="422">}</span></code></pre>
+        </details>
+      </article>
+    </section>
+    <section class="analysis" id="analysis-class02-02">
+      <h2>소스 분석 — 반복 서비스가 잠들고, 깨어나고, 끝나는 곳</h2>
+      <div class="analysis-intro"><p>트레이스에서 <code>./helloworld</code> 는 <code>write</code> → <code>clock_nanosleep_time64</code> 를 되풀이하다가 <code>kill</code> 로 받은 <code>SIGTERM</code> 에서 멈춘다. <code>exit_group</code> 이 없다는 점이 핵심이다. 시그널의 기본 동작이 <em>종료</em> 이면 커널이 사용자 공간으로 돌려보내지 않고 프로세스를 끝낸다. <code>sleep 5</code> 도 결국 같은 <code>clock_nanosleep_time64</code> 하나다. 아래는 잠들기(<code>clock_nanosleep</code>), 시그널 보내기(<code>kill</code>), 기다리기(<code>wait4</code>)의 세 갈래를 Linux 6.12.40 의 코드로 따라간다.</p></div>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">1</span>
+          <h3>sleep 5: __do_sys_clock_nanosleep</h3>
+          <a class="read-where" href="#src=kernel/time/posix-stubs.c:94" title="소스 뷰어에서 열기"><code>kernel/time/posix-stubs.c</code> 94–125 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_clock_nanosleep"><code>__do_sys_clock_nanosleep</code></a><a href="#sym=hrtimer_nanosleep"><code>hrtimer_nanosleep</code></a><a href="#sym=get_timespec64"><code>get_timespec64</code></a></span>
+        </div>
+        <div class="read-text"><p>glibc 의 <code>sleep(3)</code> 은 <code>CLOCK_MONOTONIC</code> 으로 <code>clock_nanosleep</code> 를 부른다(트레이스의 <code>clock_nanosleep_time64</code> 은 64비트 <code>timespec</code> 을 쓰는 32비트 변형). 커널은 쓸 수 있는 시계 세 가지만 받고, 사용자 공간의 시간값을 <code>get_timespec64</code> 로 복사해 온 뒤 <code>restart_block</code> 에 <strong>시그널에 방해받으면 어떻게 다시 시작할지</strong> 를 미리 적어 둔다. 실제 잠들기는 <code>hrtimer_nanosleep</code> 이 한다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 94–125 · 32줄</summary>
+          <pre class="code excerpt" data-src="kernel/time/posix-stubs.c" data-from="94" data-to="125"><code><span class="ln" data-n="94">SYSCALL_DEFINE4(clock_nanosleep, const clockid_t, which_clock, int, flags,</span>
+<span class="ln" data-n="95">		const struct __kernel_timespec __user *, rqtp,</span>
+<span class="ln" data-n="96">		struct __kernel_timespec __user *, rmtp)</span>
+<span class="ln" data-n="97">{</span>
+<span class="ln" data-n="98">	struct timespec64 t;</span>
+<span class="ln" data-n="99">	ktime_t texp;</span>
+<span class="ln" data-n="100"> </span>
+<span class="ln" data-n="101">	switch (which_clock) {</span>
+<span class="ln" data-n="102">	case CLOCK_REALTIME:</span>
+<span class="ln" data-n="103">	case CLOCK_MONOTONIC:</span>
+<span class="ln" data-n="104">	case CLOCK_BOOTTIME:</span>
+<span class="ln" data-n="105">		break;</span>
+<span class="ln" data-n="106">	default:</span>
+<span class="ln" data-n="107">		return -EINVAL;</span>
+<span class="ln" data-n="108">	}</span>
+<span class="ln" data-n="109"> </span>
+<span class="ln" data-n="110">	if (get_timespec64(&amp;t, rqtp))</span>
+<span class="ln" data-n="111">		return -EFAULT;</span>
+<span class="ln" data-n="112">	if (!timespec64_valid(&amp;t))</span>
+<span class="ln" data-n="113">		return -EINVAL;</span>
+<span class="ln" data-n="114">	if (flags &amp; TIMER_ABSTIME)</span>
+<span class="ln" data-n="115">		rmtp = NULL;</span>
+<span class="ln" data-n="116">	current-&gt;restart_block.fn = do_no_restart_syscall;</span>
+<span class="ln" data-n="117">	current-&gt;restart_block.nanosleep.type = rmtp ? TT_NATIVE : TT_NONE;</span>
+<span class="ln" data-n="118">	current-&gt;restart_block.nanosleep.rmtp = rmtp;</span>
+<span class="ln" data-n="119">	texp = timespec64_to_ktime(t);</span>
+<span class="ln" data-n="120">	if (flags &amp; TIMER_ABSTIME)</span>
+<span class="ln" data-n="121">		texp = timens_ktime_to_host(which_clock, texp);</span>
+<span class="ln" data-n="122">	return hrtimer_nanosleep(texp, flags &amp; TIMER_ABSTIME ?</span>
+<span class="ln" data-n="123">				 HRTIMER_MODE_ABS : HRTIMER_MODE_REL,</span>
+<span class="ln" data-n="124">				 which_clock);</span>
+<span class="ln" data-n="125">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">2</span>
+          <h3>hrtimer_nanosleep: 스택에 타이머를 만들고 schedule</h3>
+          <a class="read-where" href="#src=kernel/time/hrtimer.c:2129" title="소스 뷰어에서 열기"><code>kernel/time/hrtimer.c</code> 2129–2155 ↗</a>
+          <span class="read-syms"><a href="#sym=hrtimer_nanosleep"><code>hrtimer_nanosleep</code></a><a href="#sym=do_nanosleep"><code>do_nanosleep</code></a><a href="#sym=hrtimer_init_sleeper_on_stack"><code>hrtimer_init_sleeper_on_stack</code></a></span>
+        </div>
+        <div class="read-text"><p>잠자는 동안만 쓰는 <code>struct hrtimer_sleeper</code> 를 커널 스택에 만들고, 만료 시각에 <code>timer_slack_ns</code> 만큼의 여유를 둔다. <code>do_nanosleep</code> 이 작업을 <code>TASK_INTERRUPTIBLE</code> 로 바꾸고 <code>schedule()</code> 하면 CPU 를 내어준다. 타이머가 만료되면 콜백이 작업을 깨운다. 시그널을 받아 방해받은 상태로 돌아오면(<code>-ERESTART_RESTARTBLOCK</code>) 아직 남은 시간을 <code>restart_block</code> 에 넣어 돌아간다. 반복 서비스의 <code>sleep(2)</code> 가 <code>clock_nanosleep_time64</code> 하나로 보이는 이유다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 2129–2155 · 27줄</summary>
+          <pre class="code excerpt" data-src="kernel/time/hrtimer.c" data-from="2129" data-to="2155"><code><span class="ln" data-n="2129">long hrtimer_nanosleep(ktime_t rqtp, const enum hrtimer_mode mode,</span>
+<span class="ln" data-n="2130">		       const clockid_t clockid)</span>
+<span class="ln" data-n="2131">{</span>
+<span class="ln" data-n="2132">	struct restart_block *restart;</span>
+<span class="ln" data-n="2133">	struct hrtimer_sleeper t;</span>
+<span class="ln" data-n="2134">	int ret = 0;</span>
+<span class="ln" data-n="2135"> </span>
+<span class="ln" data-n="2136">	hrtimer_init_sleeper_on_stack(&amp;t, clockid, mode);</span>
+<span class="ln" data-n="2137">	hrtimer_set_expires_range_ns(&amp;t.timer, rqtp, current-&gt;timer_slack_ns);</span>
+<span class="ln" data-n="2138">	ret = do_nanosleep(&amp;t, mode);</span>
+<span class="ln" data-n="2139">	if (ret != -ERESTART_RESTARTBLOCK)</span>
+<span class="ln" data-n="2140">		goto out;</span>
+<span class="ln" data-n="2141"> </span>
+<span class="ln" data-n="2142">	/* Absolute timers do not update the rmtp value and restart: */</span>
+<span class="ln" data-n="2143">	if (mode == HRTIMER_MODE_ABS) {</span>
+<span class="ln" data-n="2144">		ret = -ERESTARTNOHAND;</span>
+<span class="ln" data-n="2145">		goto out;</span>
+<span class="ln" data-n="2146">	}</span>
+<span class="ln" data-n="2147"> </span>
+<span class="ln" data-n="2148">	restart = &amp;current-&gt;restart_block;</span>
+<span class="ln" data-n="2149">	restart-&gt;nanosleep.clockid = t.timer.base-&gt;clockid;</span>
+<span class="ln" data-n="2150">	restart-&gt;nanosleep.expires = hrtimer_get_expires_tv64(&amp;t.timer);</span>
+<span class="ln" data-n="2151">	set_restart_fn(restart, hrtimer_nanosleep_restart);</span>
+<span class="ln" data-n="2152">out:</span>
+<span class="ln" data-n="2153">	destroy_hrtimer_on_stack(&amp;t.timer);</span>
+<span class="ln" data-n="2154">	return ret;</span>
+<span class="ln" data-n="2155">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">3</span>
+          <h3>kill $p: __do_sys_kill → kill_something_info</h3>
+          <a class="read-where" href="#src=kernel/signal.c:3833" title="소스 뷰어에서 열기"><code>kernel/signal.c</code> 3833–3840 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_kill"><code>__do_sys_kill</code></a><a href="#sym=prepare_kill_siginfo"><code>prepare_kill_siginfo</code></a><a href="#sym=kill_something_info"><code>kill_something_info</code></a></span>
+        </div>
+        <div class="read-text"><p>셸 내장 <code>kill</code> 은 <code>kill(2)</code> 를 부른다. <code>prepare_kill_siginfo</code> 가 보내는 쪽 pid·uid 를 채운 <code>kernel_siginfo</code> 를 만들고, 번호의 부호에 따라 갈라진다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 3833–3840 · 8줄</summary>
+          <pre class="code excerpt" data-src="kernel/signal.c" data-from="3833" data-to="3840"><code><span class="ln" data-n="3833">SYSCALL_DEFINE2(kill, pid_t, pid, int, sig)</span>
+<span class="ln" data-n="3834">{</span>
+<span class="ln" data-n="3835">	struct kernel_siginfo info;</span>
+<span class="ln" data-n="3836"> </span>
+<span class="ln" data-n="3837">	prepare_kill_siginfo(sig, &amp;info, PIDTYPE_TGID);</span>
+<span class="ln" data-n="3838"> </span>
+<span class="ln" data-n="3839">	return kill_something_info(sig, &amp;info, pid);</span>
+<span class="ln" data-n="3840">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">4</span>
+          <h3>kill_something_info: pid 의 부호가 대상을 정한다</h3>
+          <a class="read-where" href="#src=kernel/signal.c:1603" title="소스 뷰어에서 열기"><code>kernel/signal.c</code> 1603–1637 ↗</a>
+          <span class="read-syms"><a href="#sym=kill_something_info"><code>kill_something_info</code></a><a href="#sym=kill_proc_info"><code>kill_proc_info</code></a><a href="#sym=__kill_pgrp_info"><code>__kill_pgrp_info</code></a><a href="#sym=group_send_sig_info"><code>group_send_sig_info</code></a></span>
+        </div>
+        <div class="read-text"><p>양수면 그 프로세스 하나(<code>kill_proc_info</code>), 음수면 그 프로세스 그룹 전체(<code>__kill_pgrp_info</code>), 0 이면 자기 그룹, <code>-1</code> 이면 자기를 뺀 모든 프로세스에 <code>group_send_sig_info</code> 를 보낸다. 트레이스의 <code>kill $p</code> 는 양수 경로다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1603–1637 · 35줄</summary>
+          <pre class="code excerpt" data-src="kernel/signal.c" data-from="1603" data-to="1637"><code><span class="ln" data-n="1603">static int kill_something_info(int sig, struct kernel_siginfo *info, pid_t pid)</span>
+<span class="ln" data-n="1604">{</span>
+<span class="ln" data-n="1605">	int ret;</span>
+<span class="ln" data-n="1606"> </span>
+<span class="ln" data-n="1607">	if (pid &gt; 0)</span>
+<span class="ln" data-n="1608">		return kill_proc_info(sig, info, pid);</span>
+<span class="ln" data-n="1609"> </span>
+<span class="ln" data-n="1610">	/* -INT_MIN is undefined.  Exclude this case to avoid a UBSAN warning */</span>
+<span class="ln" data-n="1611">	if (pid == INT_MIN)</span>
+<span class="ln" data-n="1612">		return -ESRCH;</span>
+<span class="ln" data-n="1613"> </span>
+<span class="ln" data-n="1614">	read_lock(&amp;tasklist_lock);</span>
+<span class="ln" data-n="1615">	if (pid != -1) {</span>
+<span class="ln" data-n="1616">		ret = __kill_pgrp_info(sig, info,</span>
+<span class="ln" data-n="1617">				pid ? find_vpid(-pid) : task_pgrp(current));</span>
+<span class="ln" data-n="1618">	} else {</span>
+<span class="ln" data-n="1619">		int retval = 0, count = 0;</span>
+<span class="ln" data-n="1620">		struct task_struct * p;</span>
+<span class="ln" data-n="1621"> </span>
+<span class="ln" data-n="1622">		for_each_process(p) {</span>
+<span class="ln" data-n="1623">			if (task_pid_vnr(p) &gt; 1 &amp;&amp;</span>
+<span class="ln" data-n="1624">					!same_thread_group(p, current)) {</span>
+<span class="ln" data-n="1625">				int err = group_send_sig_info(sig, info, p,</span>
+<span class="ln" data-n="1626">							      PIDTYPE_MAX);</span>
+<span class="ln" data-n="1627">				++count;</span>
+<span class="ln" data-n="1628">				if (err != -EPERM)</span>
+<span class="ln" data-n="1629">					retval = err;</span>
+<span class="ln" data-n="1630">			}</span>
+<span class="ln" data-n="1631">		}</span>
+<span class="ln" data-n="1632">		ret = count ? retval : -ESRCH;</span>
+<span class="ln" data-n="1633">	}</span>
+<span class="ln" data-n="1634">	read_unlock(&amp;tasklist_lock);</span>
+<span class="ln" data-n="1635"> </span>
+<span class="ln" data-n="1636">	return ret;</span>
+<span class="ln" data-n="1637">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">5</span>
+          <h3>send_signal_locked: 보내는 쪽과 받는 쪽의 자격을 맞춘다</h3>
+          <a class="read-where" href="#src=kernel/signal.c:1214" title="소스 뷰어에서 열기"><code>kernel/signal.c</code> 1214–1248 ↗</a>
+          <span class="read-syms"><a href="#sym=send_signal_locked"><code>send_signal_locked</code></a><a href="#sym=__send_signal_locked"><code>__send_signal_locked</code></a><a href="#sym=complete_signal"><code>complete_signal</code></a></span>
+        </div>
+        <div class="read-text"><p>이름 그대로 <code>siglock</code> 을 쥔 상태에서 불린다. pid 네임스페이스를 넘어 보내는지, 커널이 만든 시그널인지에 따라 <code>force</code> 를 정하고, 받는 쪽 네임스페이스에 맞게 <code>si_uid</code>·<code>si_pid</code> 를 고쳐 쓴다. 그 다음 <code>__send_signal_locked</code> 이 보류 집합(<code>pending-&gt;signal</code>)에 비트를 올리고, <code>complete_signal</code> 이 그룹 안에서 깨울 스레드를 골라 <code>TIF_SIGPENDING</code> 을 설정하고 잠들어 있으면 깨운다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1214–1248 · 35줄</summary>
+          <pre class="code excerpt" data-src="kernel/signal.c" data-from="1214" data-to="1248"><code><span class="ln" data-n="1214">int send_signal_locked(int sig, struct kernel_siginfo *info,</span>
+<span class="ln" data-n="1215">		       struct task_struct *t, enum pid_type type)</span>
+<span class="ln" data-n="1216">{</span>
+<span class="ln" data-n="1217">	/* Should SIGKILL or SIGSTOP be received by a pid namespace init? */</span>
+<span class="ln" data-n="1218">	bool force = false;</span>
+<span class="ln" data-n="1219"> </span>
+<span class="ln" data-n="1220">	if (info == SEND_SIG_NOINFO) {</span>
+<span class="ln" data-n="1221">		/* Force if sent from an ancestor pid namespace */</span>
+<span class="ln" data-n="1222">		force = !task_pid_nr_ns(current, task_active_pid_ns(t));</span>
+<span class="ln" data-n="1223">	} else if (info == SEND_SIG_PRIV) {</span>
+<span class="ln" data-n="1224">		/* Don't ignore kernel generated signals */</span>
+<span class="ln" data-n="1225">		force = true;</span>
+<span class="ln" data-n="1226">	} else if (has_si_pid_and_uid(info)) {</span>
+<span class="ln" data-n="1227">		/* SIGKILL and SIGSTOP is special or has ids */</span>
+<span class="ln" data-n="1228">		struct user_namespace *t_user_ns;</span>
+<span class="ln" data-n="1229"> </span>
+<span class="ln" data-n="1230">		rcu_read_lock();</span>
+<span class="ln" data-n="1231">		t_user_ns = task_cred_xxx(t, user_ns);</span>
+<span class="ln" data-n="1232">		if (current_user_ns() != t_user_ns) {</span>
+<span class="ln" data-n="1233">			kuid_t uid = make_kuid(current_user_ns(), info-&gt;si_uid);</span>
+<span class="ln" data-n="1234">			info-&gt;si_uid = from_kuid_munged(t_user_ns, uid);</span>
+<span class="ln" data-n="1235">		}</span>
+<span class="ln" data-n="1236">		rcu_read_unlock();</span>
+<span class="ln" data-n="1237"> </span>
+<span class="ln" data-n="1238">		/* A kernel generated signal? */</span>
+<span class="ln" data-n="1239">		force = (info-&gt;si_code == SI_KERNEL);</span>
+<span class="ln" data-n="1240"> </span>
+<span class="ln" data-n="1241">		/* From an ancestor pid namespace? */</span>
+<span class="ln" data-n="1242">		if (!task_pid_nr_ns(current, task_active_pid_ns(t))) {</span>
+<span class="ln" data-n="1243">			info-&gt;si_pid = 0;</span>
+<span class="ln" data-n="1244">			force = true;</span>
+<span class="ln" data-n="1245">		}</span>
+<span class="ln" data-n="1246">	}</span>
+<span class="ln" data-n="1247">	return __send_signal_locked(sig, info, t, type, force);</span>
+<span class="ln" data-n="1248">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">6</span>
+          <h3>do_wait: 자식이 끝날 때까지 인터럽트 가능하게 잔다</h3>
+          <a class="read-where" href="#src=kernel/exit.c:1681" title="소스 뷰어에서 열기"><code>kernel/exit.c</code> 1681–1704 ↗</a>
+          <span class="read-syms"><a href="#sym=do_wait"><code>do_wait</code></a><a href="#sym=__do_wait"><code>__do_wait</code></a></span>
+        </div>
+        <div class="read-text"><p><code>wait $p</code> 는 셸이 <code>wait4</code> 로 기다린다. <code>do_wait</code> 는 자신을 <code>wait_chldexit</code> 대기 큐에 등록하고 <code>TASK_INTERRUPTIBLE</code> 로 <code>__do_wait</code> 를 부른다. 끝난 자식이 없으면 <code>schedule()</code> 로 잠들고, 자식이 끝날 때 깨어나 다시 찾는다. 이 수업의 자식은 <code>SIGTERM</code> 의 기본 동작으로 끝나므로 좀비가 된 뒤 여기서 거둬진다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1681–1704 · 24줄</summary>
+          <pre class="code excerpt" data-src="kernel/exit.c" data-from="1681" data-to="1704"><code><span class="ln" data-n="1681">static long do_wait(struct wait_opts *wo)</span>
+<span class="ln" data-n="1682">{</span>
+<span class="ln" data-n="1683">	int retval;</span>
+<span class="ln" data-n="1684"> </span>
+<span class="ln" data-n="1685">	trace_sched_process_wait(wo-&gt;wo_pid);</span>
+<span class="ln" data-n="1686"> </span>
+<span class="ln" data-n="1687">	init_waitqueue_func_entry(&amp;wo-&gt;child_wait, child_wait_callback);</span>
+<span class="ln" data-n="1688">	wo-&gt;child_wait.private = current;</span>
+<span class="ln" data-n="1689">	add_wait_queue(&amp;current-&gt;signal-&gt;wait_chldexit, &amp;wo-&gt;child_wait);</span>
+<span class="ln" data-n="1690"> </span>
+<span class="ln" data-n="1691">	do {</span>
+<span class="ln" data-n="1692">		set_current_state(TASK_INTERRUPTIBLE);</span>
+<span class="ln" data-n="1693">		retval = __do_wait(wo);</span>
+<span class="ln" data-n="1694">		if (retval != -ERESTARTSYS)</span>
+<span class="ln" data-n="1695">			break;</span>
+<span class="ln" data-n="1696">		if (signal_pending(current))</span>
+<span class="ln" data-n="1697">			break;</span>
+<span class="ln" data-n="1698">		schedule();</span>
+<span class="ln" data-n="1699">	} while (1);</span>
+<span class="ln" data-n="1700"> </span>
+<span class="ln" data-n="1701">	__set_current_state(TASK_RUNNING);</span>
+<span class="ln" data-n="1702">	remove_wait_queue(&amp;current-&gt;signal-&gt;wait_chldexit, &amp;wo-&gt;child_wait);</span>
+<span class="ln" data-n="1703">	return retval;</span>
+<span class="ln" data-n="1704">}</span></code></pre>
+        </details>
+      </article>
+      <article class="read">
+        <div class="read-head">
+          <span class="read-n">7</span>
+          <h3>__do_sys_wait4</h3>
+          <a class="read-where" href="#src=kernel/exit.c:1876" title="소스 뷰어에서 열기"><code>kernel/exit.c</code> 1876–1887 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_wait4"><code>__do_sys_wait4</code></a><a href="#sym=kernel_wait4"><code>kernel_wait4</code></a></span>
+        </div>
+        <div class="read-text"><p>시스템 콜 껍데기는 얇다. <code>kernel_wait4</code> 가 종료 코드를 풀어 쓰고 반환된 pid 가 0 보다 크면(자식 하나를 거둔 경우) 요청했을 때만 <code>rusage</code> 를 사용자 공간으로 복사한다.</p></div>
+        <details class="read-excerpt" open>
+          <summary>원본 발췌 1876–1887 · 12줄</summary>
+          <pre class="code excerpt" data-src="kernel/exit.c" data-from="1876" data-to="1887"><code><span class="ln" data-n="1876">SYSCALL_DEFINE4(wait4, pid_t, upid, int __user *, stat_addr,</span>
+<span class="ln" data-n="1877">		int, options, struct rusage __user *, ru)</span>
+<span class="ln" data-n="1878">{</span>
+<span class="ln" data-n="1879">	struct rusage r;</span>
+<span class="ln" data-n="1880">	long err = kernel_wait4(upid, stat_addr, options, ru ? &amp;r : NULL);</span>
+<span class="ln" data-n="1881"> </span>
+<span class="ln" data-n="1882">	if (err &gt; 0) {</span>
+<span class="ln" data-n="1883">		if (ru &amp;&amp; copy_to_user(ru, &amp;r, sizeof(struct rusage)))</span>
+<span class="ln" data-n="1884">			return -EFAULT;</span>
+<span class="ln" data-n="1885">	}</span>
+<span class="ln" data-n="1886">	return err;</span>
+<span class="ln" data-n="1887">}</span></code></pre>
+        </details>
+      </article>
+    </section>
+    <article class="notes" id="notes-class02-01">
+      <h2 class="notes-title">첫 수업 실습: 실행하고 비교하기</h2>
+<p>2주차 첫 번째 수업은 리눅스 실험환경을 준비하고 기본 명령어를 익히는 시간입니다. 리눅스 시스템이 어떤 층으로 이루어져 있는지부터 시작해 경로와 파일 권한, 패키지 관리, 계정·네트워크 점검을 차례로 다루고, 마지막에는 Hello World 프로그램을 컴파일해 systemd 서비스로 등록하는 데까지 진행합니다.</p>
+
+<h2>1부 · Linux 기본 개념</h2>
+
+<h3>리눅스 시스템의 구성</h3>
+<p>리눅스 시스템은 역할이 다른 여러 층으로 나누어 볼 수 있습니다. 커널, 셸, 배포판이라는 말이 각각 무엇을 가리키는지 구분하는 것이 1부의 목표입니다.</p>
+<ul>
+<li><strong>하드웨어</strong>: CPU, 메모리, 디스크, 네트워크 장치가 실제 연산과 저장을 담당합니다.</li>
+<li><strong>커널</strong>: 프로세스 실행, 메모리, 파일, 장치 접근과 권한을 관리합니다.</li>
+<li><strong>셸과 프로그램</strong>: Bash가 사용자가 입력한 명령을 해석하고 <code>ls</code>나 GCC 같은 프로그램을 실행합니다.</li>
+<li><strong>배포판</strong>: Ubuntu는 Linux 커널에 도구·라이브러리·패키지 관리 체계를 묶어 제공합니다.</li>
+</ul>
+<p>따라서 "버전"도 두 가지를 구별해야 합니다. Ubuntu 22.04는 배포판의 버전이고, <code>uname -r</code>이 출력하는 것은 커널의 버전입니다.</p>
+
+<h3>리눅스 배포판의 주요 계보</h3>
+<p>배포판은 서로 파생 관계로 이어져 있습니다. 대표적인 분기만 간추리면 다음과 같습니다. 시간 순서와 모든 배포판을 담은 것은 아닙니다.</p>
+<ul>
+<li><strong>Debian 계열</strong>: Debian에서 Ubuntu가 나왔습니다. 이 수업은 Ubuntu 22.04와 그 패키지 관리 도구인 APT를 사용합니다. Kali Linux도 이 계열에 속하고, Linux Mint는 Ubuntu를 기반으로 한 것이 주력판입니다(Debian을 직접 기반으로 하는 LMDE도 별도로 있습니다).</li>
+<li><strong>Red Hat 계열</strong>: Red Hat Linux에서 커뮤니티 배포판인 Fedora와 기업용 배포판인 RHEL로 갈라졌습니다. 이것은 역사적 분기를 나타낸 것이며 현재의 개발 흐름 전체를 뜻하지는 않습니다.</li>
+<li><strong>Slackware 계열</strong>: 초기 SUSE는 Slackware의 영향을 받았고 이후 openSUSE로 이어졌습니다. 초기 기반과 역사적 발전을 나타낸 것으로, 현재 두 배포판이 같은 것은 아닙니다.</li>
+<li><strong>Arch 계열</strong>: Arch Linux에서 Manjaro가 파생되었습니다.</li>
+</ul>
+
+<h2>2부 · 시스템 프로그래밍과 파일</h2>
+
+<h3>시스템 프로그래밍의 범위</h3>
+<p>C 코드는 크게 두 종류로 생각할 수 있습니다. 하나는 변수를 계산하고 조건문·반복문을 실행하는 일반적인 C 코드로, 점수의 평균을 계산하는 프로그램이 그 예입니다. 다른 하나는 운영체제의 서비스를 사용하는 C 코드로, 파일을 열고 프로세스를 만들며 시스템 정보를 조회합니다. <code>uname()</code>으로 커널 정보를 조회하는 것이 그 예입니다. 시스템 프로그래밍은 뒤쪽 영역을 다룹니다.</p>
+<p>한 가지 주의할 점은 <code>printf()</code>가 C 라이브러리 함수라는 것입니다. 라이브러리 함수가 항상 시스템 호출과 일대일로 대응하지는 않습니다.</p>
+
+<h3>명령 사용법 확인</h3>
+<p>처음 보는 명령은 외우기보다 사용법을 찾아보는 습관이 먼저입니다. 방법은 두 가지입니다.</p>
+<pre><code>ls --help
+man ls
+# 매뉴얼 화면에서
+# /검색어 : 내용 검색
+# n : 다음 검색 결과
+# q : 매뉴얼 종료</code></pre>
+<p><code>--help</code>는 옵션과 사용 예를 간단히 보여 주는 도움말이고, <code>man</code>은 명령 설명 전체를 담은 상세 매뉴얼입니다. 다만 <code>--help</code>를 지원하는지는 명령마다 다르므로 기본 명령부터 연습합니다. 연습으로 <code>ls -l</code>의 의미를 매뉴얼에서 직접 찾아보십시오.</p>
+
+<h3>터미널에서 명령 읽기</h3>
+<p>터미널의 한 줄은 프롬프트와 명령으로 이루어집니다.</p>
+<pre><code>student@lab:~$ ls -l /etc</code></pre>
+<p>여기서 <code>student</code>는 사용자, <code>lab</code>은 호스트, <code>~</code>는 현재 위치가 홈 디렉토리임을 나타내는 예입니다. 실제로 입력하는 부분은 <code>$</code> 뒤부터이며 <code>$</code> 기호 자체는 입력하지 않습니다. 입력한 내용은 명령 <code>ls</code>, 옵션 <code>-l</code>, 인자 <code>/etc</code>로 나누어 읽습니다. 명령은 대소문자를 구분합니다.</p>
+<pre><code>pwd
+ls -la
+cd ~</code></pre>
+<p>조작할 때는 Tab으로 이름을 완성하고, ↑로 이전 명령을 불러오며, Ctrl+C로 실행 중인 명령을 중단합니다. 이 자료에 실린 출력은 별도 표시가 없으면 설명용 예시이므로 PC마다 달라질 수 있습니다.</p>
+
+<h3>디렉토리 트리와 경로</h3>
+<p>리눅스의 파일은 하나의 트리로 정리되어 있습니다. 맨 위의 <code>/</code>(루트) 아래에 <code>home/</code>, <code>etc/</code>, <code>usr/</code>, <code>var/</code>, <code>tmp/</code> 등이 있고, 예를 들어 <code>home/</code> 아래 <code>student/</code>, 그 아래 <code>week02/</code>, 그 안에 <code>hello.c</code>가 있는 식입니다.</p>
+<ul>
+<li><strong>루트 <code>/</code></strong>: 모든 경로의 출발점, 곧 파일시스템의 시작점입니다. 관리자 계정인 root와는 구별해야 합니다. <code>/root</code>는 root 사용자의 홈 디렉토리입니다.</li>
+<li><strong>절대 경로</strong>: 루트에서부터 적은 경로입니다. 예: <code>/home/student/week02/hello.c</code></li>
+<li><strong>상대 경로</strong>: 현재 위치를 기준으로 적은 경로입니다. 현재 위치가 <code>week02</code>이면 같은 파일을 <code>./hello.c</code>로 가리킬 수 있습니다. <code>..</code>은 상위 디렉토리, <code>.</code>은 현재 디렉토리입니다.</li>
+</ul>
+<pre><code>cd ~/week02
+pwd</code></pre>
+<p><code>~</code>는 셸이 현재 사용자의 홈 디렉토리로 바꾸어(확장해) 주는 표기입니다.</p>
+
+<h3>루트 디렉토리 아래의 주요 경로</h3>
+<p>루트 바로 아래의 디렉토리는 저마다 역할이 정해져 있습니다. 먼저 실행과 설정에 관련된 경로입니다.</p>
+<table>
+<thead><tr><th>경로</th><th>역할</th></tr></thead>
+<tbody>
+<tr><td><code>/bin</code> · <code>/sbin</code></td><td>기본 명령과 관리 명령. Ubuntu에서는 <code>/usr</code> 아래로 연결되어 있을 수 있습니다.</td></tr>
+<tr><td><code>/boot</code> · <code>/lib</code></td><td>부팅 파일과 커널 / 필수 라이브러리와 커널 모듈</td></tr>
+<tr><td><code>/dev</code> · <code>/etc</code></td><td>장치 파일 / 시스템 전체 설정 파일</td></tr>
+<tr><td><code>/home</code> · <code>/root</code></td><td>일반 사용자의 홈 / 관리자 root의 홈</td></tr>
+</tbody>
+</table>
+<p><code>/bin</code>, <code>/sbin</code>, <code>/lib</code>가 실제로 어디에 연결되어 있는지는 <code>ls -ld</code>로 확인합니다. 디렉토리 구성은 배포판에 따라 다를 수 있습니다.</p>
+<p>다음은 데이터와 상태에 관련된 경로입니다.</p>
+<table>
+<thead><tr><th>경로</th><th>역할</th></tr></thead>
+<tbody>
+<tr><td><code>/media</code> · <code>/mnt</code></td><td>이동식 매체의 마운트 위치 / 임시 마운트 위치</td></tr>
+<tr><td><code>/opt</code> · <code>/srv</code></td><td>추가 응용 패키지 / 서비스가 제공하는 데이터</td></tr>
+<tr><td><code>/tmp</code> · <code>/var</code></td><td>임시 파일 / 로그·스풀 등 변하는 데이터</td></tr>
+<tr><td><code>/usr</code> · <code>/proc</code></td><td>프로그램·라이브러리·공유 데이터 / 커널과 프로세스의 가상 정보</td></tr>
+</tbody>
+</table>
+<p><code>/tmp</code>가 언제 정리되는지는 정책에 따라 다릅니다. <code>/proc</code>는 디스크에 저장된 일반적인 디렉토리와는 성격이 다릅니다.</p>
+
+<h3>파일 탐색과 권한의 기초</h3>
+<pre><code>mkdir -p ~/week02
+cd ~/week02
+touch memo.txt
+ls -l memo.txt
+-rw-r--r-- 1 student student 0 ... memo.txt
+cat /etc/os-release
+less /etc/os-release</code></pre>
+<p><code>ls -l</code>이 보여 주는 줄의 맨 앞 <code>-rw-r--r--</code>가 파일 권한입니다. 첫 문자는 파일의 종류이고, 그 뒤의 <code>rwx</code> 표기는 소유자·그룹·기타 사용자 순서로 세 묶음이 이어집니다.</p>
+<p><code>sudo</code>는 허용된 사용자가 지정한 명령을 다른 사용자의 권한으로 실행하게 해 줍니다. 기본 대상은 root입니다. 그렇다고 아무 작업에나 붙이는 것은 아닙니다. 일반 파일을 작성할 때는 <code>sudo</code>를 붙이지 않는 습관을 들입니다. 파일 내용을 넘겨 보는 <code>less</code>는 <code>q</code>로 종료합니다.</p>
+
+<h2>3부 · 패키지 관리와 시스템 점검</h2>
+
+<h3>apt update와 apt upgrade</h3>
+<p>이름이 비슷하지만 두 명령은 하는 일이 다릅니다.</p>
+<ul>
+<li><code>sudo apt update</code>: 저장소에서 패키지 목록과 버전 정보를 받아옵니다. 설치된 프로그램 자체를 새 버전으로 교체하는 단계가 아닙니다.</li>
+<li><code>sudo apt upgrade</code>: 설치된 패키지 가운데 새 버전이 있는 것을 실제로 설치합니다. 필요한 새 의존성은 추가할 수 있지만 기존 패키지를 제거하지는 않습니다.</li>
+</ul>
+<p>이와 달리 <code>apt full-upgrade</code>는 필요하면 패키지를 제거하기도 합니다. 또한 이 명령들은 모두 배포판을 22.04에서 다른 버전으로 바꾸는 작업과는 구별해야 합니다.</p>
+
+<h3>Ubuntu 22.04 패키지 갱신 실습</h3>
+<pre><code>sudo apt update
+apt list --upgradable
+sudo apt upgrade
+# 변경 내용을 먼저 보고 싶다면
+apt -s upgrade
+# 재부팅 요구 파일 확인
+ls /var/run/reboot-required</code></pre>
+<p>순서는 목록을 갱신한 다음 업그레이드 대상을 확인하는 것입니다. <code>apt upgrade</code>가 확인 화면을 보여 주면 다운로드 용량과 설치 변경 내용을 읽고 진행 여부를 선택합니다. <code>-s</code>는 시뮬레이션 옵션으로, 실제 패키지는 바꾸지 않고 어떤 변경이 일어날지만 보여 주므로 미리 확인하고 판단하는 데 씁니다. 자동으로 yes를 답하는 옵션을 기본 명령에 넣지 않은 것도 변경 내역을 읽고 결정하기 위해서입니다.</p>
+<p>완료 후 재부팅 안내가 있으면 작업을 저장한 뒤 실습 담당자의 지시에 따릅니다. <code>/var/run/reboot-required</code> 파일은 없을 수도 있습니다. 이 실습은 실제 Ubuntu에서 <code>sudo</code>로 진행합니다.</p>
+
+<h3>APT 메시지와 대처</h3>
+<ul>
+<li><strong>비밀번호가 보이지 않음</strong>: <code>sudo</code>의 비밀번호를 입력하는 동안 문자가 화면에 표시되지 않는 것은 정상입니다. 입력한 뒤 Enter를 누릅니다.</li>
+<li><strong>Could not get lock</strong>: 다른 업데이트 작업이 진행 중인지 확인하고 기다립니다. 잠금 파일을 지우지 않습니다.</li>
+<li><strong>이름 해석 실패 · 저장소 오류</strong>: 네트워크와 DNS, 저장소 주소를 확인합니다. 오류가 해결된 뒤 <code>update</code>를 다시 실행합니다.</li>
+<li><strong>업그레이드 보류</strong>: 의존성, 보류 설정, 단계적 배포 등이 원인일 수 있습니다. 제거 명령으로 강제로 해결하려 하지 않습니다.</li>
+</ul>
+
+<h3>내 계정과 현재 권한 확인</h3>
+<pre><code>whoami
+id
+# 출력 예시
+student
+uid=1000(student) gid=1000(student) ...
+sudo whoami
+# sudo가 허용되어 있으면 root 출력</code></pre>
+<p><code>whoami</code>는 현재 유효 사용자 ID에 대응하는 사용자 이름을 출력하고, <code>id</code>는 사용자·그룹 ID와 소속 그룹을 보여 줍니다. <code>sudo whoami</code>는 실습 대상 계정에서 권한 계층을 확인하는 방법으로, <code>sudo</code>가 허용되어 있으면 <code>root</code>가 출력됩니다. 예상하지 않은 권한이 보이면 어떤 경로로 로그인했는지와 <code>sudo</code>를 사용했는지부터 확인합니다.</p>
+
+<h3>누가 로그인했는지 확인</h3>
+<pre><code>who
+w
+last -n 10
+# 출력 예시: 로그인 기록 일부
+student pts/0 192.0.2.15 Mon ...</code></pre>
+<p><code>who</code>와 <code>w</code>는 현재 로그인 세션을 보여 주며, <code>w</code>는 각 세션이 수행 중인 작업도 함께 보여 줍니다. <code>last</code>는 최근의 로그인·로그아웃·재부팅 기록을 보여 줍니다. 기록을 볼 때는 본인이 접속하지 않은 시각·계정·출발지가 있는지 확인하고, 원격 세션과 콘솔을 구별합니다.</p>
+<p>기록이 비어 있거나 오래된 기록이 없을 수도 있습니다. 기록이 없다는 것이 안전하다는 증거는 아닙니다.</p>
+
+<h3>ip a 출력 읽기</h3>
+<pre><code>ip a
+ip -br a
+ip route
+# ip a 출력 일부의 예시
+2: enp0s3: &lt;BROADCAST,MULTICAST,UP&gt; ...
+inet 10.0.2.15/24 ...
+inet6 fe80::1234/64 ...</code></pre>
+<ul>
+<li><strong>인터페이스</strong>: <code>lo</code>는 루프백입니다. <code>enp0s3</code> 같은 장치 이름은 환경마다 다릅니다.</li>
+<li><strong>주소</strong>: <code>inet</code>은 IPv4, <code>inet6</code>는 IPv6 주소입니다. <code>/24</code>는 네트워크 접두사 길이입니다.</li>
+<li><strong>해석</strong>: VPN, 가상머신, 컨테이너도 인터페이스를 만듭니다. <code>ip route</code>로 기본 경로를 함께 확인합니다.</li>
+</ul>
+<p><code>ip a</code>가 보여 주는 것은 내 인터페이스의 주소입니다. 나와 접속한 상대방의 목록은 다음에 나오는 <code>ss</code>로 확인합니다.</p>
+
+<h3>열린 포트와 통신 상태 확인</h3>
+<pre><code>sudo ss -lntup
+sudo ss -ntp state established
+# 리스닝 주소 예시
+127.0.0.1:631
+0.0.0.0:22</code></pre>
+<p>옵션의 의미는 <code>l</code>이 수신 대기, <code>n</code>이 숫자 주소, <code>t</code>/<code>u</code>가 TCP/UDP, <code>p</code>가 프로세스 표시입니다. 주소를 읽을 때 <code>127.0.0.1</code>은 로컬 전용이고, <code>0.0.0.0</code>은 모든 IPv4 로컬 주소에 바인딩했다는 뜻입니다. 목록을 볼 때는 자신이 설치한 서비스인지, PID와 프로그램이 예상과 맞는지 확인합니다.</p>
+<p>열린 포트가 있다는 사실만으로 침해라고 단정하지 않습니다. 외부에서 실제로 접근할 수 있는지는 방화벽이나 NAT 등에도 좌우됩니다.</p>
+
+<h3>프로세스와 인증 로그</h3>
+<pre><code>ps -ef
+systemctl --type=service --state=running
+# SSH 서버가 설치된 경우
+sudo journalctl -u ssh --since today
+# auth.log가 존재하는 경우
+sudo tail -n 50 /var/log/auth.log</code></pre>
+<p>프로세스 목록에서는 소유자, PID, 부모 PID, 명령을 관찰합니다. 이름만으로 정상 여부를 판단하지 않습니다. 로그에서는 실패한 인증뿐 아니라 예상하지 않은 성공 로그인도 확인합니다. SSH 서비스가 없거나 로그 설정에 따라 해당 기록이 없을 수도 있습니다. <code>systemctl</code>과 SSH 로그 실습은 실제 Ubuntu PC에서 진행합니다.</p>
+
+<h3>침해 의심 신호의 판단</h3>
+<p>지금까지의 명령으로 본 결과를 어떻게 해석할지가 중요합니다.</p>
+<ul>
+<li><strong>설명 가능한 변화</strong>: VPN을 설치한 뒤 <code>tun0</code>이 생겼거나, 직접 설치한 SSH가 22번 포트를 열고 있는 경우처럼 맥락을 확인하면 설명되는 변화가 있습니다.</li>
+<li><strong>추가 확인이 필요한 변화</strong>: 기억에 없는 로그인과 알 수 없는 프로세스·외부 연결이 함께 나타나는 경우입니다.</li>
+<li><strong>증거 보존과 보고</strong>: 명령 결과, 시각, 호스트를 기록하고 교수자 또는 시스템 관리자에게 알립니다.</li>
+<li><strong>판단의 한계</strong>: 이런 간단한 명령은 초기 점검용입니다. 로그나 명령 자체가 변조된 침해는 놓칠 수 있습니다. 공식적인 사고 판정이나 포렌식 절차를 대신하는 것이 아니며, 감염 확산이 의심되면 관리자의 지시에 따라 네트워크 격리와 증거 보존을 진행합니다.</li>
+</ul>
+<p>결국 평소의 계정·서비스·네트워크 구성을 알고 있어야 새로 생긴 변화의 의미를 판단할 수 있습니다.</p>
+
+<h2>4부 · Hello World 작성과 실행</h2>
+
+<h3>Hello World 작성</h3>
+<p>작업은 <code>labs/class02-01/service</code> 폴더에서 시작하며, <a href="#ex=service_helloworld">helloworld.c</a>에 다음 코드를 작성합니다. 편집과 컴파일은 일반 사용자로 합니다.</p>
+<pre><code>#include &lt;stdio.h&gt;
+
+int main(void)
+{
+    // 문자열과 줄바꿈 출력
+    printf("Hello, world!\n");
+    return 0; // 정상 종료
+}</code></pre>
+<p><code>return 0</code>은 프로그램이 정상 종료했음을 뜻하는 종료값입니다.</p>
+
+<h3>개발 도구 설치와 경로 확인</h3>
+<pre><code>sudo apt update
+sudo apt install build-essential \
+    vim manpages-dev
+command -v gcc
+command -v make
+gcc --version
+make --version</code></pre>
+<p>Ubuntu에서 이 패키지들을 설치하면 GCC와 make, 편집기와 매뉴얼이 준비됩니다. <code>command -v</code>는 셸이 그 명령을 어느 경로에서 찾는지 보여 주므로 설치 여부를 확인할 수 있고, <code>--version</code>으로 설치된 GCC와 make의 버전을 기록해 둡니다. 기존 수업용 Docker에는 도구가 이미 설치되어 있으므로 경로와 버전만 확인하면 됩니다.</p>
+
+<h3>컴파일과 직접 실행</h3>
+<pre><code>gcc -std=c17 -Wall -Wextra -g \
+    helloworld.c -o helloworld
+./helloworld
+echo $?
+file helloworld
+ls -l helloworld</code></pre>
+<p>GCC가 C 소스로부터 실행 파일 <code>helloworld</code>를 만듭니다. 실행하면 <code>Hello, world!</code>가 한 번 출력되어야 합니다. 이어서 <code>echo $?</code>로 종료값이 0인지, <code>ls -l</code>로 실행 권한이 있는지 확인합니다. 소스를 수정한 뒤에는 다시 컴파일해야 출력이 바뀐다는 점을 기억해 두십시오. 실행되는 것은 소스가 아니라 컴파일된 실행 파일이기 때문입니다.</p>
+
+<h2>5부 · Hello World 서비스 등록</h2>
+
+<h3>서비스 실습 환경</h3>
+<p>서비스란 systemd라는 서비스 관리자가 프로그램의 실행과 상태를 관리해 주는 형태를 말합니다. 그래서 서비스 등록은 PID 1이 systemd인 환경에서만 진행합니다.</p>
+<pre><code>ps -p 1 -o comm=
+# 예상 결과
+systemd
+# 현재 계정 확인
+whoami
+id</code></pre>
+<p>실행 환경으로는 실제 Ubuntu PC 또는 Ubuntu VM을 사용합니다. 기존 수업용 Docker 이미지에서는 편집과 컴파일, 직접 실행까지만 가능합니다.</p>
+
+<h3>Hello World 서비스 설정</h3>
+<p>서비스의 내용은 unit 파일에 적습니다. 제공된 <code>helloworld.service</code>를 그대로 사용합니다.</p>
+<pre><code>[Unit]
+Description=Week02 Hello World
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/helloworld
+DynamicUser=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+<ul>
+<li><code>Type=oneshot</code>: 한 번 실행하고 끝나는 작업에 사용하는 유형입니다. Hello World는 한 줄을 출력하고 종료하므로 여기에 해당합니다.</li>
+<li><code>ExecStart</code>: 설치할 실행 파일의 절대 경로를 적습니다.</li>
+<li><code>DynamicUser=yes</code>: 임시 비특권 계정에서 프로그램을 실행합니다.</li>
+<li><code>StandardOutput</code>/<code>StandardError=journal</code>: 프로그램의 출력을 journal에 기록합니다.</li>
+</ul>
+
+<h3>실행 파일과 서비스 설치</h3>
+<pre><code>sudo install -m 0755 helloworld \
+    /usr/local/bin/helloworld
+sudo install -m 0644 \
+    helloworld.service \
+    /etc/systemd/system/helloworld.service
+sudo systemctl daemon-reload</code></pre>
+<p>실행 파일은 <code>/usr/local/bin</code>에, 서비스 설정은 <code>/etc/systemd/system</code>에 설치합니다. 파일을 설치한 것만으로는 systemd가 새 설정을 알지 못하므로 <code>daemon-reload</code>로 unit 설정을 다시 읽게 합니다. 이 실습은 같은 이름의 기존 서비스가 없는 수업용 Ubuntu에서 진행합니다.</p>
+
+<h3>서비스 실행과 로그 확인</h3>
+<pre><code>u=helloworld.service
+sudo systemctl start "$u"
+systemctl status "$u" --no-pager
+sudo journalctl -u "$u" \
+    -n 20 --no-pager</code></pre>
+<p><code>start</code>가 지금 Hello World를 실행합니다. 서비스로 실행한 프로그램의 출력은 터미널이 아니라 journal에 기록되므로 <code>journalctl</code>로 확인합니다. 로그에서 <code>Hello, world!</code>와 정상 종료 기록이 보이면 성공입니다. <code>u</code>는 셸 변수이므로 이후 명령도 같은 터미널에서 실행해야 값이 유지됩니다.</p>
+
+<h3>oneshot의 정상 종료 상태</h3>
+<pre><code>Type=oneshot
+# RemainAfterExit 설정 없음
+# 작업 성공 후 상태
+inactive (dead)
+# 프로그램 종료 결과 예시
+status=0/SUCCESS</code></pre>
+<p>서비스가 성공했는데도 상태가 <code>inactive (dead)</code>로 나오는 것이 처음에는 실패처럼 보일 수 있습니다. 그러나 이 프로그램은 출력한 뒤 더 실행할 작업이 없어 종료하며, 이 설정에는 <code>RemainAfterExit</code>이 없으므로 작업이 성공한 뒤의 상태가 <code>inactive</code>인 것이 정상입니다. 따라서 <code>inactive</code>라는 표시만으로 실행 실패를 판단하지 않고, 프로그램 종료 결과(<code>status=0/SUCCESS</code>)와 journal 로그를 함께 봅니다. 참고로 inactive 상태에서는 <code>systemctl status</code> 명령 자체의 종료값이 0이 아닐 수 있습니다.</p>
+
+<h3>지금 시작과 부팅 시 실행</h3>
+<pre><code>u=helloworld.service
+sudo systemctl enable "$u"
+systemctl is-enabled "$u"
+sudo systemctl start "$u"
+sudo journalctl -u "$u" \
+    -n 20 --no-pager</code></pre>
+<p>세 명령의 역할을 구분해야 합니다. <code>start</code>는 서비스를 지금 실행하고, <code>enable</code>은 부팅할 때 실행하도록 등록하며, <code>daemon-reload</code>는 변경된 서비스 설정을 다시 읽습니다. <code>enable</code>만 실행하면 현재 시점에 서비스가 시작되지는 않습니다.</p>
+
+<h3>확인 문제</h3>
+<p>이 수업은 Hello World 서비스 등록까지 마무리합니다. 제출할 기록은 GCC 컴파일 명령, 직접 실행 결과와 종료값, <code>systemctl status</code> 결과, journal의 Hello World 출력입니다. 다음 두 질문에 스스로 답할 수 있는지 확인해 보십시오.</p>
+<ul>
+<li>성공한 서비스가 <code>inactive</code>인 이유는 무엇입니까?</li>
+<li><code>start</code>와 <code>enable</code>은 각각 언제 사용합니까?</li>
+</ul>
+<p>다음 수업에서는 반복 실행과 Makefile을 추가하고 서비스 상태와 로그를 확인합니다.</p>
+    </article>
+    <article class="notes" id="notes-class02-02">
+      <h2 class="notes-title">while 반복 서비스와 Makefile</h2>
+<p>이번 수업은 1차시에 만든 Hello World를 <code>while</code> 반복문으로 계속 실행되는 프로그램으로 바꾸고, Makefile로 빌드한 뒤 systemd 서비스로 등록해 로그를 확인하는 흐름으로 진행합니다. 순서는 while 반복 서비스, Makefile 빌드, 서비스 실행과 로그, 코드 수정과 실습 정리, GDB 기본 디버깅입니다.</p>
+
+<h2>1부. while 반복 서비스</h2>
+
+<h3>한 번 실행과 반복 실행</h3>
+<p>1차시의 프로그램은 문자열을 한 번 출력하고 곧바로 종료했습니다. 그래서 서비스로 등록할 때 <code>Type=oneshot</code>을 썼고, 실행을 마친 뒤의 상태는 <code>inactive (dead)</code>였습니다. 이번에는 같은 코드에 <code>while</code>문을 추가해 프로그램이 끝나지 않고 계속 실행되도록 만듭니다. 계속 실행하는 프로그램은 <code>Type=simple</code>로 등록하며, 정상 상태는 <code>active (running)</code>입니다. 즉 이번 수업에서 바뀌는 것은 세 가지입니다. 코드에 반복문이 들어가고, 서비스 설정의 유형이 바뀌고, 상태를 볼 때 "실행을 마쳤는가"가 아니라 "계속 실행 중인가"를 확인합니다. 서비스 이름과 설치 경로는 1차시와 동일합니다.</p>
+
+<h3>1단계: 한 번 출력하는 코드에서 출발</h3>
+<p>출발점은 1차시의 <code>helloworld.c</code>입니다.</p>
+<pre><code>#include &lt;stdio.h&gt;
+int main(void)
+{
+    // 한 번 출력한 뒤 종료
+    printf("Hello, world!\n");
+    return 0;
+}</code></pre>
+<p>프로그램은 <code>main</code> 안의 명령을 위에서 아래로 차례로 실행합니다. 이 코드가 몇 번 출력하고 언제 종료하는지를 먼저 말해 본 뒤, 완성 코드를 보기 전에 기존 코드에서 어느 부분을 바꿔야 할지 찾아봅니다.</p>
+
+<h3>2단계: while 조건과 반복 범위</h3>
+<pre><code>while (1) {
+    // 중괄호 안의 작업을 반복
+}
+// 조건이 참이면 본문 실행
+// 본문 끝에서 조건을 다시 확인</code></pre>
+<p><code>while</code>은 조건이 참이면 본문을 실행하고, 본문 끝에 도달하면 조건을 다시 확인합니다. C에서는 0이 거짓이고 0이 아닌 값은 모두 참입니다. 따라서 <code>while (1)</code>은 조건이 항상 참이어서 반복을 계속합니다. 반복할 명령은 중괄호 안에 넣어야 하며, 중괄호가 곧 반복 범위입니다. 위의 빈 반복문은 구조를 읽기 위한 것이므로 실행하지는 않습니다.</p>
+
+<h3>3단계: 출력과 대기를 반복</h3>
+<pre><code>while (1) {
+    printf("Hello, world!\n");
+    fflush(stdout);
+    sleep(2);
+}</code></pre>
+<p>본문은 세 줄입니다. 문자열을 출력하고, 그 내용을 전달한 다음, 2초간 대기합니다. <code>sleep</code>도 반복문 안에 있어야 매 반복마다 대기합니다. <code>sleep</code>을 생략하거나 반복문 밖에 두면 어떻게 되는지 스스로 설명해 보십시오. <code>printf</code>와 <code>fflush</code>는 <code>stdio.h</code>, <code>sleep</code>은 <code>unistd.h</code>가 필요합니다.</p>
+
+<h3>반복 실행 예제 전체 코드</h3>
+<p>완성된 <a href="#ex=helloworld">helloworld</a>의 소스는 다음과 같으며, 파일 이름은 그대로 <code>helloworld.c</code>입니다.</p>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+int main(void)
+{
+    while (1) {                 // 계속 반복
+        printf("Hello, world!\n");
+        fflush(stdout);         // 바로 출력
+        sleep(2);               // 2초 대기
+    }
+}</code></pre>
+<p><code>while (1)</code>의 조건이 항상 참이므로 계속 반복하고, <code>sleep(2)</code>가 반복 사이에 2초간 대기합니다. 프로그램이 스스로 끝나지 않으므로, 직접 실행한 프로그램은 <code>Ctrl+C</code>로 끝냅니다.</p>
+
+<h3>작업 폴더와 소스 확인</h3>
+<pre><code>pwd
+ls -l
+cat helloworld.c
+# 수정이 필요할 때
+vim helloworld.c</code></pre>
+<p>작업은 <code>Codes/class02-02</code> 폴더에서 합니다. <code>pwd</code>로 현재 위치를 확인하고, <code>ls -l</code>로 <code>helloworld.c</code>와 <code>Makefile</code>이 있는지 봅니다. 현재 폴더가 다르면 같은 명령을 입력해도 다른 파일을 대상으로 실행되므로, 위치 확인이 먼저입니다. 수정이 필요하면 Vim에서 <code>i</code>로 입력 모드에 들어가 고치고, <code>Esc</code>를 누른 뒤 <code>:wq</code>로 저장하고 종료합니다.</p>
+
+<h3>직접 컴파일과 실행</h3>
+<pre><code>gcc -std=c17 -Wall -Wextra -g \
+    helloworld.c -o helloworld
+./helloworld
+# 2초마다 출력 확인
+# Ctrl+C로 실행 종료</code></pre>
+<p>컴파일하면 실행 파일 <code>helloworld</code>가 만들어집니다. 실행하면 같은 문자열을 2초마다 출력하고, <code>Ctrl+C</code>를 누르면 별도 종료 메시지 없이 실행이 끝납니다. Docker 환경에서도 여기부터 Makefile 실습까지는 진행할 수 있습니다.</p>
+<p>서비스로 등록하기 전에 이렇게 직접 실행해서 출력과 대기를 먼저 확인합니다. 관찰할 항목은 네 가지입니다.</p>
+<ul>
+<li>첫 출력이 나오는 시점: 첫 출력은 <code>sleep</code>보다 먼저 실행되므로 시작하자마자 나옵니다.</li>
+<li>다음 출력까지의 간격: 대기는 2초지만 실제 출력 간격은 조금 더 길 수 있습니다.</li>
+<li>프로그램이 스스로 끝나는지 여부.</li>
+<li><code>Ctrl+C</code> 이후 셸 프롬프트가 돌아오는지: 직접 실행한 프로그램은 <code>Ctrl+C</code>로 끝냅니다.</li>
+</ul>
+
+<h3>출력과 대기: 세 함수의 역할</h3>
+<pre><code>while (1) {
+    printf("Hello, world!\n");
+    fflush(stdout);   // 출력 내용 전달
+    sleep(2);         // 2초 대기
+}</code></pre>
+<p><code>printf</code>는 문자열과 줄바꿈을 출력합니다. <code>fflush</code>는 출력 내용을 바로 전달해, 서비스로 실행했을 때 로그에서도 곧바로 확인할 수 있게 합니다. <code>sleep</code>은 프로그램이 대기 없이 반복하면서 CPU를 계속 쓰는 것을 막습니다. 출력 간격을 5초로 바꾸려면 어느 줄을 수정해야 하는지 생각해 보십시오(4부에서 실제로 바꿉니다).</p>
+
+<h3>무한 루프를 백그라운드에서 실행</h3>
+<pre><code>./helloworld &gt; loop.log 2&gt;&amp;1 &amp;
+loop_pid=$!
+printf "PID=%s\n" "$loop_pid"
+ps -o pid,ppid,user,stat,args -p "$loop_pid"
+tail -n 5 loop.log</code></pre>
+<p>명령 끝의 <code>&amp;</code>는 프로그램을 백그라운드로 실행하고, <code>$!</code>는 방금 실행한 작업의 PID입니다. 이 값을 <code>loop_pid</code> 변수에 담아 두면 이후 명령에서 같은 프로세스를 정확히 가리킬 수 있습니다. <code>&gt; loop.log 2&gt;&amp;1</code>은 표준 출력과 표준 오류를 모두 <code>loop.log</code>에 기록합니다. <code>ps</code> 출력에서는 그 PID가 정말 내가 실행한 <code>helloworld</code>인지 확인하고, <code>tail</code>로 로그 파일의 마지막 다섯 줄을 봅니다. 이 실습은 일반 사용자로 <code>class02-02</code> 폴더에서 실행하며, 변수를 계속 쓰기 위해 이후에도 같은 Bash를 사용합니다.</p>
+
+<h3>kill로 반복 실행 종료</h3>
+<pre><code>kill "$loop_pid"
+wait "$loop_pid"
+ps -p "$loop_pid"
+# 종료되었다면 해당 PID 행이 없음</code></pre>
+<p><code>kill</code>은 기본적으로 종료 요청(SIGTERM)을 보냅니다. 현재 예제에는 별도의 신호 처리 코드가 없으므로 이 요청을 받으면 그대로 종료됩니다. <code>wait</code>로 종료를 기다리고, <code>ps</code>에서 해당 PID 행이 사라졌는지 확인합니다. 이때 <code>wait</code>와 마지막 <code>ps</code>의 종료값은 0이 아닐 수 있습니다. 이번 수업에서는 신호 처리 함수를 작성하지 않습니다.</p>
+
+<h3>다른 터미널에서 실행한 프로그램 종료</h3>
+<pre><code>ps -u "$USER" -o pid,ppid,stat,args
+# 본인이 실행한 helloworld의 PID 확인
+# 예: PID가 12345인 경우에만
+kill 12345
+ps -p 12345</code></pre>
+<p>다른 터미널에는 <code>loop_pid</code> 변수가 전달되지 않습니다. 그래서 그 터미널에서는 프로세스 목록에서 명령과 소유자를 확인한 뒤 실제 PID를 직접 써야 합니다. <code>12345</code>는 예시일 뿐입니다. <code>No such process</code>라는 오류는 프로세스가 이미 종료되었거나 PID가 틀린 경우일 수 있습니다. 다른 사람이 실행한 프로세스나 systemd가 관리하는 프로세스는 이 방법으로 종료하지 않습니다.</p>
+
+<h3>kill과 강제 종료의 구분</h3>
+<pre><code>kill PID
+# 먼저 일반 종료 요청
+kill -KILL PID
+# 같은 의미: kill -9 PID
+# 응답하지 않는 프로세스에만 사용</code></pre>
+<p>순서가 중요합니다. 먼저 일반 <code>kill</code>로 종료를 요청하고 상태를 확인합니다. <code>SIGKILL</code>은 프로그램이 종료 전에 정리 작업을 수행할 수 없게 하므로, 응답하지 않는 프로세스에만 사용합니다. 현재 <code>while</code> 예제는 일반 <code>kill</code>로 종료되므로 강제 종료는 명령의 의미만 알아 둡니다. 그리고 서비스로 등록한 프로그램은 <code>kill</code>이 아니라 <code>systemctl stop helloworld.service</code>로 중지합니다.</p>
+
+<h2>2부. Makefile 빌드</h2>
+<p>이 부에서는 GCC 옵션의 의미를 정리하고, Makefile을 작성해 재빌드 조건을 확인합니다.</p>
+
+<h3>GCC 옵션과 출력 파일</h3>
+<pre><code>gcc -std=c17 -Wall -Wextra -g \
+    helloworld.c -o helloworld
+./helloworld</code></pre>
+<p><code>-std=c17</code>은 C17 문법 기준으로 컴파일하라는 뜻이고, <code>-Wall -Wextra</code>는 여러 종류의 경고를 표시합니다. <code>-g</code>는 디버깅 정보를 넣고, <code>-o</code>는 출력 파일 이름을 정합니다. <code>helloworld.c</code>는 소스이고 <code>helloworld</code>는 그것을 컴파일한 실행 파일이라는 점을 구분합니다.</p>
+
+<h3>표준과 경고 옵션</h3>
+<pre><code>-std=c17
+# C17 문법 기준
+-Wall -Wextra
+# 여러 경고 그룹 활성화
+-Wpedantic
+# 선택한 표준 관련 진단 추가</code></pre>
+<p><code>-std</code>로 사용할 C 언어 표준을 지정합니다. <code>-Wall</code>은 이름과 달리 "모든 경고"라는 뜻이 아니며, <code>-Wextra</code>로 더 보강합니다. <code>-Wpedantic</code>은 선택한 표준과 관련된 진단을 추가합니다. 이 수업에서는 <code>-std=c17 -Wall -Wextra</code>를 기본으로 사용합니다. 다만 경고 없이 빌드되었다고 해서 프로그램의 모든 오류가 사라진 것은 아닙니다.</p>
+
+<h3>경고와 오류 비교</h3>
+<pre><code>// 별도 파일 warning.c
+int main(void)
+{
+    int unused = 1;
+    return 0;
+}</code></pre>
+<pre><code>gcc -Wall warning.c -o warning
+gcc -Wall -Werror warning.c -o warning</code></pre>
+<p>첫 번째 명령에서는 사용하지 않는 지역 변수에 대한 경고를 확인합니다. 두 번째 명령의 <code>-Werror</code>는 경고를 오류로 취급하여 빌드를 실패하게 합니다. 빌드가 실패한 뒤에도 이전에 만든 실행 파일이 남아 있을 수 있으므로, 파일이 있다는 것만으로 이번 빌드가 성공했다고 판단하면 안 됩니다. 이 비교는 실습 소스와 별도의 파일에서 하며, <code>-Werror</code>는 이번 비교에만 사용합니다.</p>
+
+<h3>디버깅과 최적화 옵션</h3>
+<pre><code>-g
+# 디버거용 정보 포함
+-O0 : 최적화 끔
+-Og : 디버깅을 고려한 최적화
+-O2 : 실행 성능을 위한 최적화
+# 개발용 조합 예시
+-g -Og</code></pre>
+<p><code>-g</code>는 실행 파일에 디버깅 정보를 넣는 옵션이지, 디버거를 실행하는 옵션이 아닙니다. 최적화 옵션을 주면 컴파일러가 실행 코드를 바꾸며, 그 결과와 효과는 프로그램마다 다릅니다. 이번 예제는 실행 시간의 대부분이 <code>sleep</code> 대기이므로 최적화 수준에 따른 속도를 비교하는 용도로는 적절하지 않습니다. 디버거 사용법은 5부에서 다루고, 여기서는 각 옵션의 목적을 구분하는 데 집중합니다.</p>
+
+<h3>컴파일 단계 선택</h3>
+<pre><code>gcc -E helloworld.c -o helloworld.i
+# 전처리 결과
+gcc -S helloworld.c -o helloworld.s
+# 어셈블리 코드
+gcc -c helloworld.c -o helloworld.o
+# 오브젝트 파일
+gcc helloworld.o -o helloworld
+# 링크하여 실행 파일 생성</code></pre>
+<p><code>-E</code>는 전처리 결과까지만 생성하고, <code>-S</code>는 어셈블리 코드에서, <code>-c</code>는 오브젝트 파일 생성에서 멈춥니다. <code>-o</code>는 어느 단계에서든 그 단계의 출력 파일 이름을 정합니다. 마지막 명령은 오브젝트 파일을 링크하여 실행 파일을 만듭니다. 위 명령들은 각각 별도의 예시이며, <code>.o</code> 파일은 직접 실행하는 프로그램이 아닙니다.</p>
+
+<h3>Makefile에 옵션 반영</h3>
+<pre><code>make clean
+make CFLAGS="-std=c17 -Wall -Wextra -g -Og"
+# 기본 옵션으로 복귀
+make clean
+make</code></pre>
+<p><code>make</code> 명령행에 <code>CFLAGS=...</code>를 적으면 이번 빌드에서 사용할 컴파일 옵션을 지정할 수 있습니다. 그런데 이 수업의 Makefile은 옵션이 바뀐 것만으로는 재빌드가 필요하다고 판단하지 않습니다. 그래서 먼저 <code>make clean</code>으로 기존 파일을 지워, 새 옵션으로 빌드하게 만듭니다. 기본 옵션으로 돌아갈 때도 같은 이유로 다시 <code>make clean</code> 후 <code>make</code>를 실행합니다. 기본 옵션 자체를 계속 바꿔 쓰려면 Makefile 안의 <code>CFLAGS</code>를 수정합니다.</p>
+
+<h3>직접 작성하는 최소 Makefile</h3>
+<pre><code>helloworld: helloworld.c
+	gcc -std=c17 -Wall -Wextra -g \
+	helloworld.c -o helloworld
+# 명령 앞에는 탭 사용</code></pre>
+<p>Makefile의 규칙은 세 부분으로 읽습니다. 콜론 왼쪽은 <strong>타깃</strong>, 즉 만들 파일 <code>helloworld</code>입니다. 콜론 오른쪽은 <strong>의존 파일</strong>로, 재빌드가 필요한지 판단하는 데 사용할 소스입니다. 그 아래 줄은 <strong>실행 명령</strong>으로, 필요할 때 이 <code>gcc</code> 명령이 실행됩니다. 명령 앞에는 반드시 탭을 사용합니다. 이 최소 구조를 이해한 뒤, 제공된 Makefile의 변수와 작업 타깃을 읽습니다.</p>
+
+<h3>Makefile의 기본 구조와 변수</h3>
+<pre><code># 컴파일러와 빌드 옵션
+CC = gcc
+CFLAGS = -std=c17 -Wall -Wextra -g
+TARGET = helloworld
+.PHONY: all run clean
+all: $(TARGET)
+$(TARGET): helloworld.c
+	$(CC) $(CFLAGS) $&lt; -o $@</code></pre>
+<p>타깃은 만들 실행 파일일 수도 있고 수행할 작업일 수도 있습니다. <code>$(TARGET): helloworld.c</code>는 <code>helloworld.c</code>가 바뀌면 다시 빌드한다는 뜻이며, 그 아래 명령 줄의 들여쓰기는 탭입니다. 위 코드는 빌드 부분만 발췌한 것이고, 실습에서는 제공된 Makefile을 그대로 사용합니다.</p>
+<p>변수는 반복되는 내용을 한곳에 모으기 위한 것입니다. <code>$(이름)</code>으로 변수에 지정한 값을 사용합니다. <code>$&lt;</code>와 <code>$@</code>는 자동 변수로, <code>$&lt;</code>는 첫 번째 의존 파일이고 <code>$@</code>는 현재 타깃입니다. 따라서 위 명령 줄은 최소 Makefile의 <code>gcc</code> 명령과 같은 내용이 됩니다. 공통 컴파일 옵션을 바꾸고 싶을 때는 <code>CFLAGS</code> 한 곳만 수정하면 됩니다. 제공 파일에는 추가 빌드 옵션 변수도 있지만, 먼저 이 핵심 구조를 읽습니다.</p>
+
+<h3>all, run, clean과 .PHONY</h3>
+<pre><code>.PHONY: all run clean
+all: helloworld
+run: helloworld
+	./helloworld
+clean:
+	rm -f helloworld</code></pre>
+<p>이 예제에서 <code>make</code>만 입력하면 <code>all</code>이 선택됩니다. <code>all</code>과 <code>run</code>은 둘 다 <code>helloworld</code>를 필요로 하므로, <code>make run</code>은 필요하면 먼저 빌드한 뒤 실행합니다. <code>make clean</code>은 로컬 실행 파일을 지웁니다. <code>.PHONY</code>는 <code>all</code>, <code>run</code>, <code>clean</code>이 파일이 아닌 작업 이름임을 표시하며, 같은 이름의 파일이 있어도 작업을 수행하도록 합니다.</p>
+<p>제공 Makefile에서는 같은 타깃이 변수로 적혀 있습니다.</p>
+<pre><code># 빌드 후 실행
+run: $(TARGET)
+	./$(TARGET)
+# 로컬 실행 파일 정리
+clean:
+	rm -f $(TARGET)
+# $@ : 현재 타깃
+# $&lt; : 첫 번째 의존 파일</code></pre>
+<p><code>run</code>은 무한 반복 프로그램을 실행하므로 계속 실행됩니다. <code>Ctrl+C</code>로 종료한 뒤에 다음 명령을 입력합니다. 또한 <code>clean</code>은 작업 폴더의 실행 파일만 지울 뿐, 설치된 서비스를 제거하지 않습니다.</p>
+
+<h3>install 타깃과 install 명령</h3>
+<pre><code>install: $(TARGET)
+	install -d ...
+	install -m 0755 ...
+	install -m 0644 ...
+# 실행 방법
+sudo make install</code></pre>
+<p>여기에는 <code>install</code>이라는 이름이 두 가지 의미로 나옵니다. 콜론 앞의 <code>install</code>은 Make가 수행할 작업 이름(타깃)이고, 명령 줄의 <code>install</code>은 디렉토리를 만들거나 파일을 복사하면서 권한을 설정하는 리눅스 명령입니다. <code>install</code> 타깃은 <code>TARGET</code>인 <code>helloworld</code>에 의존하므로, 필요하면 먼저 빌드가 수행됩니다. 위 코드는 구조 설명을 위한 축약이며, 실제 실행은 제공 Makefile을 사용합니다.</p>
+
+<h3>설치 경로 변수</h3>
+<pre><code>TARGET = helloworld
+PREFIX = /usr/local
+UNITDIR = /etc/systemd/system
+# DESTDIR 기본값: 빈 문자열
+$(DESTDIR)$(PREFIX)/bin/$(TARGET)
+# 변수 치환 후
+/usr/local/bin/helloworld
+# 서비스 설정 경로
+/etc/systemd/system/helloworld.service</code></pre>
+<p><code>TARGET</code>은 만들고 설치할 실행 파일 이름입니다. <code>PREFIX</code>는 프로그램 설치의 기준 경로이고 <code>UNITDIR</code>은 서비스 설정을 두는 경로입니다. <code>DESTDIR</code>은 패키징을 위해 임시 설치 경로를 앞에 붙일 때 사용하며 기본값은 빈 문자열입니다. 그래서 <code>$(DESTDIR)$(PREFIX)/bin/$(TARGET)</code>은 기본 상태에서 <code>/usr/local/bin/helloworld</code>가 됩니다. 이번 서비스 실습은 기본 경로를 그대로 사용합니다. <code>PREFIX</code>를 바꾸면 실행 파일이 놓이는 위치가 달라지므로 서비스 설정의 <code>ExecStart</code>도 그에 맞춰야 합니다.</p>
+
+<h3>install -d: 설치 디렉토리 준비</h3>
+<pre><code># Makefile의 변수 표기
+install -d \
+    "$(DESTDIR)$(PREFIX)/bin" \
+    "$(DESTDIR)$(UNITDIR)"
+# 변수 치환 후
+install -d \
+    "/usr/local/bin" \
+    "/etc/systemd/system"</code></pre>
+<p><code>-d</code>는 필요한 디렉토리를 생성하며, 상위 경로도 함께 만듭니다. 디렉토리가 이미 있으면 새로 만들 필요 없이 그대로 사용합니다. 경로를 따옴표로 감싼 것은 경로에 공백이 있어도 하나의 인자로 전달하기 위해서입니다. <code>$(...)</code>는 Makefile의 변수 표기이므로, 셸에 직접 입력할 때는 실제 경로를 써야 합니다.</p>
+
+<h3>install -m 0755: 실행 파일 복사</h3>
+<pre><code># Makefile의 변수 표기
+install -m 0755 $(TARGET) \
+    "$(DESTDIR)$(PREFIX)/bin/$(TARGET)"
+# 변수 치환 후
+install -m 0755 helloworld \
+    "/usr/local/bin/helloworld"
+# 권한: rwxr-xr-x</code></pre>
+<p>현재 폴더의 <code>helloworld</code>를 시스템 실행 경로로 복사합니다. <code>-m 0755</code>는 복사한 파일의 권한을 지정합니다. 소유자는 읽기·쓰기·실행이 가능하고, 그룹과 기타 사용자는 읽기·실행이 가능합니다. <code>cp</code>와 <code>chmod</code>로 나눠 하던 복사와 권한 설정을 <code>install</code> 하나로 함께 수행하는 것입니다.</p>
+
+<h3>install -m 0644: 서비스 설정 복사</h3>
+<pre><code># Makefile의 변수 표기
+install -m 0644 helloworld.service \
+    "$(DESTDIR)$(UNITDIR)/helloworld.service"
+# 변수 치환 후
+install -m 0644 helloworld.service \
+    "/etc/systemd/system/helloworld.service"
+# 권한: rw-r--r--</code></pre>
+<p>이 줄은 systemd가 읽을 서비스 설정 파일을 설치합니다. <code>-m 0644</code>는 소유자에게 읽기·쓰기, 그룹과 기타 사용자에게 읽기만 허용합니다. 설정 파일은 실행하는 것이 아니라 읽어서 해석하는 파일이므로 실행 권한을 주지 않습니다. 실행 파일의 <code>0755</code>와 설정 파일의 <code>0644</code>가 왜 다른지 비교해 보십시오.</p>
+
+<h3>파일 설치와 서비스 실행의 구분</h3>
+<pre><code>make
+sudo make install
+sudo systemctl daemon-reload
+sudo systemctl start helloworld.service
+systemctl status helloworld.service \
+    --no-pager</code></pre>
+<p>이 다섯 줄은 서로 다른 일을 합니다. <code>make</code>로 빌드하고, <code>make install</code>로 시스템 경로에 복사합니다. <code>daemon-reload</code>는 변경된 서비스 설정을 systemd가 다시 읽게 하고, <code>start</code>가 설치한 프로그램을 실제로 실행합니다. 즉 파일을 설치했다고 서비스가 시작되는 것이 아닙니다. 기존 서비스가 실행 중이라면 설치 전에 <code>stop</code>합니다. 부팅 시 실행되도록 등록하는 일은 <code>enable</code>로 별도로 수행합니다.</p>
+
+<h3>Makefile 명령 미리 보기</h3>
+<pre><code>make -n
+make -n clean
+# 이어서 실제 작업 실행
+make</code></pre>
+<p>제공 Makefile에서 <code>-n</code>은 명령을 실행하지 않고 실행할 예정인 명령을 출력합니다. 특히 <code>clean</code>처럼 파일을 삭제하는 작업은 실행 전에 삭제 대상을 읽어 볼 수 있습니다. 실행 파일이 이미 최신 상태이면 <code>make -n</code>에 컴파일 명령이 나오지 않을 수 있는데, 이것은 재빌드 조건에 따른 정상적인 결과입니다. 이 확인은 이 수업의 단순한 Makefile을 대상으로 합니다.</p>
+
+<h3>Makefile 오류 메시지 읽기</h3>
+<pre><code>missing separator
+# 명령 앞 탭을 확인
+No rule to make target ...
+# 파일 이름과 의존 파일을 확인
+make: command not found
+# make 설치와 명령 경로를 확인</code></pre>
+<p><code>missing separator</code>가 나오면 명령 앞의 탭을 확인합니다. 탭과 공백은 겉으로는 비슷해 보여도 Makefile에서는 다르게 처리됩니다. <code>No rule to make target ...</code>은 파일 이름과 의존 파일을 확인하라는 신호이며, 이름은 대소문자와 확장자를 포함해 정확히 적어야 합니다. <code>make: command not found</code>는 make가 설치되어 있는지와 명령 경로를 확인해야 하는 경우로, <code>command -v make</code>로 셸이 명령을 찾는지 볼 수 있습니다. 오류가 나면 문구를 기록하고 원인을 한 가지씩 수정합니다.</p>
+
+<h3>재빌드 조건 관찰</h3>
+<pre><code>make clean
+make
+make
+touch helloworld.c
+make
+make run</code></pre>
+<p>이 순서로 실행하면 Make가 언제 컴파일하는지 볼 수 있습니다. 첫 번째 <code>make</code>는 실행 파일이 없어서 컴파일합니다. 두 번째 <code>make</code>는 변경이 없으므로 컴파일하지 않습니다. <code>touch helloworld.c</code>로 소스의 수정 시각을 바꾼 뒤의 <code>make</code>는 다시 컴파일합니다. 마지막 <code>make run</code>은 <code>Ctrl+C</code>로 끝내고, 각 단계의 실행 결과를 기록합니다.</p>
+
+<h3>make 명령 요약</h3>
+<p><strong>빌드와 직접 실행.</strong> 이 명령들은 <code>Codes/class02-02</code>의 Makefile이 있는 폴더에서 실행합니다.</p>
+<pre><code>make              # 기본 빌드
+make all          # 기본 빌드와 동일
+make run          # 빌드 후 반복 실행
+make clean        # 로컬 실행 파일 삭제
+make -n           # 실행 예정 명령 확인</code></pre>
+<p><code>make run</code>으로 실행한 무한 루프는 <code>Ctrl+C</code>로 끝냅니다. 편집과 빌드는 관리자 권한 없이 일반 사용자로 수행합니다. <code>make clean</code>은 소스 코드와 설치된 서비스를 삭제하지 않습니다.</p>
+<p><strong>실제 예제 서비스 설치.</strong></p>
+<pre><code>make
+sudo make install
+sudo systemctl daemon-reload
+sudo systemctl start helloworld.service
+# 실습 종료 후 제거
+sudo systemctl disable --now helloworld.service
+sudo make uninstall
+sudo systemctl daemon-reload</code></pre>
+<p><code>install</code>은 <code>helloworld</code> 실행 파일과 서비스 설정을 설치합니다. 실제 예제 서비스의 시작과 중지는 Makefile이 아니라 <code>systemctl</code>로 수행합니다. <code>uninstall</code>은 설치한 파일을 제거하며, 그 전에 먼저 서비스를 중지합니다. 이미 실행 중인 서비스를 교체하는 경우에는 <code>sudo make install</code> 전에 <code>systemctl stop</code>을 실행합니다.</p>
+<p><strong>테스트 서비스 전체 실행.</strong></p>
+<pre><code>make service-test
+# 위 타깃이 내부에서 실행하는 명령
+sudo make -f service-test.mk test
+# 테스트 순서
+load / enable / start / status
+stop / disable / unload</code></pre>
+<p>이 타깃은 고유한 이름의 테스트 서비스를 만들고 load, enable, start, status, stop, disable, unload 순서로 각 상태를 자동으로 확인합니다. 타깃 안에서 <code>sudo</code>를 호출하므로 비밀번호를 요구할 수 있습니다. 테스트가 끝나면 서비스를 제거하며, 오류가 났을 때에도 정리를 시도합니다. 이 테스트 서비스는 <code>sleep</code>을 실행하는 것으로, 실제 <code>helloworld.service</code>와는 별개입니다.</p>
+<p><strong>테스트 서비스 단계별 실행.</strong></p>
+<pre><code>make load
+sudo make -f service-test.mk enable
+sudo make -f service-test.mk start
+sudo make -f service-test.mk status
+sudo make -f service-test.mk stop
+sudo make -f service-test.mk disable
+make unload</code></pre>
+<p><code>load</code>는 테스트 설정을 등록하고 읽기만 하며 자동으로 시작하지는 않습니다. <code>-f</code> 옵션은 서비스 제어 타깃이 들어 있는 <code>service-test.mk</code>를 Makefile로 선택합니다. <code>unload</code>는 중지, 부팅 등록 해제, 설정 삭제를 수행합니다. 단계별 실습에서 서비스 이름은 <code>week02-make-test.service</code>이며, <code>load</code>는 아직 등록되지 않은 상태에서 실행합니다.</p>
+
+<h3>상황별 make 명령 선택</h3>
+<p>코드를 수정한 뒤 직접 실행해 보려면 다음 한 줄이면 됩니다.</p>
+<pre><code>make run</code></pre>
+<p>코드를 수정한 뒤 서비스에 반영하려면 중지, 빌드, 설치, 시작을 차례로 수행합니다.</p>
+<pre><code>sudo systemctl stop helloworld.service
+make
+sudo make install
+sudo systemctl start helloworld.service</code></pre>
+<p>서비스 등록과 해제 과정만 확인하려면 테스트 서비스를 사용합니다.</p>
+<pre><code>make service-test</code></pre>
+<p>정리하면, 코드를 수정했을 때는 저장한 뒤 <code>make</code>로 다시 빌드합니다. 컴파일 옵션을 수정했을 때는 제공 Makefile에서는 <code>make clean</code> 후 빌드합니다. unit 파일도 바꾸었다면 <code>start</code> 전에 <code>daemon-reload</code>를 실행합니다. GDB 실습은 <code>gdb</code> 폴더에서 별도로 빌드하고 GitHub Pages는 웹 화면에서 게시하므로, 이 둘을 위한 전용 make 타깃은 없습니다.</p>
+
+<h2>3부. 서비스 실행과 로그</h2>
+<p>이 부에서는 1차시의 서비스를 반복 프로그램으로 교체하고, 시작·중지와 로그를 확인합니다.</p>
+
+<h3>작업 파일과 설치 파일</h3>
+<pre><code>./helloworld.c
+# 편집하는 C 소스
+./helloworld
+# make가 만든 실행 파일
+/usr/local/bin/helloworld
+# 서비스가 실행할 설치 파일
+/etc/systemd/system/helloworld.service</code></pre>
+<p>파일이 놓이는 곳은 두 종류입니다. 작업 폴더에서는 일반 사용자로 소스를 편집하고 빌드합니다. 설치 단계에서는 실행 파일을 공통 실행 경로에 복사하고, unit 파일을 systemd가 읽는 위치에 둡니다. 서비스가 실행하는 것은 작업 폴더의 파일이 아니라 설치된 파일이므로, 작업 폴더에서 빌드만 해서는 설치된 실행 파일이 바뀌지 않습니다.</p>
+
+<h3>반복 서비스 설정</h3>
+<pre><code>[Unit]
+Description=Week02 Looping Hello World
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/helloworld
+DynamicUser=yes
+StandardOutput=journal
+StandardError=journal
+[Install]
+WantedBy=multi-user.target</code></pre>
+<p><code>Type=simple</code>은 계속 실행되는 프로그램을 관리하는 유형입니다. <code>ExecStart</code>에는 설치한 실행 파일의 절대 경로를 적습니다. <code>StandardOutput=journal</code>과 <code>StandardError=journal</code>은 표준 출력과 표준 오류를 로그(journal)로 기록하게 합니다. 실습에서는 제공된 <code>helloworld.service</code>를 그대로 사용합니다.</p>
+
+<h3>make install이 수행하는 작업</h3>
+<pre><code>make
+sudo make install
+ls -l /usr/local/bin/helloworld
+ls -l \
+    /etc/systemd/system/helloworld.service</code></pre>
+<p>먼저 일반 사용자로 <code>make</code>를 실행해 빌드합니다. 시스템 경로에 파일을 설치하는 단계에서만 <code>sudo</code>를 사용합니다. 설치 후 <code>ls -l</code>로 보면 실행 파일은 <code>0755</code>, unit 파일은 <code>0644</code> 권한으로 설치되어 있습니다. 제공 Makefile의 <code>install</code>은 파일만 설치하며, 서비스 시작은 별도의 단계입니다.</p>
+
+<h3>서비스 교체와 시작</h3>
+<pre><code>u=helloworld.service
+sudo systemctl stop "$u"
+make
+sudo make install
+sudo systemctl daemon-reload
+sudo systemctl enable --now "$u"
+systemctl status "$u" --no-pager</code></pre>
+<p>1차시에 등록한 서비스를 먼저 중지한 다음 교체합니다. 이어서 빌드하고, 실행 파일과 unit 설정 파일을 설치하고, <code>daemon-reload</code>로 설정을 다시 읽은 뒤 <code>enable --now</code>로 등록과 시작을 함께 수행합니다. 마지막으로 상태에서 <code>active (running)</code>을 확인합니다. 서비스를 처음 등록하는 경우에는 첫 <code>stop</code> 명령을 생략합니다. 이 실습은 Ubuntu에서 수행합니다.</p>
+
+<h3>서비스 제어 명령 구분</h3>
+<pre><code>systemctl start helloworld.service
+systemctl stop helloworld.service
+systemctl restart helloworld.service
+systemctl enable helloworld.service
+systemctl daemon-reload</code></pre>
+<p>명령별 역할을 구분해야 합니다. <code>start</code>, <code>stop</code>, <code>restart</code>는 지금 실행하거나, 중지하거나, 다시 실행하는 명령입니다. <code>enable</code>은 지금의 실행 여부와 별개로 부팅 시 실행하도록 등록합니다. <code>daemon-reload</code>는 변경한 unit 설정을 다시 읽습니다. 시스템 서비스를 제어할 때는 명령 앞에 <code>sudo</code>를 붙입니다.</p>
+
+<h3>등록한 서비스 설정 확인</h3>
+<pre><code>u=helloworld.service
+systemctl cat "$u"
+sudo journalctl -u "$u" \
+    --since today --no-pager</code></pre>
+<p><code>systemctl cat</code>은 unit 파일과 추가 설정의 내용을 보여 줍니다. 여기서 <code>ExecStart</code>가 설치한 실행 파일을 가리키는지 확인합니다. <code>journalctl</code>의 <code>--since today</code>는 오늘 기록부터 로그를 보여 줍니다. 설정 파일을 변경했다면 <code>daemon-reload</code> 후 서비스를 다시 시작해야 합니다.</p>
+
+<h3>반복 로그 확인</h3>
+<pre><code>u=helloworld.service
+sudo journalctl -u "$u" -f
+# Ctrl+C로 로그 보기 종료
+systemctl is-active "$u"
+sudo journalctl -u "$u" \
+    -n 20 --no-pager</code></pre>
+<p><code>-f</code>는 새로 들어오는 로그를 계속 보여 주므로 2초마다 메시지가 쌓이는 것을 실시간으로 볼 수 있습니다. 여기서 <code>Ctrl+C</code>를 누르면 로그 보기만 끝나고 서비스는 유지됩니다. 바로 이어서 <code>systemctl is-active</code>로 이를 확인합니다. <code>-n 20</code>은 최근 로그 20개를 보여 줍니다. 직접 실행한 프로그램을 끝내는 <code>Ctrl+C</code>와 로그 보기를 끝내는 <code>Ctrl+C</code>는 같은 키지만 대상이 다르다는 점을 구분해야 합니다.</p>
+
+<h3>프로세스 관찰: ps, top, htop</h3>
+<pre><code>ps -C helloworld -o pid,comm,stat,%cpu,%mem
+top
+# Ubuntu에서 htop 설치
+sudo apt update
+sudo apt install htop
+htop</code></pre>
+<p>세 도구는 보는 방식이 다릅니다. <code>ps</code>는 현재 상태를 한 번 출력합니다. <code>top</code>은 CPU·메모리와 프로세스 목록을 주기적으로 갱신합니다. <code>htop</code>은 색상과 검색·정렬 기능으로 프로세스를 찾아보기 쉽게 해 줍니다. <code>top</code>과 <code>htop</code> 같은 관찰 프로그램은 <code>q</code>로 종료합니다. 이번 실습에서는 이 도구들의 프로세스 종료 기능을 사용하지 않습니다.</p>
+
+<h3>top 화면에서 읽을 항목</h3>
+<table>
+<thead>
+<tr><th>열</th><th>의미</th></tr>
+</thead>
+<tbody>
+<tr><td><code>PID</code></td><td>프로세스 번호</td></tr>
+<tr><td><code>USER</code></td><td>실행 사용자</td></tr>
+<tr><td><code>S</code></td><td>프로세스 상태</td></tr>
+<tr><td><code>%CPU</code></td><td>CPU 사용률</td></tr>
+<tr><td><code>%MEM</code></td><td>물리 메모리 대비 비율</td></tr>
+<tr><td><code>RES</code></td><td>상주 메모리</td></tr>
+<tr><td><code>COMMAND</code></td><td>명령 이름</td></tr>
+</tbody>
+</table>
+<p>화면 상단은 시스템 전체의 요약이고 하단은 프로세스별 값이므로 둘을 구분해서 읽습니다. CPU 사용률은 멀티코어 환경과 표시 방식에 따라 개별 프로세스가 100%를 넘을 수도 있습니다. 메모리는 <code>RES</code>와 <code>%MEM</code>을 함께 보고, <code>VIRT</code>를 실제 RAM 사용량으로 해석하지 않습니다. 값은 측정 시점과 단위에 따라 달라지므로 특정 숫자를 정답으로 삼지 않습니다.</p>
+
+<h3>top 정렬과 화면 조작</h3>
+<pre><code>top
+# 실행 중 누르는 키
+P : CPU 사용률 순
+M : 메모리 사용량 순
+1 : CPU별 표시 전환
+h : 도움말
+q : 종료</code></pre>
+<p><code>P</code>와 <code>M</code>으로 정렬 기준을 CPU와 메모리 사이에서 바꾸며, 두 키는 대문자입니다. 숫자 <code>1</code>을 누르면 CPU별 상태를 볼 수 있습니다. <code>q</code>는 top 화면만 끝내며, 관찰하던 서비스는 계속 실행됩니다. 환경에 따라 기능이 다를 수 있으므로 <code>h</code> 또는 <code>man top</code>에서 확인합니다.</p>
+
+<h3>htop 검색과 정렬</h3>
+<pre><code>htop
+F3 또는 / : 이름 검색
+F4 : 목록 필터
+F6 : 정렬 항목 선택
+F1 : 도움말
+F10 또는 q : 종료</code></pre>
+<p>검색으로 <code>helloworld</code>를 찾아 선택할 수 있고, 필터를 쓰면 이름에 맞는 프로세스만 목록에 표시됩니다. 노트북에서는 기능키에 <code>Fn</code>을 함께 눌러야 할 수 있습니다. htop의 색상과 열 구성은 설정에 따라 다르므로, PID와 명령 이름을 기준으로 프로세스를 찾습니다.</p>
+
+<h3>실습: 내 서비스의 CPU 관찰</h3>
+<pre><code>u=helloworld.service
+systemctl is-active "$u"
+# active일 때 계속 진행
+service_pid=$(systemctl show "$u" \
+    --property=MainPID --value)
+top -p "$service_pid"</code></pre>
+<p>관찰 대상은 systemd가 관리하는 서비스의 <code>MainPID</code>입니다. 이 값을 변수에 담아 <code>top -p</code>로 그 프로세스만 봅니다. 프로그램은 대부분의 시간을 <code>sleep</code>으로 보내므로, CPU 사용률이 낮고 대기 상태로 보일 수 있습니다. PID, <code>%CPU</code>, <code>RES</code>와 관찰 시각을 기록합니다. 비활성 서비스의 <code>MainPID</code>는 0일 수 있으므로, 먼저 <code>is-active</code>로 확인하고 active 상태에서만 <code>top</code>을 실행합니다.</p>
+
+<h3>서비스 중지와 다시 시작</h3>
+<pre><code>u=helloworld.service
+sudo systemctl stop "$u"
+systemctl is-active "$u"
+# inactive
+sudo systemctl start "$u"
+systemctl is-active "$u"
+# active</code></pre>
+<p><code>stop</code>은 실행 중인 서비스를 중지하고, <code>start</code>는 중지한 서비스를 다시 실행합니다. 각 명령 뒤에 <code>is-active</code>로 <code>inactive</code>와 <code>active</code>를 비교합니다. <code>inactive</code>일 때 <code>is-active</code>의 종료값은 0이 아닙니다.</p>
+
+<h2>4부. 코드 수정과 실습 정리</h2>
+<p>이 부에서는 메시지와 출력 간격을 바꿔 다시 설치하고, 결과를 제출합니다.</p>
+
+<h3>메시지와 출력 간격 수정</h3>
+<pre><code>// 아래 두 줄을 수정
+printf("Hello, Linux!\n");
+sleep(5);
+// while문 안의 fflush(stdout)는 유지</code></pre>
+<p>출력 문자열을 원하는 내용으로 바꾸고, <code>sleep(2)</code>를 <code>sleep(5)</code>로 바꿉니다. <code>while</code>문 안의 <code>fflush(stdout)</code>는 그대로 둡니다. 실행하기 전에 다음 실행에서 어떤 결과가 나올지 먼저 적어 봅니다. 소스를 수정한 뒤에는 다시 빌드하고 설치해야 서비스에 반영됩니다.</p>
+
+<h3>컴파일 오류와 실행 오류</h3>
+<pre><code>gcc: error: helloworld.c: ...
+# 현재 위치와 파일 이름 확인
+error: expected ...
+# 표시된 줄과 바로 앞줄 확인
+./helloworld: No such file or directory
+# 컴파일 성공 여부와 실행 파일 확인</code></pre>
+<p>첫 번째는 파일 오류입니다. <code>pwd</code>와 <code>ls -l</code>로 현재 위치에 소스가 있는지 확인합니다. 두 번째는 문법 오류로, 표시된 줄과 그 바로 앞줄에서 세미콜론, 따옴표, 중괄호를 확인합니다. 세 번째는 실행 파일이 없는 경우이므로, 컴파일에 성공했는지 확인하고 성공한 뒤에 실행 파일을 실행합니다. 반대로 컴파일이 실패했는데도 이전 실행 파일이 남아 있을 수 있어서, 실행이 된다고 해서 방금 고친 코드가 실행된 것이라고 단정할 수 없습니다.</p>
+
+<h3>변경한 코드 반영</h3>
+<pre><code>u=helloworld.service
+sudo systemctl stop "$u"
+make
+sudo make install
+sudo systemctl start "$u"
+sudo journalctl -u "$u" -f</code></pre>
+<p>서비스를 중지한 뒤, <code>make</code>로 수정한 소스에서 실행 파일을 만들고, <code>make install</code>로 서비스가 실행할 경로에 반영한 다음 다시 시작합니다. 로그에서 새 메시지와 5초 간격을 확인합니다. unit 설정도 바꾸었다면 <code>start</code> 전에 <code>daemon-reload</code>를 실행합니다.</p>
+
+<h3>수정했는데 결과가 같을 때</h3>
+<p>코드를 바꿨는데 로그가 그대로라면 다음 순서로 확인합니다.</p>
+<ol>
+<li>소스를 저장했는가?</li>
+<li><code>make</code>가 성공했는가?</li>
+<li>새 실행 파일을 설치했는가?</li>
+<li>서비스를 다시 시작했는가?</li>
+<li>새 로그를 보고 있는가?</li>
+</ol>
+<p>먼저 작업 폴더에서 <code>./helloworld</code>를 직접 실행해 수정한 메시지가 출력되는지 확인합니다. 다음으로 <code>systemctl cat</code>으로 <code>ExecStart</code>가 가리키는 설치 경로를 확인합니다. 마지막으로 <code>journalctl -f</code>에서 새로 들어오는 로그를 봅니다. 예전 로그가 남아 있는 것과 새 코드가 반영되지 않은 것은 서로 다른 상황이므로 구분해야 합니다.</p>
+
+<h3>종합 실습: 내 메시지 서비스</h3>
+<p>수정 조건은 다음과 같습니다.</p>
+<ul>
+<li>메시지: 자신의 실습용 문구</li>
+<li>출력 간격: 5초</li>
+<li>파일 이름: <code>helloworld.c</code></li>
+<li>빌드: <code>make</code></li>
+<li>실행 방식: systemd 서비스</li>
+</ul>
+<p>구현은 <code>while</code>문 안의 문자열과 <code>sleep</code> 인자를 수정하는 것입니다. 반영은 중지, 빌드, 설치, 시작 순서로 수행합니다. 제출할 때는 변경한 코드와 새 로그를 함께 기록합니다. 메시지에는 이름·학번 같은 개인정보 대신 자유로운 실습 문구를 사용합니다.</p>
+
+<h3>짝과 함께 확인할 항목</h3>
+<p>다음 내용을 서로 설명해 봅니다.</p>
+<ul>
+<li><code>while (1)</code>의 의미</li>
+<li><code>sleep</code>이 반복문 안에 있는 이유</li>
+<li><code>make</code>와 <code>make install</code>의 차이</li>
+<li><code>start</code>와 <code>enable</code>의 차이</li>
+<li>로그 보기 종료와 서비스 중지의 차이</li>
+</ul>
+<p>코드는 한 줄씩 실행 순서를 설명하고, 명령은 각 명령이 어떤 파일이나 서비스를 바꾸는지 말해 봅니다. 그리고 상대방이 바꾼 메시지와 간격을 로그에서 확인합니다. 정답 명령을 외우는 것보다 실행 결과를 설명할 수 있는지가 중요합니다.</p>
+
+<h3>제출과 확인 문제</h3>
+<p>제출할 기록은 네 가지입니다.</p>
+<ol>
+<li><code>make</code>의 재빌드 전후 출력</li>
+<li><code>active</code>와 <code>inactive</code> 상태</li>
+<li>2초 간격의 반복 로그</li>
+<li>메시지와 간격 수정 결과</li>
+</ol>
+<p>명령 실행 결과와 그 이유를 함께 적습니다. 확인 문제와 답은 다음과 같습니다.</p>
+<ul>
+<li><strong>Q1. <code>while (1)</code>은 왜 계속 실행되나요?</strong> 조건이 항상 참이기 때문입니다.</li>
+<li><strong>Q2. 소스만 수정하면 실행 중인 서비스도 바뀌나요?</strong> 바뀌지 않습니다. 빌드와 설치 후 서비스를 다시 시작해야 합니다.</li>
+<li><strong>Q3. 로그 보기에서 <code>Ctrl+C</code>를 누르면 서비스도 끝나나요?</strong> 로그 보기만 끝나고 서비스는 유지됩니다.</li>
+</ul>
+
+<h3>실습 정리</h3>
+<pre><code>u=helloworld.service
+sudo systemctl disable --now "$u"
+sudo make uninstall
+sudo systemctl daemon-reload
+make clean</code></pre>
+<p><code>disable --now</code>로 서비스를 중지하고 부팅 등록을 해제합니다. <code>make uninstall</code>로 수업용 서비스의 설치 파일을 제거하고, <code>daemon-reload</code>와 <code>make clean</code>으로 마무리합니다. <code>helloworld.c</code>와 <code>Makefile</code>은 지우지 않고 보관합니다. 시스템 신호 처리는 이후 수업에서 다룹니다.</p>
+
+<h2>5부. GDB 기본 디버깅</h2>
+<p>이 부에서는 중단점에서 프로그램을 멈추고, 한 줄씩 실행하며 변수 값을 확인합니다.</p>
+
+<h3>GDB 실습용 Hello World</h3>
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;unistd.h&gt;
+int main(void)
+{
+    int count = 0;              // 반복 횟수 초기화
+    while (1) {
+        count++;                // 이 줄에 중단점 설정
+        printf("count=%d\n", count);
+        fflush(stdout);
+        sleep(2);
+    }
+}</code></pre>
+<p>관찰할 대상이 있도록 반복 횟수를 세는 변수 <code>count</code>를 추가한 예제입니다. 앞의 서비스 예제와 섞이지 않도록 별도 폴더인 <code>Codes/class02-02/gdb</code>의 <a href="#ex=gdb_helloworld">helloworld.c</a>를 사용합니다. 중단점은 제공 소스의 8행인 <code>count++</code>에 둡니다. 이 예제는 GDB에서 직접 실행하며 서비스에 설치하지 않습니다.</p>
+
+<h3>GDB 설치와 디버깅 빌드</h3>
+<pre><code>sudo apt update
+sudo apt install gdb
+# class02-02/gdb 폴더에서 실행
+gcc -std=c17 -Wall -Wextra -g -O0 \
+    helloworld.c -o helloworld
+gdb ./helloworld</code></pre>
+<p><code>-g</code>는 소스 줄과 변수 정보를 실행 파일에 포함시켜, 디버거가 줄 번호와 변수 이름을 알 수 있게 합니다. <code>-O0</code>은 최적화를 꺼서 소스에 적힌 순서대로 실행을 관찰할 수 있게 합니다. 셸에서 <code>gdb ./helloworld</code>를 실행하면 <code>(gdb)</code> 프롬프트가 나오고, 이후 명령은 그 프롬프트에 입력합니다. 실습은 Ubuntu PC 또는 VM에서 일반 사용자로 진행하며, 약 15분을 배정합니다.</p>
+
+<h3>중단점과 한 줄 실행</h3>
+<pre><code>(gdb) break helloworld.c:8
+(gdb) run
+(gdb) list
+(gdb) print count
+# 예상값: 0
+(gdb) next
+(gdb) print count
+# 예상값: 1</code></pre>
+<p><code>break</code>로 중단점을 설정하고 <code>run</code>으로 프로그램을 시작하면 8행에서 멈춥니다. 이때 중요한 점은, 멈춘 줄은 아직 실행하기 전이라는 것입니다. 그래서 처음 <code>print count</code>의 값은 증가 전인 0입니다. <code>next</code>로 증가문을 실행한 뒤 다시 <code>print count</code>를 하면 1이 됩니다. <code>(gdb)</code> 표시는 프롬프트이므로 입력하지 않습니다. 줄 번호는 제공된 소스를 기준으로 한 것입니다.</p>
+
+<h3>다음 반복 관찰과 종료</h3>
+<pre><code>(gdb) continue
+(gdb) print count
+# 다음 반복의 증가 전: 1
+(gdb) next
+(gdb) print count
+# 증가 후: 2
+(gdb) quit
+# 종료 확인 질문이 나오면 y</code></pre>
+<p><code>continue</code>는 다음 중단점까지 실행합니다. 그 사이에 <code>sleep</code>을 지나므로 잠시 기다릴 수 있습니다. 다시 같은 줄에서 멈추면 <code>count</code>는 다음 반복의 증가 전 값인 1이고, <code>next</code> 뒤에는 2가 됩니다. 같은 줄에서 <code>count</code>만 달라지는지 확인하는 것이 이 관찰의 목적입니다. <code>quit</code>은 GDB와 GDB가 실행한 예제를 함께 종료하며, 종료 확인 질문이 나오면 <code>y</code>를 입력합니다. 요약하면 <code>next</code>는 한 줄 진행이고 <code>continue</code>는 다음 중단점까지 진행입니다.</p>
+
+<h3>GDB 확인 문제와 오류 해결</h3>
+<p>실습을 마치면 다음을 확인합니다.</p>
+<ul>
+<li>중단점에서 아직 실행 전인 줄이 어디인지</li>
+<li><code>next</code> 전후의 <code>count</code> 값</li>
+<li><code>next</code>와 <code>continue</code>의 차이</li>
+<li>소스 수정 후 다시 빌드했는지</li>
+</ul>
+<p>변수를 표시할 때 오류가 나면 <code>-g</code>로 빌드했는지, 그리고 <code>main</code> 안에 멈춰 있는지 확인합니다. 소스에 줄을 추가해 줄 번호가 바뀌었다면 <code>list</code>로 <code>count++</code>의 새 줄 번호를 찾아 중단점을 다시 지정합니다. 제출할 내용은 처음 두 반복의 변수 값과 그 해석이며, 관찰 결과는 이어지는 GitHub Pages 홈페이지의 학습 기록에 추가합니다.</p>
+    </article>
+  </div>
+  <div id="code-modal" hidden>
+    <div class="code-win" role="dialog" aria-modal="true" aria-label="소스 뷰어">
+      <div class="term-bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span id="code-title">src/</span>
+        <span id="code-meta"></span>
+        <button id="code-close" class="ghost-btn" type="button" aria-label="닫기">✕ 닫기</button>
+      </div>
+      <div class="code-main">
+        <div id="code-scroll"><pre id="code-body"></pre></div>
+        <aside id="sym-panel" hidden>
+          <header><b id="sym-name"></b><button id="sym-close" class="ghost-btn" type="button" aria-label="닫기">✕</button></header>
+          <div id="sym-body"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  <script src="../js/lab.js"></script>
+  <script src="../js/codeview.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+{
+ "class": "class02-02",
+ "title": {
+  "ko": "소스 분석 — 반복 서비스가 잠들고, 깨어나고, 끝나는 곳"
+ },
+ "intro": {
+  "ko": "<p>트레이스에서 <code>./helloworld</code> 는 <code>write</code> → <code>clock_nanosleep_time64</code> 를 되풀이하다가 <code>kill</code> 로 받은 <code>SIGTERM</code> 에서 멈춘다. <code>exit_group</code> 이 없다는 점이 핵심이다. 시그널의 기본 동작이 <em>종료</em> 이면 커널이 사용자 공간으로 돌려보내지 않고 프로세스를 끝낸다. <code>sleep 5</code> 도 결국 같은 <code>clock_nanosleep_time64</code> 하나다. 아래는 잠들기(<code>clock_nanosleep</code>), 시그널 보내기(<code>kill</code>), 기다리기(<code>wait4</code>)의 세 갈래를 Linux 6.12.40 의 코드로 따라간다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "sleep 5: __do_sys_clock_nanosleep"
+   },
+   "file": "kernel/time/posix-stubs.c",
+   "lines": "94-125",
+   "symbols": [
+    "__do_sys_clock_nanosleep",
+    "hrtimer_nanosleep",
+    "get_timespec64"
+   ],
+   "text": {
+    "ko": "<p>glibc 의 <code>sleep(3)</code> 은 <code>CLOCK_MONOTONIC</code> 으로 <code>clock_nanosleep</code> 를 부른다(트레이스의 <code>clock_nanosleep_time64</code> 은 64비트 <code>timespec</code> 을 쓰는 32비트 변형). 커널은 쓸 수 있는 시계 세 가지만 받고, 사용자 공간의 시간값을 <code>get_timespec64</code> 로 복사해 온 뒤 <code>restart_block</code> 에 <strong>시그널에 방해받으면 어떻게 다시 시작할지</strong> 를 미리 적어 둔다. 실제 잠들기는 <code>hrtimer_nanosleep</code> 이 한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "hrtimer_nanosleep: 스택에 타이머를 만들고 schedule"
+   },
+   "file": "kernel/time/hrtimer.c",
+   "lines": "2129-2155",
+   "symbols": [
+    "hrtimer_nanosleep",
+    "do_nanosleep",
+    "hrtimer_init_sleeper_on_stack"
+   ],
+   "text": {
+    "ko": "<p>잠자는 동안만 쓰는 <code>struct hrtimer_sleeper</code> 를 커널 스택에 만들고, 만료 시각에 <code>timer_slack_ns</code> 만큼의 여유를 둔다. <code>do_nanosleep</code> 이 작업을 <code>TASK_INTERRUPTIBLE</code> 로 바꾸고 <code>schedule()</code> 하면 CPU 를 내어준다. 타이머가 만료되면 콜백이 작업을 깨운다. 시그널을 받아 방해받은 상태로 돌아오면(<code>-ERESTART_RESTARTBLOCK</code>) 아직 남은 시간을 <code>restart_block</code> 에 넣어 돌아간다. 반복 서비스의 <code>sleep(2)</code> 가 <code>clock_nanosleep_time64</code> 하나로 보이는 이유다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "kill $p: __do_sys_kill → kill_something_info"
+   },
+   "file": "kernel/signal.c",
+   "lines": "3833-3840",
+   "symbols": [
+    "__do_sys_kill",
+    "prepare_kill_siginfo",
+    "kill_something_info"
+   ],
+   "text": {
+    "ko": "<p>셸 내장 <code>kill</code> 은 <code>kill(2)</code> 를 부른다. <code>prepare_kill_siginfo</code> 가 보내는 쪽 pid·uid 를 채운 <code>kernel_siginfo</code> 를 만들고, 번호의 부호에 따라 갈라진다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "kill_something_info: pid 의 부호가 대상을 정한다"
+   },
+   "file": "kernel/signal.c",
+   "lines": "1603-1637",
+   "symbols": [
+    "kill_something_info",
+    "kill_proc_info",
+    "__kill_pgrp_info",
+    "group_send_sig_info"
+   ],
+   "text": {
+    "ko": "<p>양수면 그 프로세스 하나(<code>kill_proc_info</code>), 음수면 그 프로세스 그룹 전체(<code>__kill_pgrp_info</code>), 0 이면 자기 그룹, <code>-1</code> 이면 자기를 뺀 모든 프로세스에 <code>group_send_sig_info</code> 를 보낸다. 트레이스의 <code>kill $p</code> 는 양수 경로다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "send_signal_locked: 보내는 쪽과 받는 쪽의 자격을 맞춘다"
+   },
+   "file": "kernel/signal.c",
+   "lines": "1214-1248",
+   "symbols": [
+    "send_signal_locked",
+    "__send_signal_locked",
+    "complete_signal"
+   ],
+   "text": {
+    "ko": "<p>이름 그대로 <code>siglock</code> 을 쥔 상태에서 불린다. pid 네임스페이스를 넘어 보내는지, 커널이 만든 시그널인지에 따라 <code>force</code> 를 정하고, 받는 쪽 네임스페이스에 맞게 <code>si_uid</code>·<code>si_pid</code> 를 고쳐 쓴다. 그 다음 <code>__send_signal_locked</code> 이 보류 집합(<code>pending-&gt;signal</code>)에 비트를 올리고, <code>complete_signal</code> 이 그룹 안에서 깨울 스레드를 골라 <code>TIF_SIGPENDING</code> 을 설정하고 잠들어 있으면 깨운다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "do_wait: 자식이 끝날 때까지 인터럽트 가능하게 잔다"
+   },
+   "file": "kernel/exit.c",
+   "lines": "1681-1704",
+   "symbols": [
+    "do_wait",
+    "__do_wait"
+   ],
+   "text": {
+    "ko": "<p><code>wait $p</code> 는 셸이 <code>wait4</code> 로 기다린다. <code>do_wait</code> 는 자신을 <code>wait_chldexit</code> 대기 큐에 등록하고 <code>TASK_INTERRUPTIBLE</code> 로 <code>__do_wait</code> 를 부른다. 끝난 자식이 없으면 <code>schedule()</code> 로 잠들고, 자식이 끝날 때 깨어나 다시 찾는다. 이 수업의 자식은 <code>SIGTERM</code> 의 기본 동작으로 끝나므로 좀비가 된 뒤 여기서 거둬진다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "__do_sys_wait4"
+   },
+   "file": "kernel/exit.c",
+   "lines": "1876-1887",
+   "symbols": [
+    "__do_sys_wait4",
+    "kernel_wait4"
+   ],
+   "text": {
+    "ko": "<p>시스템 콜 껍데기는 얇다. <code>kernel_wait4</code> 가 종료 코드를 풀어 쓰고 반환된 pid 가 0 보다 크면(자식 하나를 거둔 경우) 요청했을 때만 <code>rusage</code> 를 사용자 공간으로 복사한다.</p>"
+   }
+  }
+ ]
+}

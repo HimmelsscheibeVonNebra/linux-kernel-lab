@@ -1,0 +1,68 @@
+{
+ "class": "class06-01",
+ "title": {
+  "ko": "소스 분석 — 프로세스의 정체성은 task_struct 에 있다"
+ },
+ "intro": {
+  "ko": "<p><code>id_probe</code> 의 트레이스는 <code>getpid getppid getpgrp getsid … readlink … getpid</code> 이다. 각각이 하는 일은 <code>current</code> 의 자료 구조에서 값 하나를 꺼내는 것뿐이라, 시스템 콜 하나가 끝나는 데 커널이 하는 일은 아주 적다. <code>arg_show</code>·<code>env_dump</code> 에는 관련 시스템 콜이 아예 없다. 명령행 인자와 환경 변수는 프로그램 시작 시점에 스택에 복사되어 있을 뿐이고, 커널은 exec 할 때 한 번 넣어 줄 뿐이다(10주차). 아래는 이 번호들이 들어 있는 자료 구조를 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "getpid · getppid · getuid: 자료구조에서 그냥 꺼내기"
+   },
+   "file": "kernel/sys.c",
+   "lines": "967-1017",
+   "symbols": [
+    "__do_sys_getpid",
+    "__do_sys_gettid",
+    "__do_sys_getppid",
+    "__do_sys_getuid",
+    "__do_sys_geteuid"
+   ],
+   "text": {
+    "ko": "<p>프로세스의 정체성은 <code>current</code> 가 가리키는 <code>struct task_struct</code> 와 그 자격 증명(<code>cred</code>)에 있다. 이 시스템 콜들은 잠금도 없이 필드를 읽어 돌려줄 뿐이다. <code>getpid</code> 가 돌려주는 것은 스레드 그룹의 번호(<code>tgid</code>)이고, 스레드마다 다른 번호는 <code>gettid</code> 이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "getpgrp · getsid: pid 에서 구조체를 거쳐 번호로"
+   },
+   "file": "kernel/sys.c",
+   "lines": "1188-1221",
+   "symbols": [
+    "__do_sys_getpgrp",
+    "__do_sys_getsid"
+   ],
+   "text": {
+    "ko": "<p>프로세스 그룹과 세션은 <code>struct pid</code> 라는 커널 객체로 관리된다. <code>getpgrp</code> 는 자신의 <code>signal-&gt;pids[PIDTYPE_PGID]</code> 에서 번호를 얻고, <code>getsid(pid)</code> 는 그 pid 의 작업을 찾아(<code>find_task_by_vpid</code>) 세션 번호를 얻는다. 번호가 같아도 쓰이는 자료 구조가 다르다는 점이 7·10주차의 기초가 된다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "/proc/self: 심볼릭 링크가 아닌 심볼릭 링크"
+   },
+   "file": "fs/proc/self.c",
+   "lines": "11-28",
+   "symbols": [
+    "proc_self_get_link"
+   ],
+   "text": {
+    "ko": "<p><code>id_probe</code> 와 <code>procinfo</code> 는 <code>readlink</code> 로 <code>/proc/self/…</code> 을 푼다. <code>self</code> 는 진짜 링크가 아니라 proc 파일 시스템이 제공하는 <code>get_link</code> 오퍼레이션이다. 읽는 순간 <code>current</code> 의 tgid 로 <code>&lt;pid&gt;</code> 문자열을 만들어 돌려준다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "/proc/PID/exe 등: proc_pid_get_link"
+   },
+   "file": "fs/proc/base.c",
+   "lines": "1795-1816",
+   "symbols": [
+    "proc_pid_get_link"
+   ],
+   "text": {
+    "ko": "<p>proc 의 항목 표(<code>tgid</code> 배열)에는 항목마다 링크를 푸는 방법이 적혀 있다. 이 함수는 pid 를 찾아 그 작업의 해당 필드를 경로로 바꿔 돌려준다. 그래서 <code>readlink</code> 의 결과는 대상이 삭제되어도(<code>(deleted)</code> 표시) 유효하다.</p>"
+   }
+  }
+ ]
+}

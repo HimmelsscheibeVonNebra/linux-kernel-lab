@@ -1,4 +1,4 @@
-<p>이번 차시의 주제는 소켓입니다. 13주차 1차시에 메시지 큐로 만든 대문자 서버를 소켓으로 다시 만들면서, 같은 컴퓨터 안의 유닉스 도메인 소켓에서 시작해 네트워크로 가는 TCP 소켓까지 다룹니다. 예제는 <a href="sockpair.html">sockpair</a>, <a href="userver.html">userver</a>, <a href="uclient.html">uclient</a>, <a href="bounds.html">bounds</a>, <a href="tcpserver.html">tcpserver</a>, <a href="tcpclient.html">tcpclient</a> 여섯 개입니다. 강의에 나오는 실행 결과는 Ubuntu 24.04 컨테이너(64비트)에서 얻은 것이고, 이 페이지의 실습 환경(32비트 v86)에서는 소켓 번호 · PID · 포트 번호가 다르게 나옵니다. 이 환경에는 <code>ss</code>와 <code>nc</code>가 없어서 실행 순서에서는 <code>netstat</code>을 씁니다.</p>
+<p>이번 차시의 주제는 소켓입니다. 13주차 1차시에 메시지 큐로 만든 대문자 서버를 소켓으로 다시 만들면서, 같은 컴퓨터 안의 유닉스 도메인 소켓에서 시작해 네트워크로 가는 TCP 소켓까지 다룹니다. 예제는 <a href="#ex=sockpair">sockpair</a>, <a href="#ex=userver">userver</a>, <a href="#ex=uclient">uclient</a>, <a href="#ex=bounds">bounds</a>, <a href="#ex=tcpserver">tcpserver</a>, <a href="#ex=tcpclient">tcpclient</a> 여섯 개입니다. 강의에 나오는 실행 결과는 Ubuntu 24.04 컨테이너(64비트)에서 얻은 것이고, 이 페이지의 실습 환경(32비트 v86)에서는 소켓 번호 · PID · 포트 번호가 다르게 나옵니다. 이 환경에는 <code>ss</code>와 <code>nc</code>가 없어서 실행 순서에서는 <code>netstat</code>을 씁니다.</p>
 
 <h2>오늘의 목표</h2>
 
@@ -41,7 +41,7 @@
 
 <h2>입문 예제 sockpair</h2>
 
-<h3>예제 00: <a href="sockpair.html">sockpair</a></h3>
+<h3>예제 00: <a href="#ex=sockpair">sockpair</a></h3>
 <p>소켓 한 쌍으로 부모와 자식이 양쪽으로 주고받는다. 왜 실행하나: 소켓이 "양쪽으로 읽고 쓰는 fd"라는 것을 주소도 서버도 없이 먼저 본다.</p>
 <ul>
 <li>socketpair가 준 두 fd가 모두 소켓이라는 것을 /proc에서 확인한다</li>
@@ -134,7 +134,7 @@ lab@ubuntu2404:~/class14-01$</code></pre>
 <h3>반복 서버: 한 번에 한 연결</h3>
 <p>userver는 연결 하나를 끝까지 처리하고 나서야 다음 연결을 받는다. 이런 서버를 반복 서버라고 한다. 클라이언트 A가 연결해서 2초 동안 주고받는 사이에 클라이언트 B가 connect하면, connect 자체는 바로 성공한다. 커널이 연결을 받아 대기 줄에 세워 두기 때문이다. B가 보낸 데이터도 받는 버퍼에 쌓인다. 그러나 서버는 아직 A를 처리하는 중이라 B에게 답하지 않는다. A가 끝나고 서버가 다시 accept하면 그제야 B의 답이 온다. 여러 클라이언트를 동시에 받으려면 연결마다 fork하거나 poll로 여러 fd를 함께 봐야 한다.</p>
 
-<h3>예제 01: <a href="userver.html">userver</a> · <a href="uclient.html">uclient</a></h3>
+<h3>예제 01: <a href="#ex=userver">userver</a> · <a href="#ex=uclient">uclient</a></h3>
 <p>소켓 파일 하나로 만나는 대문자 서버와 클라이언트. 왜 실행하나: 13주차의 메시지 큐 서버를 소켓으로 바꾸면 무엇이 쉬워지는지 직접 겪는다.</p>
 <ul>
 <li>서버의 다섯 걸음과 클라이언트의 네 걸음을 코드와 strace로 확인한다</li>
@@ -361,7 +361,7 @@ lab@ubuntu2404:~/class14-01$</code></pre>
 <h3>스트림에는 경계가 없다</h3>
 <p>스트림 소켓에서는 보낸 쪽이 세 번 나눠 쓴 one, two, three가 받는 버퍼에 글자 열한 개로 이어 붙는다. 받는 쪽은 어디가 경계였는지 알 수 없다. 넉넉한 버퍼로 읽으면 한 번에 열한 바이트가 오고, 4바이트씩 읽으면 onet, woth, ree처럼 경계와 상관없는 조각이 된다. 데이터그램 소켓은 덩어리를 따로 쌓아 두고 한 번에 하나씩 돌려준다. 버퍼가 덩어리보다 작으면 들어가는 만큼만 주고 나머지는 버린다. three가 thre가 된다.</p>
 
-<h3>예제 02: <a href="bounds.html">bounds</a></h3>
+<h3>예제 02: <a href="#ex=bounds">bounds</a></h3>
 <p>세 번 보내고 받아 본다 — 소켓 종류마다 경계가 다르다. 왜 실행하나: "한 번 보낸 것은 한 번에 온다"는 생각이 스트림에서 틀린다는 것을 숫자로 확인한다.</p>
 <ul>
 <li>같은 write 세 번이 종류에 따라 read 한 번 · 세 번 · 여러 조각이 되는 것을 센다</li>
@@ -501,7 +501,7 @@ lab@ubuntu2404:~/class14-01$</code></pre>
 <h3>바이트 순서: htons와 inet_pton</h3>
 <p>여러 바이트로 된 숫자를 메모리에 놓는 순서는 CPU마다 다르다. 우리가 쓰는 CPU는 작은 쪽 바이트를 먼저 놓는 리틀 엔디언이라 9000, 즉 0x2328을 28, 23 순서로 놓는다. 네트워크는 큰 쪽을 먼저 보내는 빅 엔디언으로 약속되어 있다. 그래서 포트 번호를 구조체에 넣기 전에 htons로 바꾼다. 받은 포트를 화면에 찍을 때는 ntohs로 되돌린다. IP 주소는 inet_pton이 글자를 네트워크 순서의 4바이트로 바로 바꿔 주고, inet_ntop은 그 반대를 한다.</p>
 
-<h3>예제 03: <a href="tcpserver.html">tcpserver</a> · <a href="tcpclient.html">tcpclient</a></h3>
+<h3>예제 03: <a href="#ex=tcpserver">tcpserver</a> · <a href="#ex=tcpclient">tcpclient</a></h3>
 <p>같은 대문자 서버를 IP 주소와 포트로. 왜 실행하나: 소켓 API 하나로 같은 컴퓨터와 네트워크를 모두 다룬다는 것을 직접 확인한다.</p>
 <ul>
 <li>userver와 tcpserver에서 바뀐 줄이 주소 몇 줄뿐이라는 것을 확인한다</li>

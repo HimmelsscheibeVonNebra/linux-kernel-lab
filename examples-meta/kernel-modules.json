@@ -1,0 +1,70 @@
+{
+  "class": "kernel-modules",
+  "title": "커널 모듈 실습: Hello · procfs · sysfs · 문자 디바이스",
+  "summary": "root 셸에서 모듈 네 개(Hello, procfs, sysfs, 문자 디바이스)를 미리 빌드된 .ko로 로드·제거하며, 커널이 모듈을 어떻게 붙이고 /proc·/sys·/dev가 어떤 경로로 모듈 코드를 부르는지 6.12.40 소스에서 확인합니다. 모듈은 /root/*.ko, 소스는 /root/src에 있습니다.",
+  "machine": "root",
+  "examples": [
+    {
+      "name": "hello_module",
+      "source": "src/hello.c",
+      "dir": "",
+      "summary": "모듈을 로드·제거하고 커널 로그에서 init/exit 메시지를 확인합니다.",
+      "steps": [
+        { "cmd": "uname -a", "note": "32비트 x86 실습 커널(6.12.40-kernellab)인지 확인" },
+        { "cmd": "insmod hello.ko", "note": "hello_init() 실행 — Hello from Linux Kernel!" },
+        { "cmd": "lsmod", "note": "로드된 모듈 목록에 hello가 보입니다" },
+        { "cmd": "rmmod hello", "note": "hello_exit() 실행 — Goodbye from Linux Kernel!" },
+        { "cmd": "dmesg | tail -n 5", "note": "커널 로그 버퍼에서 두 메시지를 다시 확인" }
+      ],
+      "manual": false,
+      "expect": ["Hello from Linux Kernel!", "Goodbye from Linux Kernel!"]
+    },
+    {
+      "name": "procfs",
+      "source": "src/proc_demo.c",
+      "dir": "",
+      "summary": "/proc/kernellab 항목을 만들고 읽을 때마다 커널 함수가 호출되는 것을 봅니다.",
+      "steps": [
+        { "cmd": "insmod proc_demo.ko", "note": "/proc/kernellab 생성" },
+        { "cmd": "cat /proc/kernellab", "note": "읽을 때마다 kernellab_show()가 실행됩니다" },
+        { "cmd": "cat /proc/kernellab", "note": "read_count가 1 증가" },
+        { "cmd": "ls -l /proc/kernellab", "note": "proc_create_single에 준 0444: 누구나 읽고 쓸 수는 없다" },
+        { "cmd": "rmmod proc_demo", "note": "항목 제거" }
+      ],
+      "manual": false,
+      "expect": ["read_count: 1", "read_count: 2"]
+    },
+    {
+      "name": "sysfs",
+      "source": "src/sysfs_demo.c",
+      "dir": "",
+      "summary": "kobject와 속성 파일로 커널 변수 하나를 사용자 공간에 노출합니다.",
+      "steps": [
+        { "cmd": "insmod sysfs_demo.ko", "note": "/sys/kernel/kernellab/value 생성" },
+        { "cmd": "cat /sys/kernel/kernellab/value", "note": "value_show() — 초기값 0" },
+        { "cmd": "echo 42 > /sys/kernel/kernellab/value", "note": "value_store()가 값을 바꿉니다" },
+        { "cmd": "cat /sys/kernel/kernellab/value", "note": "42" },
+        { "cmd": "ls -l /sys/kernel/kernellab/", "note": "__ATTR_RW(value)는 0644 속성 파일을 만든다" },
+        { "cmd": "rmmod sysfs_demo", "note": "kobject 제거" }
+      ],
+      "manual": false,
+      "expect": ["42"]
+    },
+    {
+      "name": "chardev",
+      "source": "src/chardev_demo.c",
+      "dir": "",
+      "summary": "문자 디바이스를 등록하고 /dev/kernellab에 쓴 내용을 다시 읽습니다.",
+      "steps": [
+        { "cmd": "insmod chardev_demo.ko", "note": "장치 번호 할당, /dev/kernellab 자동 생성" },
+        { "cmd": "ls -l /dev/kernellab", "note": "문자 디바이스(c)와 major/minor 번호" },
+        { "cmd": "echo hello-chardev > /dev/kernellab", "note": "lab_write()가 버퍼에 저장" },
+        { "cmd": "cat /dev/kernellab", "note": "lab_read()가 버퍼를 돌려줍니다" },
+        { "cmd": "dmesg | tail -n 4", "note": "open → stored → release 순서로 모듈이 불렸다" },
+        { "cmd": "rmmod chardev_demo", "note": "장치 해제 — /dev/kernellab도 사라진다" }
+      ],
+      "manual": false,
+      "expect": ["hello-chardev"]
+    }
+  ]
+}

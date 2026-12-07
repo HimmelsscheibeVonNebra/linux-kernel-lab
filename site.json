@@ -1,0 +1,652 @@
+{
+  "id": "linux-kernel-lab",
+  "site": "Linux Lab",
+  "langs": [
+    "ko"
+  ],
+  "eyebrow": {
+    "ko": "시스템 프로그래밍과 커널 소스 · Linux 6.12.40 (i686)"
+  },
+  "headline": {
+    "ko": "브라우저에서 바로 부팅하며 읽는 Linux 커널"
+  },
+  "lead": {
+    "ko": "<p>설치할 것이 없습니다. 페이지를 열면 32비트 x86 Linux가 브라우저 안에서 부팅합니다. ▶ 버튼으로 강의 예제를 실행하고, 그 예제가 부르는 시스템 콜이 커널 6.12.40 소스에서 어떻게 처리되는지 원본 줄 번호와 함께 읽습니다.</p>"
+  },
+  "heroTerm": {
+    "host": "student@lab",
+    "lines": [
+      {
+        "cmd": "uname -srm",
+        "out": [
+          "Linux 6.12.40-kernellab i686"
+        ]
+      },
+      {
+        "cmd": "gcc --version | head -n 1",
+        "out": [
+          "gcc (Linux Lab) 15.3.0"
+        ]
+      },
+      {
+        "cmd": "strace -V | head -n 1",
+        "out": [
+          "strace -- version 7.1"
+        ]
+      }
+    ]
+  },
+  "howto": [
+    {
+      "title": {
+        "ko": "장 고르기"
+      },
+      "text": {
+        "ko": "위쪽 메뉴나 아래 카드에서 주차를 고릅니다. 장 페이지 하나가 가상 머신 한 대이고, 그 주차의 수업이 모두 같은 머신에 들어 있습니다."
+      }
+    },
+    {
+      "title": {
+        "ko": "예제 고르고 ▶ 누르기"
+      },
+      "text": {
+        "ko": "예제를 고르면 같은 머신에서 그 수업 디렉터리로 이동합니다. ▶ 버튼을 누르면 실행 순서의 명령이 터미널에 입력되고, 직접 입력할 수도 있습니다."
+      }
+    },
+    {
+      "title": {
+        "ko": "소스 분석 읽기"
+      },
+      "text": {
+        "ko": "페이지 아래의 ‘소스 분석’에서 예제가 지나간 커널 경로(시스템 콜 진입, 자료 구조, 처리 함수)를 6.12.40 원본에서 읽습니다. <code>파일:줄</code>을 누르면 소스 뷰어가 열리고, 식별자를 누르면 정의·사용 위치가 나열됩니다."
+      }
+    }
+  ],
+  "tip": {
+    "ko": "먼저 <code>strace</code>로 보고 소스로 들어가세요. 게스트에 <code>strace</code>가 들어 있어 예제가 부르는 시스템 콜을 직접 확인할 수 있습니다(예: <code>strace -e trace=openat,read,write ./file_read long.txt</code>). 소스 분석의 <code>__do_sys_*</code> 함수가 그 호출을 받는 커널 쪽 진입점입니다."
+  },
+  "machine": {
+    "memoryMb": 256,
+    "vgaMemoryMb": 2,
+    "display": "serial",
+    "kernel": "images/bzImage",
+    "initrd": "images/rootfs.cpio.gz",
+    "cmdline": "console=ttyS0 rdinit=/init",
+    "dirArg": "loglevel=4 lab.dir={dir}",
+    "home": "/home/student",
+    "cd": "cd ~/{dir}",
+    "filesystem": {
+      "basefs": "images/9p/fs.json",
+      "baseurl": "images/9p/base/"
+    },
+    "liveSource": false,
+    "ready": "Lab -- ",
+    "prompt": "(?:student@lab|kernel-lab):[^\\n]*[$#] $",
+    "bootSeconds": "10–30",
+    "term": {
+      "cols": 100,
+      "rows": 30
+    },
+    "termBar": "Linux 6.12.40-kernellab · i686 · v86"
+  },
+  "machineProfiles": {
+    "root": {
+      "home": "/root",
+      "termBar": "kernel-lab (root) · Linux 6.12.40-kernellab · v86"
+    }
+  },
+  "hint": {
+    "ko": "예제는 <code>~/&lt;수업&gt;/</code>에 소스와 실행 파일로 들어 있고, 고치면 <code>gcc</code>·<code>make</code>로 다시 빌드할 수 있습니다(처음 컴파일할 때 컴파일러를 내려받아 잠시 걸립니다). 편집기는 <code>vi</code>이고, 시스템 콜은 <code>strace</code>로 직접 확인할 수 있습니다. 파일 올리기·받기는 <code>/mnt/host</code>를 거칩니다. 새로고침하거나 재부팅하면 처음 상태로 돌아갑니다."
+  },
+  "theme": {
+    "logoBg": "#1f2a36",
+    "logoFg": "#ffc53d",
+    "accent": "#34527b",
+    "accentStrong": "#263e5c",
+    "accentSoft": "#e6edf5",
+    "accentText": "#ffffff",
+    "mark": "#ffc53d",
+    "dark-accent": "#8fb0dc",
+    "dark-accentStrong": "#b0cbea",
+    "dark-accentSoft": "#1c2735",
+    "dark-accentText": "#0d1520"
+  },
+  "source": {
+    "label": {
+      "ko": "커널 소스"
+    },
+    "title": {
+      "ko": "Linux 6.12.40 소스"
+    }
+  },
+  "redirects": [
+    {
+      "from": "kernel.html",
+      "to": "kernel-modules/index.html#ex=hello_module"
+    },
+    {
+      "from": "examples/class02-01/index.html",
+      "to": "start/index.html#ex=service_helloworld"
+    },
+    {
+      "from": "examples/class02-01/service-helloworld.html",
+      "to": "start/index.html#ex=service_helloworld"
+    },
+    {
+      "from": "examples/class02-02/index.html",
+      "to": "start/index.html#ex=helloworld"
+    },
+    {
+      "from": "examples/class02-02/helloworld.html",
+      "to": "start/index.html#ex=helloworld"
+    },
+    {
+      "from": "examples/class02-02/gdb-helloworld.html",
+      "to": "start/index.html#ex=gdb_helloworld"
+    },
+    {
+      "from": "examples/class03-01/index.html",
+      "to": "file-io/index.html#ex=file_create"
+    },
+    {
+      "from": "examples/class03-01/file_create.html",
+      "to": "file-io/index.html#ex=file_create"
+    },
+    {
+      "from": "examples/class03-01/file_write.html",
+      "to": "file-io/index.html#ex=file_write"
+    },
+    {
+      "from": "examples/class03-01/file_read.html",
+      "to": "file-io/index.html#ex=file_read"
+    },
+    {
+      "from": "examples/class03-01/file_seek.html",
+      "to": "file-io/index.html#ex=file_seek"
+    },
+    {
+      "from": "examples/class03-02-text-binary/index.html",
+      "to": "file-io/index.html#ex=text_file_write"
+    },
+    {
+      "from": "examples/class03-02-text-binary/file_write.html",
+      "to": "file-io/index.html#ex=text_file_write"
+    },
+    {
+      "from": "examples/class03-02-text-binary/file_read.html",
+      "to": "file-io/index.html#ex=text_file_read"
+    },
+    {
+      "from": "examples/class03-02-text-binary/file_seek.html",
+      "to": "file-io/index.html#ex=text_file_seek"
+    },
+    {
+      "from": "examples/class03-02-text-binary/binary_write.html",
+      "to": "file-io/index.html#ex=binary_write"
+    },
+    {
+      "from": "examples/class03-02-text-binary/binary_read.html",
+      "to": "file-io/index.html#ex=binary_read"
+    },
+    {
+      "from": "examples/class03-02-text-binary/binary_seek.html",
+      "to": "file-io/index.html#ex=binary_seek"
+    },
+    {
+      "from": "examples/class03-02-text-binary/test_write_all.html",
+      "to": "file-io/index.html#ex=text_test_write_all"
+    },
+    {
+      "from": "examples/class03-02/index.html",
+      "to": "file-io/index.html#ex=file_copy"
+    },
+    {
+      "from": "examples/class03-02/file_copy.html",
+      "to": "file-io/index.html#ex=file_copy"
+    },
+    {
+      "from": "examples/class03-02/read_chunks.html",
+      "to": "file-io/index.html#ex=read_chunks"
+    },
+    {
+      "from": "examples/class03-02/test_write_all.html",
+      "to": "file-io/index.html#ex=test_write_all"
+    },
+    {
+      "from": "examples/class04-01/index.html",
+      "to": "filesystem/index.html#ex=mystat"
+    },
+    {
+      "from": "examples/class04-01/mystat.html",
+      "to": "filesystem/index.html#ex=mystat"
+    },
+    {
+      "from": "examples/class04-01/mini_ls.html",
+      "to": "filesystem/index.html#ex=mini_ls"
+    },
+    {
+      "from": "examples/class04-01/dir_create.html",
+      "to": "filesystem/index.html#ex=dir_create"
+    },
+    {
+      "from": "examples/class04-01/dir_list.html",
+      "to": "filesystem/index.html#ex=dir_list"
+    },
+    {
+      "from": "examples/class04-01/dir_chdir.html",
+      "to": "filesystem/index.html#ex=dir_chdir"
+    },
+    {
+      "from": "examples/class04-01/dir_remove.html",
+      "to": "filesystem/index.html#ex=dir_remove"
+    },
+    {
+      "from": "examples/class04-02/index.html",
+      "to": "filesystem/index.html#ex=file_attr"
+    },
+    {
+      "from": "examples/class04-02/file_attr.html",
+      "to": "filesystem/index.html#ex=file_attr"
+    },
+    {
+      "from": "examples/class04-02/mode_demo.html",
+      "to": "filesystem/index.html#ex=mode_demo"
+    },
+    {
+      "from": "examples/class04-02/sparse_demo.html",
+      "to": "filesystem/index.html#ex=sparse_demo"
+    },
+    {
+      "from": "examples/class04-02/time_attrs.html",
+      "to": "filesystem/index.html#ex=time_attrs"
+    },
+    {
+      "from": "examples/class04-02/fd_unlink_demo.html",
+      "to": "filesystem/index.html#ex=fd_unlink_demo"
+    },
+    {
+      "from": "examples/class05-01/index.html",
+      "to": "system/index.html#ex=sysprobe"
+    },
+    {
+      "from": "examples/class05-01/sysprobe.html",
+      "to": "system/index.html#ex=sysprobe"
+    },
+    {
+      "from": "examples/class05-01/limit_show.html",
+      "to": "system/index.html#ex=limit_show"
+    },
+    {
+      "from": "examples/class05-01/nofile_demo.html",
+      "to": "system/index.html#ex=nofile_demo"
+    },
+    {
+      "from": "examples/class05-01/proc_probe.html",
+      "to": "system/index.html#ex=proc_probe"
+    },
+    {
+      "from": "examples/class05-01/sysinfo_demo.html",
+      "to": "system/index.html#ex=sysinfo_demo"
+    },
+    {
+      "from": "examples/class05-02/index.html",
+      "to": "system/index.html#ex=calendar_demo"
+    },
+    {
+      "from": "examples/class05-02/calendar_demo.html",
+      "to": "system/index.html#ex=calendar_demo"
+    },
+    {
+      "from": "examples/class05-02/tm_normalize.html",
+      "to": "system/index.html#ex=tm_normalize"
+    },
+    {
+      "from": "examples/class05-02/elapsed_demo.html",
+      "to": "system/index.html#ex=elapsed_demo"
+    },
+    {
+      "from": "examples/class05-02/tslog.html",
+      "to": "system/index.html#ex=tslog"
+    },
+    {
+      "from": "examples/class05-02/clock_show.html",
+      "to": "system/index.html#ex=clock_show"
+    },
+    {
+      "from": "examples/class06-01/index.html",
+      "to": "process-id/index.html#ex=id_probe"
+    },
+    {
+      "from": "examples/class06-01/id_probe.html",
+      "to": "process-id/index.html#ex=id_probe"
+    },
+    {
+      "from": "examples/class06-01/arg_show.html",
+      "to": "process-id/index.html#ex=arg_show"
+    },
+    {
+      "from": "examples/class06-01/env_dump.html",
+      "to": "process-id/index.html#ex=env_dump"
+    },
+    {
+      "from": "examples/class06-01/cwd_probe.html",
+      "to": "process-id/index.html#ex=cwd_probe"
+    },
+    {
+      "from": "examples/class06-01/procinfo.html",
+      "to": "process-id/index.html#ex=procinfo"
+    },
+    {
+      "from": "examples/class07-01/index.html",
+      "to": "process/index.html#ex=addr_show"
+    },
+    {
+      "from": "examples/class07-01/addr_show.html",
+      "to": "process/index.html#ex=addr_show"
+    },
+    {
+      "from": "examples/class07-01/maps_show.html",
+      "to": "process/index.html#ex=maps_show"
+    },
+    {
+      "from": "examples/class07-01/state_show.html",
+      "to": "process/index.html#ex=state_show"
+    },
+    {
+      "from": "examples/class07-01/hold_open.html",
+      "to": "process/index.html#ex=hold_open"
+    },
+    {
+      "from": "examples/class07-01/procdump.html",
+      "to": "process/index.html#ex=procdump"
+    },
+    {
+      "from": "examples/class07-02/index.html",
+      "to": "process/index.html#ex=pagetouch"
+    },
+    {
+      "from": "examples/class07-02/pagetouch.html",
+      "to": "process/index.html#ex=pagetouch"
+    },
+    {
+      "from": "examples/class07-02/pstat.html",
+      "to": "process/index.html#ex=pstat"
+    },
+    {
+      "from": "examples/class07-02/cpu_wait.html",
+      "to": "process/index.html#ex=cpu_wait"
+    },
+    {
+      "from": "examples/class07-02/reap_show.html",
+      "to": "process/index.html#ex=reap_show"
+    },
+    {
+      "from": "examples/class07-02/limit_lab.html",
+      "to": "process/index.html#ex=limit_lab"
+    },
+    {
+      "from": "examples/class09-01/index.html",
+      "to": "signals/index.html#ex=exit_how"
+    },
+    {
+      "from": "examples/class09-01/exit_how.html",
+      "to": "signals/index.html#ex=exit_how"
+    },
+    {
+      "from": "examples/class09-01/catch_int.html",
+      "to": "signals/index.html#ex=catch_int"
+    },
+    {
+      "from": "examples/class09-01/timeout_read.html",
+      "to": "signals/index.html#ex=timeout_read"
+    },
+    {
+      "from": "examples/class09-01/sigmask_show.html",
+      "to": "signals/index.html#ex=sigmask_show"
+    },
+    {
+      "from": "examples/class09-01/sig_names.html",
+      "to": "signals/index.html#ex=sig_names"
+    },
+    {
+      "from": "examples/class09-02/index.html",
+      "to": "signals/index.html#ex=signal_basic"
+    },
+    {
+      "from": "examples/class09-02/signal_basic.html",
+      "to": "signals/index.html#ex=signal_basic"
+    },
+    {
+      "from": "examples/class09-02/signal_self.html",
+      "to": "signals/index.html#ex=signal_self"
+    },
+    {
+      "from": "examples/class09-02/block_pending.html",
+      "to": "signals/index.html#ex=block_pending"
+    },
+    {
+      "from": "examples/class09-02/suspend_demo.html",
+      "to": "signals/index.html#ex=suspend_demo"
+    },
+    {
+      "from": "examples/class09-02/safe_flag.html",
+      "to": "signals/index.html#ex=safe_flag"
+    },
+    {
+      "from": "examples/class09-02/chld_reap.html",
+      "to": "signals/index.html#ex=chld_reap"
+    },
+    {
+      "from": "examples/class09-02/usr_round.html",
+      "to": "signals/index.html#ex=usr_round"
+    },
+    {
+      "from": "examples/class10-01/index.html",
+      "to": "fork-exec/index.html#ex=fork"
+    },
+    {
+      "from": "examples/class10-01/fork.html",
+      "to": "fork-exec/index.html#ex=fork"
+    },
+    {
+      "from": "examples/class10-01/execlp.html",
+      "to": "fork-exec/index.html#ex=execlp"
+    },
+    {
+      "from": "examples/class10-01/execv.html",
+      "to": "fork-exec/index.html#ex=execv"
+    },
+    {
+      "from": "examples/class10-01/forkNexec.html",
+      "to": "fork-exec/index.html#ex=forkNexec"
+    },
+    {
+      "from": "examples/class10-01/wait.html",
+      "to": "fork-exec/index.html#ex=wait"
+    },
+    {
+      "from": "examples/class10-01/waitpid.html",
+      "to": "fork-exec/index.html#ex=waitpid"
+    },
+    {
+      "from": "examples/class10-01/atexit.html",
+      "to": "fork-exec/index.html#ex=atexit"
+    },
+    {
+      "from": "examples/class10-03/index.html",
+      "to": "fork-exec/index.html#ex=forkpool"
+    },
+    {
+      "from": "examples/class10-03/forkpool.html",
+      "to": "fork-exec/index.html#ex=forkpool"
+    },
+    {
+      "from": "examples/class10-03/sigctl.html",
+      "to": "fork-exec/index.html#ex=sigctl"
+    },
+    {
+      "from": "examples/class11-01/index.html",
+      "to": "mmap/index.html#ex=mmap_basic"
+    },
+    {
+      "from": "examples/class11-01/mmap_basic.html",
+      "to": "mmap/index.html#ex=mmap_basic"
+    },
+    {
+      "from": "examples/class11-01/mapcat.html",
+      "to": "mmap/index.html#ex=mapcat"
+    },
+    {
+      "from": "examples/class11-01/mapmode.html",
+      "to": "mmap/index.html#ex=mapmode"
+    },
+    {
+      "from": "examples/class11-01/countnl.html",
+      "to": "mmap/index.html#ex=countnl"
+    },
+    {
+      "from": "examples/class12-01/index.html",
+      "to": "pipes/index.html#ex=pipe_basic"
+    },
+    {
+      "from": "examples/class12-01/pipe_basic.html",
+      "to": "pipes/index.html#ex=pipe_basic"
+    },
+    {
+      "from": "examples/class12-01/pipemsg.html",
+      "to": "pipes/index.html#ex=pipemsg"
+    },
+    {
+      "from": "examples/class12-01/pipe2.html",
+      "to": "pipes/index.html#ex=pipe2"
+    },
+    {
+      "from": "examples/class12-01/pipeio.html",
+      "to": "pipes/index.html#ex=pipeio"
+    },
+    {
+      "from": "examples/class12-02/index.html",
+      "to": "pipes/index.html#ex=pipe_two"
+    },
+    {
+      "from": "examples/class12-02/pipe_two.html",
+      "to": "pipes/index.html#ex=pipe_two"
+    },
+    {
+      "from": "examples/class12-02/pipetalk.html",
+      "to": "pipes/index.html#ex=pipetalk"
+    },
+    {
+      "from": "examples/class12-02/pipeline.html",
+      "to": "pipes/index.html#ex=pipeline"
+    },
+    {
+      "from": "examples/class12-02/fifosrv.html",
+      "to": "pipes/index.html#ex=fifosrv"
+    },
+    {
+      "from": "examples/class13-01/index.html",
+      "to": "ipc/index.html#ex=isolated"
+    },
+    {
+      "from": "examples/class13-01/isolated.html",
+      "to": "ipc/index.html#ex=isolated"
+    },
+    {
+      "from": "examples/class13-01/pmq.html",
+      "to": "ipc/index.html#ex=pmq"
+    },
+    {
+      "from": "examples/class13-01/mqserver.html",
+      "to": "ipc/index.html#ex=mqserver"
+    },
+    {
+      "from": "examples/class13-01/mqclient.html",
+      "to": "ipc/index.html#ex=mqclient"
+    },
+    {
+      "from": "examples/class13-02/index.html",
+      "to": "ipc/index.html#ex=shmhello"
+    },
+    {
+      "from": "examples/class13-02/shmhello.html",
+      "to": "ipc/index.html#ex=shmhello"
+    },
+    {
+      "from": "examples/class13-02/shmrace.html",
+      "to": "ipc/index.html#ex=shmrace"
+    },
+    {
+      "from": "examples/class13-02/semcount.html",
+      "to": "ipc/index.html#ex=semcount"
+    },
+    {
+      "from": "examples/class13-02/ringbuf.html",
+      "to": "ipc/index.html#ex=ringbuf"
+    },
+    {
+      "from": "examples/class13-02/thcount.html",
+      "to": "ipc/index.html#ex=thcount"
+    },
+    {
+      "from": "examples/class13-02/thqueue.html",
+      "to": "ipc/index.html#ex=thqueue"
+    },
+    {
+      "from": "examples/class13-02/thlimit.html",
+      "to": "ipc/index.html#ex=thlimit"
+    },
+    {
+      "from": "examples/class14-01/index.html",
+      "to": "sockets/index.html#ex=sockpair"
+    },
+    {
+      "from": "examples/class14-01/sockpair.html",
+      "to": "sockets/index.html#ex=sockpair"
+    },
+    {
+      "from": "examples/class14-01/userver.html",
+      "to": "sockets/index.html#ex=userver"
+    },
+    {
+      "from": "examples/class14-01/uclient.html",
+      "to": "sockets/index.html#ex=uclient"
+    },
+    {
+      "from": "examples/class14-01/bounds.html",
+      "to": "sockets/index.html#ex=bounds"
+    },
+    {
+      "from": "examples/class14-01/tcpserver.html",
+      "to": "sockets/index.html#ex=tcpserver"
+    },
+    {
+      "from": "examples/class14-01/tcpclient.html",
+      "to": "sockets/index.html#ex=tcpclient"
+    },
+    {
+      "from": "examples/class14-02/index.html",
+      "to": "sockets/index.html#ex=echosrv"
+    },
+    {
+      "from": "examples/class14-02/echosrv.html",
+      "to": "sockets/index.html#ex=echosrv"
+    },
+    {
+      "from": "examples/class14-02/echocli.html",
+      "to": "sockets/index.html#ex=echocli"
+    },
+    {
+      "from": "examples/class14-02/thsrv.html",
+      "to": "sockets/index.html#ex=thsrv"
+    },
+    {
+      "from": "examples/class14-02/chatsrv.html",
+      "to": "sockets/index.html#ex=chatsrv"
+    },
+    {
+      "from": "examples/class14-02/chatcli.html",
+      "to": "sockets/index.html#ex=chatcli"
+    }
+  ]
+}

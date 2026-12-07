@@ -1,0 +1,95 @@
+{
+ "class": "class09-02",
+ "title": {
+  "ko": "소스 분석 — 블록 · 보류 · 시그널 도착의 내부"
+ },
+ "intro": {
+  "ko": "<p>트레이스는 순서 그대로다: <code>rt_sigprocmask</code> 로 막고, <code>rt_sigpending</code> 로 보류를 확인하고, <code>rt_sigsuspend</code> 나 <code>pause</code> 로 기다린다. 아래는 Linux 6.12.40 의 <code>kernel/signal.c</code> 에서 각 단계가 실제로 바꾸는 자료 구조를 본다: 스레드의 <code>blocked</code> 집합, 프로세스의 <code>pending</code> 집합, 그리고 그 둘을 비교하는 배달 결정.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "rt_sigprocmask: 무엇을 막을지"
+   },
+   "file": "kernel/signal.c",
+   "lines": "3202-3230",
+   "symbols": [
+    "__do_sys_rt_sigprocmask"
+   ],
+   "text": {
+    "ko": "<p><code>block_pending hold</code> 의 <code>rt_sigprocmask</code> 다. <code>SIG_BLOCK</code>·<code>SIG_UNBLOCK</code>·<code>SIG_SETMASK</code> 셋 중 하나로 현재 스레드의 <code>blocked</code> 집합을 바꾼다. 막힌 시그널은 사라지지 않고 보류 집합에 쌓인다. <code>fork</code> 전에 <code>rt_sigprocmask</code> 가 나오는 것은 셸과 라이브러리가 그 사이에 시그널이 끼어들지 않게 하려는 것이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "rt_sigpending: 막혀서 쌓인 것 보기"
+   },
+   "file": "kernel/signal.c",
+   "lines": "3274-3287",
+   "symbols": [
+    "__do_sys_rt_sigpending"
+   ],
+   "text": {
+    "ko": "<p>보류 집합은 <code>pending</code> 이라는 비트 집합이다. 이 시스템 콜은 그 집합을 사용자 공간으로 복사해 준다. 트레이스에서 <code>rt_sigpending</code> 를 부른 뒤 프로그램이 <code>SIGINT</code> 가 보류 중이라고 보고하는 이유다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "rt_sigsuspend: 마스크를 잠깐 풀고 잔다"
+   },
+   "file": "kernel/signal.c",
+   "lines": "4697-4727",
+   "symbols": [
+    "__do_sys_rt_sigsuspend",
+    "sigsuspend",
+    "set_current_blocked"
+   ],
+   "text": {
+    "ko": "<p><code>pause</code> 와의 차이가 여기 있다. <code>pause</code> 로 잠들기 전에 마스크를 푸는 사이에 시그널이 오면 놓친다. <code>rt_sigsuspend</code> 는 <em>마스크 교체와 잠들기</em>가 한 시스템 콜 안에서 이루어지므로 그 틈이 없다. 돌아올 때 원래 마스크를 복원한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "tgkill: 스레드 하나를 정확히 지정"
+   },
+   "file": "kernel/signal.c",
+   "lines": "4035-4042",
+   "symbols": [
+    "__do_sys_tgkill",
+    "do_tkill"
+   ],
+   "text": {
+    "ko": "<p><code>signal_self</code> 의 <code>gettid getpid tgkill SIGUSR1</code> 이다. <code>kill</code> 은 프로세스(스레드 그룹)를 지정하지만, <code>tgkill</code> 은 그룹 안의 스레드 하나를 지정한다. glibc 의 <code>raise(3)</code> 를 이렇게 만든다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "complete_signal: 누구를 깨울지 정한다"
+   },
+   "file": "kernel/signal.c",
+   "lines": "994-1065",
+   "symbols": [
+    "complete_signal",
+    "wants_signal",
+    "signal_wake_up"
+   ],
+   "text": {
+    "ko": "<p>보류 집합에 시그널이 올라가도 그것으로 끝이 아니다. 이 함수는 그룹의 스레드를 돌며 그 시그널을 막지 않은 스레드(<code>wants_signal</code>)를 찾아 <code>TIF_SIGPENDING</code> 을 켜고 필요하면 깨운다. 전부 막고 있으면 아무도 깨어나지 않는다. <code>block_pending</code> 이 <code>SIGINT</code> 를 막은 동안 계속 자고 있는 이유다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "SIGCHLD 도 그냥 시그널이다"
+   },
+   "file": "kernel/exit.c",
+   "lines": "731-778",
+   "symbols": [
+    "exit_notify",
+    "do_notify_parent"
+   ],
+   "text": {
+    "ko": "<p><code>chld_reap</code> 의 트레이스에 <code>SIGCHLD … wait4</code> 가 반복된다. 자식이 끝날 때 부모가 받는 <code>SIGCHLD</code> 는 <code>exit_notify</code> 이 <code>do_notify_parent</code> 로 보내는 평범한 시그널이다. 시그널은 <em>알림</em>일 뿐 실제 수거는 <code>wait4</code> 가 한다. 알림을 여러 개 받아도 <code>wait4</code> 를 부르지 않으면 좀비는 남는다.</p>"
+   }
+  }
+ ]
+}

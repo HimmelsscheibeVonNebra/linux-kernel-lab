@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "pipe_two",
-      "source": "pipe_two.c",
+      "source": "class12-02/pipe_two.c",
+      "dir": "class12-02",
       "summary": "방향마다 파이프를 하나씩(req, rep) 만들어 부모가 ping을 보내고 자식이 pong으로 답합니다. 각자 쓰지 않는 끝점을 닫는 규칙을 보여 줍니다.",
       "steps": [
         { "cmd": "./pipe_two", "note": "req = 3,4  rep = 5,6 으로 끝점 넷이 만들어지고, 자식이 질문 5바이트(ping)를 받고 부모가 답 5바이트(pong)를 받는다." },
@@ -16,7 +17,8 @@
     },
     {
       "name": "pipetalk",
-      "source": "pipetalk.c",
+      "source": "class12-02/pipetalk.c",
+      "dir": "class12-02",
       "summary": "파이프 두 개로 부모와 자식이 묻고 답하는 규약(ask)과, 서로 기다리다 멈추는 교착 세 가지를 재현합니다: 둘 다 먼저 읽기(both), 답이 stdio 버퍼에 갇힘(mute), 두 파이프가 모두 가득 참(flood). fix는 쓰는 일을 다른 프로세스에 맡겨 flood를 해결합니다.",
       "steps": [
         { "cmd": "./pipetalk ask", "note": "질문 셋(1 2, 30 40, 500 600)에 답 3, 70, 1100이 차례로 오고, 부모가 닫으면 자식이 EOF를 받고 종료 코드 0으로 끝난다." },
@@ -32,7 +34,8 @@
     },
     {
       "name": "pipeline",
-      "source": "pipeline.c",
+      "source": "class12-02/pipeline.c",
+      "dir": "class12-02",
       "summary": "셸의 CMD1 | CMD2 | ... | CMDN 을 반복문 하나로 만듭니다. 부모는 '앞 파이프의 읽기 끝' 하나만 들고 다니며 단계마다 pipe · fork · dup2 · execvp를 하고, 모두 띄운 뒤 waitpid로 거둡니다.",
       "steps": [
         { "cmd": "./pipeline ls -- sort -r -- head -3", "note": "ls | sort -r | head -3 과 같은 결과가 나오고, stderr에 단계별 종료 코드가 보고된다." },
@@ -48,7 +51,8 @@
     },
     {
       "name": "fifosrv",
-      "source": "fifosrv.c",
+      "source": "class12-02/fifosrv.c",
+      "dir": "class12-02",
       "summary": "FIFO 하나로 여러 클라이언트의 요청을 받는 덧셈 서버입니다. 요청(고정 길이 구조체)은 모두 서버 FIFO로 오고, 답은 클라이언트가 PID를 붙여 만든 전용 FIFO로 돌려보냅니다.",
       "steps": [
         { "cmd": "./fifosrv serve calc & sleep 1; ls -l calc", "note": "서버가 FIFO calc를 만들고 첫 클라이언트를 기다린다 (ls -l 맨 앞 글자가 p)." },

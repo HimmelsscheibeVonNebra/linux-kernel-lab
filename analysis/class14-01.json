@@ -1,0 +1,141 @@
+{
+ "class": "class14-01",
+ "title": {
+  "ko": "소스 분석 — 소켓은 파일이고, 주소는 이름이다"
+ },
+ "intro": {
+  "ko": "<p>트레이스는 서버와 클라이언트가 하는 일을 그대로 보여 준다. 서버: <code>socket unlink bind listen … accept4 read write close accept4</code>. 클라이언트: <code>socket connect read write read close</code>. TCP 서버에는 <code>setsockopt</code> 가 하나 더 있다. 아래는 Linux 6.12.40 의 <code>net/socket.c</code> 와 <code>net/unix/af_unix.c</code>, <code>net/ipv4</code> 에서 이 호출들이 만드는 것를 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "socket(2): __do_sys_socket → sock_create → __sock_create"
+   },
+   "file": "net/socket.c",
+   "lines": "1728-1731",
+   "symbols": [
+    "__do_sys_socket",
+    "sock_create",
+    "__sock_create",
+    "unix_create",
+    "inet_create"
+   ],
+   "text": {
+    "ko": "<p>모든 소켓 프로그램의 첫 호출이다. 껍데기는 세 정수(주소족·종류·프로토콜)를 그대로 <code>sock_create</code> 에 넘긴다. <code>__sock_create</code> 은 <code>struct socket</code> 과 그 inode 를 만들고, 주소족의 처리기(<code>unix_create</code>, <code>inet_create</code>)를 불러 종류에 맞는 프로토콜을 고르게 한다. 그 뒤에야 <code>struct sock</code> 이 생긴다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "sock_alloc_file: 소켓도 파일이다"
+   },
+   "file": "net/socket.c",
+   "lines": "461-481",
+   "symbols": [
+    "sock_alloc_file",
+    "sock_from_file"
+   ],
+   "text": {
+    "ko": "<p>소켓은 <code>file_operations</code> 를 가진 <code>struct file</code> 로 fd 표에 들어간다. 그래서 <code>read</code>·<code>write</code>·<code>close</code> 가 그대로 동작한다. <code>socket()</code> 이 정수 fd 를 돌려주는 이유다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "read · write: sock_read_iter · sock_write_iter"
+   },
+   "file": "net/socket.c",
+   "lines": "1126-1148",
+   "symbols": [
+    "sock_read_iter",
+    "sock_write_iter"
+   ],
+   "text": {
+    "ko": "<p>소켓 fd 에 <code>read</code> 를 하면 이 함수가 파일의 <code>read_iter</code> 로 호출되고, 다시 소켓 종류의 <code>recvmsg</code> 로 넘어간다. <code>read</code> 와 <code>recv</code> 는 커널에서 같은 길이다. 유닉스 도메인은 <code>unix_stream_read_kvec</code>, TCP 는 <code>tcp_recvmsg</code> 이 그 끝이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "bind(2): 유닉스 도메인은 경로가 주소다"
+   },
+   "file": "net/unix/af_unix.c",
+   "lines": "1378-1398",
+   "symbols": [
+    "unix_bind",
+    "unix_bind_bsd",
+    "kern_path_create"
+   ],
+   "text": {
+    "ko": "<p><code>unix_bind</code> 은 주소가일반 경로면 <code>unix_bind_bsd</code> 로, 추상 주소면 <code>unix_bind_abstract</code> 로 보낸다. 경로 주소는 파일 시스텨에 특수 파일(inode)을 <em>만드는</em> 것이다. 트레이스에서 <code>userver</code> 가 <code>unlink</code> 를 먼저 부르는 것은 지난번 실행의 소켓 파일 때문이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "listen(2) · accept4(2): 연결 대기열"
+   },
+   "file": "net/unix/af_unix.c",
+   "lines": "1757-1800",
+   "symbols": [
+    "unix_accept",
+    "unix_listen"
+   ],
+   "text": {
+    "ko": "<p><code>listen</code> 은 소켓을 <code>TCP_LISTEN</code> 상태로 바꾸고 대기열 길이를 정한다. <code>accept4</code> 는 <code>unix_accept</code> 로 큐에 쌓인 연결 요청을 하나 꺼내 <em>새 소켓</em>을 만들어 돌려준다. 듣는 소켓은 그대로 남아 다음 연결을 받는다. 트레이스에서 <code>accept4</code> 가 다음 요청에서 멈춰 있다가 클라이언트가 오면 끝나는 이유다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "connect(2): unix_stream_connect ①"
+   },
+   "file": "net/unix/af_unix.c",
+   "lines": "1546-1580",
+   "symbols": [
+    "unix_stream_connect",
+    "unix_find_other"
+   ],
+   "text": {
+    "ko": "<p>클라이언트의 <code>connect</code> 는 이름으로 듣는 소켓을 찾는다(<code>unix_find_other</code>). 유닉스 도메인에서는 경로가 곧 주소이므로 파일 시스템 조회로 상대를 찾는다. 찾으면 상대의 연결 대기열에 자신을 넣고 깨운다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "경계가 사라지는 곳: SOCK_STREAM 과 SOCK_SEQPACKET"
+   },
+   "file": "net/unix/af_unix.c",
+   "lines": "2405-2414",
+   "symbols": [
+    "unix_seqpacket_recvmsg",
+    "unix_dgram_recvmsg",
+    "unix_stream_read_generic"
+   ],
+   "text": {
+    "ko": "<p><code>bounds seqpacket</code> 의 <code>recvfrom</code> 이 여기로 온다. SEQPACKET 은 한 번 보낸 것을 한 덩어리로 유지하므로 읽기가 메시지 단위로 끝난다. 반면 스트림(<code>unix_stream_read_generic</code>)은 받은 바이트를 이어 붙여 놓기 때문에 <em>경계</em>가 없다. <code>bounds dgram</code> 도 경계를 지킨다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "TCP 연결: tcp_v4_connect ①"
+   },
+   "file": "net/ipv4/tcp_ipv4.c",
+   "lines": "218-260",
+   "symbols": [
+    "tcp_v4_connect",
+    "tcp_v4_route_req"
+   ],
+   "text": {
+    "ko": "<p>TCP 클라이언트의 <code>connect</code> 는 여기서 시작한다. 목적지로 가는 경로를 찾고 원 포트를 고른 뒤 SYN 패킷을 보낸다. 3-way handshake 는 이 함수 안에서 기다리지 않고 소프트 인터럽트 컨텍스트에서 끝난다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "TCP accept: inet_csk_accept ①"
+   },
+   "file": "net/ipv4/inet_connection_sock.c",
+   "lines": "664-700",
+   "symbols": [
+    "inet_csk_accept"
+   ],
+   "text": {
+    "ko": "<p>TCP 서버의 <code>accept4</code> 는 여기서 완성된 연결이 큐에 들어올 때까지 기다린다. SYN 을 받은 시점의 반쪽짜리 연결과 handshake 가 끝난 연결은 다른 큐에 보관된다.</p>"
+   }
+  }
+ ]
+}

@@ -1,0 +1,82 @@
+{
+ "class": "class03-02-text-binary",
+ "title": {
+  "ko": "소스 분석 — FILE* 과 fd 는 커널에서 어떻게 다르게 보이는가"
+ },
+ "intro": {
+  "ko": "<p>텍스트 예제는 <code>open/read/write/lseek</code> 를, 바이너리 예제는 <code>fopen/fread/fwrite/fseek</code> 를 쓴다. 트레이스의 차이는 단 하나, <code>FILE*</code> 예제에 <code>statx</code> 가 더 있다는 것이다(stdio 가 버퍼 크기를 정하려고 파일을 조사). 커널에 도착하는 호출은 같다. 아래는 그 공통 관문과 <code>statx</code> 의 내부를 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "statx(2): 32비트 glibc 의 fstat 는 statx 다"
+   },
+   "file": "fs/stat.c",
+   "lines": "771-799",
+   "symbols": [
+    "__do_sys_statx",
+    "do_statx_fd",
+    "vfs_empty_path"
+   ],
+   "text": {
+    "ko": "<p><code>binary_write</code> 의 트레이스는 <code>openat statx write close</code> 다. <code>fopen</code> 한 뒤 stdio 가 그 파일의 적절한 버퍼 크기(<code>st_blksize</code>)를 묻는 <code>fstat</code> 가 이 <code>statx</code> 이다. 주석에 적혀 있듯 32비트 아키텍처의 glibc 는 <code>fstatat</code> 을 빈 경로와 <code>AT_EMPTY_PATH</code> 를 준 <code>statx</code> 로 만든다. 커널은 그런 호출을 <code>do_statx_fd</code> 로 보내 경로 탐색 없이 fd 로 바로 처리한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "do_statx → vfs_getattr: inode 에서 struct kstat 로"
+   },
+   "file": "fs/stat.c",
+   "lines": "711-733",
+   "symbols": [
+    "do_statx",
+    "vfs_statx",
+    "cp_statx"
+   ],
+   "text": {
+    "ko": "<p>경로로 온 요청은 <code>vfs_statx</code> 이 찾은 파일의 inode 에서 크기·블록 수·시각·권한을 뽑아 커널 내부의 <code>struct kstat</code> 에 담는다. <code>statx</code> 는 호출자가 <code>mask</code> 로 <em>필요한 필드만</em> 고를 수 있게 한 확장이다(옮겨 적는 <code>cp_statx</code> 가 그것을 반영한다). <code>vfs_getattr</code> 은 보안 검사를 한 뒤 파일 시스템의 <code>-&gt;getattr</code> 을 부르는 얇은 포장이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "vfs_getattr"
+   },
+   "file": "fs/stat.c",
+   "lines": "196-208",
+   "symbols": [
+    "vfs_getattr",
+    "vfs_getattr_nosec"
+   ],
+   "text": {
+    "ko": "<p>실제 일은 <code>vfs_getattr_nosec</code> 이 하고, 이 함수는 LSM 보안 검사만 앞에 둔다. 이 게스트 커널은 <code>CONFIG_SECURITY</code> 가 꺼져 있어 사실상 바로 통과한다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "fseek 뒤의 쓰기: generic_file_llseek"
+   },
+   "file": "fs/read_write.c",
+   "lines": "239-246",
+   "symbols": [
+    "generic_file_llseek",
+    "generic_file_llseek_size"
+   ],
+   "text": {
+    "ko": "<p><code>binary_seek numbers.bin 1 99</code> 는 <code>_llseek</code> 로 두 번째 int(인덱스 1, 오프셋 4바이트) 위치로 옮긴 뒤 <code>write</code> 한다. 위치 이동은 <code>f_op-&gt;llseek</code>, 일반 파일의 경우 이 함수가 처리한다. 파일 크기(<code>i_size_read</code>)를 넘겨 <code>SEEK_END</code> 의 기준을 정하는 것까지가 커널의 일이고, 파일 구조에서 몇 번째 레코드인지는 전혀 알지 못한다. 그 해석은 프로그램의 <code>ftell</code>·<code>fseek</code> 에 있다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "FILE* 버퍼와 write(2): 결국 같은 관문"
+   },
+   "file": "fs/read_write.c",
+   "lines": "663-693",
+   "symbols": [
+    "vfs_write"
+   ],
+   "text": {
+    "ko": "<p>트레이스를 비교하면 차이가 보인다. fd 를 직접 쓰는 <code>text_test_write_all</code> 은 <code>write×4</code>, <code>FILE*</code> 의 <code>fwrite</code> 는 <code>write</code> 한 번이다. stdio 가 사용자 공간에서 모은 뒤 버퍼가 차거나 <code>fclose</code> 때 몰아 넘기기 때문이고, 커널이 보는 것은 결국 이 함수다. <code>/dev/full</code> 에 쓸 때 stdio 가 <code>ioctl</code> 로 출력 대상이 터미널인지를 묻는 것도 사용자 공간 라이브러리의 행동이다.</p>"
+   }
+  }
+ ]
+}

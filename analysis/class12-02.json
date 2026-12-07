@@ -1,0 +1,64 @@
+{
+ "class": "class12-02",
+ "title": {
+  "ko": "소스 분석 — 교착 상태는 잠든 두 지점이 서로를 기다리는 것"
+ },
+ "intro": {
+  "ko": "<p><code>pipetalk both</code> 와 <code>mute</code> 의 트레이스는 <code>write … SIGTERM</code> 로 끝난다. 프로그램은 <code>write</code> 안에서 잠들어 있었고 2초 뒤 <code>timeout</code> 이 <code>SIGTERM</code> 을 보냈다. <code>pipeline</code> 의 트레이스에는 <code>pipe2</code>·<code>clone</code>·<code>close</code> 가 단계마다 반복된다. 아래는 그 잠듦과 깨어남이 <code>fs/pipe.c</code>의 어느 줄인지 본다.</p>"
+ },
+ "reading": [
+  {
+   "title": {
+    "ko": "pipe_write: 파이프가 차면 잔다"
+   },
+   "file": "fs/pipe.c",
+   "lines": "548-590",
+   "symbols": [
+    "pipe_write",
+    "pipe_full"
+   ],
+   "text": {
+    "ko": "<p>파이프 버퍼에는 한계가 있다(<code>max_usage</code>). 꽉 찼을 때(<code>pipe_full</code>) 논블로킹이면 <code>-EAGAIN</code>, 아니면 읽는 쪽이 자리를 비울 때까지 잔다. <code>pipetalk both</code> 나 <code>mute</code> 가 <code>timeout</code> 에 걸리는 것은 양쪽이 모두 <code>write</code> 나 <code>read</code> 에서 잠들어 깨울 사람이 없기 때문이다. 교착 상태는 이 잠든 지점 둘이 서로를 기다리는 모양이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "pipe_read: 읽은 뒤 쓰는 쪽을 깨운다"
+   },
+   "file": "fs/pipe.c",
+   "lines": "386-406",
+   "symbols": [
+    "pipe_read"
+   ],
+   "text": {
+    "ko": "<p>읽기가 버퍼에서 꺼내면 그 전에 꽉 차 있던 쓰기 쪽을 깨워야 한다(<code>wake_next_reader</code>). 대기·깨우기의 짝이 이렇게 맞물려 있다. <code>pipetalk flood 2000</code> 에서 쓰기·읽기가 여러 번으로 나뉘는 이유다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "pipe_release: 한쪽이 닫히면 다른 쪽이 깨어난다"
+   },
+   "file": "fs/pipe.c",
+   "lines": "723-744",
+   "symbols": [
+    "pipe_release"
+   ],
+   "text": {
+    "ko": "<p><code>close</code> 는 이 함수로 끝난다. 읽기 쪽 수와 쓰기 쪽 수 중 하나만 0 이 되면(<code>!pipe-&gt;readers != !pipe-&gt;writers</code>) 잠들어 있던 상대를 깨운다. 깨어난 상대는 다시 검사해서 0(파일 끝)이나 <code>EPIPE</code> 를 돌려준다. <code>fifosrv ask</code> 의 <code>close</code> 가 서버의 <code>read</code> 를 끝나게 하는 것이 이것이다.</p>"
+   }
+  },
+  {
+   "title": {
+    "ko": "pipe_poll: 읽을 수 있는지, 쓸 수 있는지"
+   },
+   "file": "fs/pipe.c",
+   "lines": "657-690",
+   "symbols": [
+    "pipe_poll"
+   ],
+   "text": {
+    "ko": "<p><code>poll</code>·<code>select</code> 가 묻는 질문에 답하는 함수다. 버퍼에 데이터가 있거나 쓰기 쪽이 없으면 읽기 가능, 자리가 있거나 읽기 쪽이 없으면 쓰기 가능으로 알린다. 여러 파이프를 한 번에 기다리는 서버가 잠들지 않고 상태를 묻는 통로다.</p>"
+   }
+  }
+ ]
+}

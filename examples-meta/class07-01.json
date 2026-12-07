@@ -5,7 +5,8 @@
   "examples": [
     {
       "name": "addr_show",
-      "source": "addr_show.c",
+      "source": "class07-01/addr_show.c",
+      "dir": "class07-01",
       "summary": "전역(data·bss)·정적·지역(stack)·malloc(heap) 변수의 가상 주소를 출력하고, 지정한 초 동안 살아 있어 /proc/PID/maps와 대조할 수 있게 한다.",
       "steps": [
         { "cmd": "./addr_show", "note": "data·bss·stack·heap 주소가 서로 다른 구역에 있음을 확인" },
@@ -19,7 +20,8 @@
     },
     {
       "name": "maps_show",
-      "source": "maps_show.c",
+      "source": "class07-01/maps_show.c",
+      "dir": "class07-01",
       "summary": "/proc/self/maps를 getline으로 읽어 [heap]·[stack] 행을 출력하고 전체 구역 수와 .so 매핑 수를 센다.",
       "steps": [
         { "cmd": "./maps_show", "note": "heap_region·stack_region 행과 regions/so_regions 개수 확인" },
@@ -32,7 +34,8 @@
     },
     {
       "name": "state_show",
-      "source": "state_show.c",
+      "source": "class07-01/state_show.c",
+      "dir": "class07-01",
       "summary": "sleep으로 잠드는 모드(S)와 CPU를 놓지 않는 --busy 모드(R)를 만들어 /proc/PID/status의 State를 관찰하게 한다.",
       "steps": [
         { "cmd": "./state_show 2", "note": "pid와 관찰 명령 안내, 1초마다 tick 출력" },
@@ -46,7 +49,8 @@
     },
     {
       "name": "hold_open",
-      "source": "hold_open.c",
+      "source": "class07-01/hold_open.c",
+      "dir": "class07-01",
       "summary": "파일을 open한 채 지정한 초 동안 유지해 /proc/PID/fd에서 FD 표를 관찰하게 한다. open은 비어 있는 가장 작은 번호를 돌려준다.",
       "steps": [
         { "cmd": "echo hello > hold.txt", "note": "열어 둘 파일 준비" },
@@ -61,7 +65,8 @@
     },
     {
       "name": "procdump",
-      "source": "procdump.c",
+      "source": "class07-01/procdump.c",
+      "dir": "class07-01",
       "summary": "getpid/getuid, getrlimit, getrusage와 /proc/self/status·/proc/self/fd를 묶어 프로세스의 신원·자원 한계·사용량을 한 보고서로 출력한다.",
       "steps": [
         { "cmd": "./procdump", "note": "pid/ppid, uid, rlimit, CPU 시간, maxrss, State·VmSize·VmRSS, fd_count 확인" },
