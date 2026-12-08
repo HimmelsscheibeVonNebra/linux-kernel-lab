@@ -2431,13 +2431,57 @@
         <div class="read-head">
           <span class="read-n">1</span>
           <h3>setsockopt(SO_REUSEADDR): __do_sys_setsockopt</h3>
-          <a class="read-where" href="#src=net/socket.c:2345" title="소스 뷰어에서 열기"><code>net/socket.c</code> 2345–2367 ↗</a>
-          <span class="read-syms"><a href="#sym=__do_sys_setsockopt"><code>__do_sys_setsockopt</code></a><a href="#sym=__sys_setsockopt"><code>__sys_setsockopt</code></a><a href="#sym=do_tcp_setsockopt"><code>do_tcp_setsockopt</code></a></span>
+          <a class="read-where" href="#src=net/socket.c:2301" title="소스 뷰어에서 열기"><code>net/socket.c</code> 2301–2367 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_setsockopt"><code>__do_sys_setsockopt</code></a><a href="#sym=__sys_setsockopt"><code>__sys_setsockopt</code></a><a href="#sym=do_sock_setsockopt"><code>do_sock_setsockopt</code></a></span>
         </div>
-        <div class="read-text"><p>TCP 서버가 <code>bind</code> 전에 부르는 호출이다. 껍데기는 옵션 값을 사용자 공간에서 복사해 소켓 종류의 <code>setsockopt</code> 로 넘긴다. TCP 의 일반 옵션은 <code>do_tcp_setsockopt</code> 가 처리한다.</p></div>
+        <div class="read-text"><p>TCP 서버가 <code>bind</code> 전에 부르는 호출이다. 껍데기(<code>__sys_setsockopt</code>)는 옵션 값을 여기서 복사하지 않고 사용자 포인터(<code>USER_SOCKPTR</code>) 그대로 <code>do_sock_setsockopt</code> 에 넘긴다. <code>SO_REUSEADDR</code> 같은 <code>SOL_SOCKET</code> 공통 옵션은 <code>sock_setsockopt</code> 가, 프로토콜별 옵션은 <code>ops-&gt;setsockopt</code> 가 처리한다(<code>SOL_TCP</code> 옵션은 <code>net/ipv4/tcp.c</code> 의 <code>do_tcp_setsockopt</code>).</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 2345–2367 · 23줄</summary>
-          <pre class="code excerpt" data-src="net/socket.c" data-from="2345" data-to="2367"><code><span class="ln" data-n="2345">int __sys_setsockopt(int fd, int level, int optname, char __user *user_optval,</span>
+          <summary>원본 발췌 2301–2367 · 67줄</summary>
+          <pre class="code excerpt" data-src="net/socket.c" data-from="2301" data-to="2367"><code><span class="ln" data-n="2301">int do_sock_setsockopt(struct socket *sock, bool compat, int level,</span>
+<span class="ln" data-n="2302">		       int optname, sockptr_t optval, int optlen)</span>
+<span class="ln" data-n="2303">{</span>
+<span class="ln" data-n="2304">	const struct proto_ops *ops;</span>
+<span class="ln" data-n="2305">	char *kernel_optval = NULL;</span>
+<span class="ln" data-n="2306">	int err;</span>
+<span class="ln" data-n="2307"> </span>
+<span class="ln" data-n="2308">	if (optlen &lt; 0)</span>
+<span class="ln" data-n="2309">		return -EINVAL;</span>
+<span class="ln" data-n="2310"> </span>
+<span class="ln" data-n="2311">	err = security_socket_setsockopt(sock, level, optname);</span>
+<span class="ln" data-n="2312">	if (err)</span>
+<span class="ln" data-n="2313">		goto out_put;</span>
+<span class="ln" data-n="2314"> </span>
+<span class="ln" data-n="2315">	if (!compat)</span>
+<span class="ln" data-n="2316">		err = BPF_CGROUP_RUN_PROG_SETSOCKOPT(sock-&gt;sk, &amp;level, &amp;optname,</span>
+<span class="ln" data-n="2317">						     optval, &amp;optlen,</span>
+<span class="ln" data-n="2318">						     &amp;kernel_optval);</span>
+<span class="ln" data-n="2319">	if (err &lt; 0)</span>
+<span class="ln" data-n="2320">		goto out_put;</span>
+<span class="ln" data-n="2321">	if (err &gt; 0) {</span>
+<span class="ln" data-n="2322">		err = 0;</span>
+<span class="ln" data-n="2323">		goto out_put;</span>
+<span class="ln" data-n="2324">	}</span>
+<span class="ln" data-n="2325"> </span>
+<span class="ln" data-n="2326">	if (kernel_optval)</span>
+<span class="ln" data-n="2327">		optval = KERNEL_SOCKPTR(kernel_optval);</span>
+<span class="ln" data-n="2328">	ops = READ_ONCE(sock-&gt;ops);</span>
+<span class="ln" data-n="2329">	if (level == SOL_SOCKET &amp;&amp; !sock_use_custom_sol_socket(sock))</span>
+<span class="ln" data-n="2330">		err = sock_setsockopt(sock, level, optname, optval, optlen);</span>
+<span class="ln" data-n="2331">	else if (unlikely(!ops-&gt;setsockopt))</span>
+<span class="ln" data-n="2332">		err = -EOPNOTSUPP;</span>
+<span class="ln" data-n="2333">	else</span>
+<span class="ln" data-n="2334">		err = ops-&gt;setsockopt(sock, level, optname, optval,</span>
+<span class="ln" data-n="2335">					    optlen);</span>
+<span class="ln" data-n="2336">	kfree(kernel_optval);</span>
+<span class="ln" data-n="2337">out_put:</span>
+<span class="ln" data-n="2338">	return err;</span>
+<span class="ln" data-n="2339">}</span>
+<span class="ln" data-n="2340">EXPORT_SYMBOL(do_sock_setsockopt);</span>
+<span class="ln" data-n="2341"> </span>
+<span class="ln" data-n="2342">/* Set a socket option. Because we don't know the option lengths we have</span>
+<span class="ln" data-n="2343"> * to pass the user mode parameter for the protocols to sort out.</span>
+<span class="ln" data-n="2344"> */</span>
+<span class="ln" data-n="2345">int __sys_setsockopt(int fd, int level, int optname, char __user *user_optval,</span>
 <span class="ln" data-n="2346">		     int optlen)</span>
 <span class="ln" data-n="2347">{</span>
 <span class="ln" data-n="2348">	sockptr_t optval = USER_SOCKPTR(user_optval);</span>
@@ -2465,89 +2509,195 @@
       <article class="read">
         <div class="read-head">
           <span class="read-n">2</span>
-          <h3>이름으로 찾기: getaddrinfo 의 시스템 콜</h3>
-          <a class="read-where" href="#src=fs/select.c:1068" title="소스 뷰어에서 열기"><code>fs/select.c</code> 1068–1099 ↗</a>
-          <span class="read-syms"><a href="#sym=__do_sys_poll"><code>__do_sys_poll</code></a><a href="#sym=do_sys_poll"><code>do_sys_poll</code></a></span>
+          <h3>이름으로 찾기: getaddrinfo 의 시스템 콜, openat</h3>
+          <a class="read-where" href="#src=fs/open.c:1427" title="소스 뷰어에서 열기"><code>fs/open.c</code> 1427–1448 ↗</a>
+          <span class="read-syms"><a href="#sym=__do_sys_openat"><code>__do_sys_openat</code></a><a href="#sym=do_sys_open"><code>do_sys_open</code></a><a href="#sym=do_sys_openat2"><code>do_sys_openat2</code></a></span>
         </div>
-        <div class="read-text"><p><code>echocli nohost</code> 의 트레이스가 길다. <code>socket connect close</code> 두 쌍은 라이브러리가 이름 서비스 캐시 데몬의 소켓에 시도했다가 실패한 것이고, 이어지는 <code>openat</code>·<code>read</code> 들은 <code>/etc/nsswitch.conf</code> 와 <code>/etc/hosts</code> 등을 읽는 것이다. <code>uname</code> 은 자기 호스트 이름을 얻으려는 것이다. 즉 <em>이름 → 주소</em> 변환은 커널의 기능이 아니라 사용자 공간 라이브러리가 파일을 읽어 처리한다. 커널은 그 파일들을 열어 줄 뿐이다.</p></div>
+        <div class="read-text"><p><code>echocli nohost</code> 의 트레이스가 길다. <code>socket connect close</code> 두 쌍은 라이브러리가 이름 서비스 캐시 데몬의 소켓에 시도했다가 실패한 것이고, 이어지는 <code>openat</code>·<code>read</code> 들은 <code>/etc/nsswitch.conf</code> 와 <code>/etc/hosts</code> 등을 읽는 것이다. <code>uname</code> 은 자기 호스트 이름을 얻으려는 것이다. 즉 <em>이름 → 주소</em> 변환은 커널의 기능이 아니라 사용자 공간 라이브러리가 파일을 읽어 처리한다. 커널은 그 파일들을 열어 줄 뿐이다. 커널 쪽에서 <code>openat</code> 은 <code>SYSCALL_DEFINE4(openat)</code> 에서 <code>do_sys_open</code> 으로, 다시 <code>do_sys_openat2</code> 로 이어진다. 경로를 열어 파일 기술자를 돌려주는 안쪽은 3주차 장의 「openat(2)」 항목에서 읽는다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 1068–1099 · 32줄</summary>
-          <pre class="code excerpt" data-src="fs/select.c" data-from="1068" data-to="1099"><code><span class="ln" data-n="1068">SYSCALL_DEFINE3(poll, struct pollfd __user *, ufds, unsigned int, nfds,</span>
-<span class="ln" data-n="1069">		int, timeout_msecs)</span>
-<span class="ln" data-n="1070">{</span>
-<span class="ln" data-n="1071">	struct timespec64 end_time, *to = NULL;</span>
-<span class="ln" data-n="1072">	int ret;</span>
-<span class="ln" data-n="1073"> </span>
-<span class="ln" data-n="1074">	if (timeout_msecs &gt;= 0) {</span>
-<span class="ln" data-n="1075">		to = &amp;end_time;</span>
-<span class="ln" data-n="1076">		poll_select_set_timeout(to, timeout_msecs / MSEC_PER_SEC,</span>
-<span class="ln" data-n="1077">			NSEC_PER_MSEC * (timeout_msecs % MSEC_PER_SEC));</span>
-<span class="ln" data-n="1078">	}</span>
-<span class="ln" data-n="1079"> </span>
-<span class="ln" data-n="1080">	ret = do_sys_poll(ufds, nfds, to);</span>
-<span class="ln" data-n="1081"> </span>
-<span class="ln" data-n="1082">	if (ret == -ERESTARTNOHAND) {</span>
-<span class="ln" data-n="1083">		struct restart_block *restart_block;</span>
-<span class="ln" data-n="1084"> </span>
-<span class="ln" data-n="1085">		restart_block = &amp;current-&gt;restart_block;</span>
-<span class="ln" data-n="1086">		restart_block-&gt;poll.ufds = ufds;</span>
-<span class="ln" data-n="1087">		restart_block-&gt;poll.nfds = nfds;</span>
-<span class="ln" data-n="1088"> </span>
-<span class="ln" data-n="1089">		if (timeout_msecs &gt;= 0) {</span>
-<span class="ln" data-n="1090">			restart_block-&gt;poll.tv_sec = end_time.tv_sec;</span>
-<span class="ln" data-n="1091">			restart_block-&gt;poll.tv_nsec = end_time.tv_nsec;</span>
-<span class="ln" data-n="1092">			restart_block-&gt;poll.has_timeout = 1;</span>
-<span class="ln" data-n="1093">		} else</span>
-<span class="ln" data-n="1094">			restart_block-&gt;poll.has_timeout = 0;</span>
-<span class="ln" data-n="1095"> </span>
-<span class="ln" data-n="1096">		ret = set_restart_fn(restart_block, do_restart_poll);</span>
-<span class="ln" data-n="1097">	}</span>
-<span class="ln" data-n="1098">	return ret;</span>
-<span class="ln" data-n="1099">}</span></code></pre>
+          <summary>원본 발췌 1427–1448 · 22줄</summary>
+          <pre class="code excerpt" data-src="fs/open.c" data-from="1427" data-to="1448"><code><span class="ln" data-n="1427">long do_sys_open(int dfd, const char __user *filename, int flags, umode_t mode)</span>
+<span class="ln" data-n="1428">{</span>
+<span class="ln" data-n="1429">	struct open_how how = build_open_how(flags, mode);</span>
+<span class="ln" data-n="1430">	return do_sys_openat2(dfd, filename, &amp;how);</span>
+<span class="ln" data-n="1431">}</span>
+<span class="ln" data-n="1432"> </span>
+<span class="ln" data-n="1433"> </span>
+<span class="ln" data-n="1434">SYSCALL_DEFINE3(open, const char __user *, filename, int, flags, umode_t, mode)</span>
+<span class="ln" data-n="1435">{</span>
+<span class="ln" data-n="1436">	if (force_o_largefile())</span>
+<span class="ln" data-n="1437">		flags |= O_LARGEFILE;</span>
+<span class="ln" data-n="1438">	return do_sys_open(AT_FDCWD, filename, flags, mode);</span>
+<span class="ln" data-n="1439">}</span>
+<span class="ln" data-n="1440"> </span>
+<span class="ln" data-n="1441">SYSCALL_DEFINE4(openat, int, dfd, const char __user *, filename, int, flags,</span>
+<span class="ln" data-n="1442">		umode_t, mode)</span>
+<span class="ln" data-n="1443">{</span>
+<span class="ln" data-n="1444">	if (force_o_largefile())</span>
+<span class="ln" data-n="1445">		flags |= O_LARGEFILE;</span>
+<span class="ln" data-n="1446">	return do_sys_open(dfd, filename, flags, mode);</span>
+<span class="ln" data-n="1447">}</span>
+<span class="ln" data-n="1448"> </span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">3</span>
-          <h3>스트림에는 경계가 없다: unix_stream_read_generic ①</h3>
-          <a class="read-where" href="#src=net/unix/af_unix.c:2769" title="소스 뷰어에서 열기"><code>net/unix/af_unix.c</code> 2769–2800 ↗</a>
-          <span class="read-syms"><a href="#sym=unix_stream_read_generic"><code>unix_stream_read_generic</code></a></span>
+          <h3>스트림에는 경계가 없다: unix_stream_read_generic</h3>
+          <a class="read-where" href="#src=net/unix/af_unix.c:2812" title="소스 뷰어에서 열기"><code>net/unix/af_unix.c</code> 2812–2959 ↗</a>
+          <span class="read-syms"><a href="#sym=unix_skb_len"><code>unix_skb_len</code></a><a href="#sym=unix_stream_data_wait"><code>unix_stream_data_wait</code></a></span>
         </div>
         <div class="read-text"><p>읽기는 소켓의 수신 큐에 쌓인 덩어리에서 요청한 양만큼 덜어 낸다. 두 번 보낸 <code>hello</code> 와 <code>world</code> 가 한 번의 <code>read</code> 로 <code>helloworld</code> 처럼 읽힐 수 있다. 그래서 14-02 의 서버는 <strong>줄 단위</strong> 버퍼를 두고 직접 나눈다. 경계를 만드는 것은 프로토콜(여기서는 개행 문자)이다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 2769–2800 · 32줄</summary>
-          <pre class="code excerpt" data-src="net/unix/af_unix.c" data-from="2769" data-to="2800"><code><span class="ln" data-n="2769">static int unix_stream_read_generic(struct unix_stream_read_state *state,</span>
-<span class="ln" data-n="2770">				    bool freezable)</span>
-<span class="ln" data-n="2771">{</span>
-<span class="ln" data-n="2772">	struct scm_cookie scm;</span>
-<span class="ln" data-n="2773">	struct socket *sock = state-&gt;socket;</span>
-<span class="ln" data-n="2774">	struct sock *sk = sock-&gt;sk;</span>
-<span class="ln" data-n="2775">	struct unix_sock *u = unix_sk(sk);</span>
-<span class="ln" data-n="2776">	int copied = 0;</span>
-<span class="ln" data-n="2777">	int flags = state-&gt;flags;</span>
-<span class="ln" data-n="2778">	int noblock = flags &amp; MSG_DONTWAIT;</span>
-<span class="ln" data-n="2779">	bool check_creds = false;</span>
-<span class="ln" data-n="2780">	int target;</span>
-<span class="ln" data-n="2781">	int err = 0;</span>
-<span class="ln" data-n="2782">	long timeo;</span>
-<span class="ln" data-n="2783">	int skip;</span>
-<span class="ln" data-n="2784">	size_t size = state-&gt;size;</span>
-<span class="ln" data-n="2785">	unsigned int last_len;</span>
-<span class="ln" data-n="2786"> </span>
-<span class="ln" data-n="2787">	if (unlikely(READ_ONCE(sk-&gt;sk_state) != TCP_ESTABLISHED)) {</span>
-<span class="ln" data-n="2788">		err = -EINVAL;</span>
-<span class="ln" data-n="2789">		goto out;</span>
-<span class="ln" data-n="2790">	}</span>
-<span class="ln" data-n="2791"> </span>
-<span class="ln" data-n="2792">	if (unlikely(flags &amp; MSG_OOB)) {</span>
-<span class="ln" data-n="2793">		err = -EOPNOTSUPP;</span>
-<span class="ln" data-n="2794">#if IS_ENABLED(CONFIG_AF_UNIX_OOB)</span>
-<span class="ln" data-n="2795">		err = unix_stream_recv_urg(state);</span>
-<span class="ln" data-n="2796">#endif</span>
-<span class="ln" data-n="2797">		goto out;</span>
-<span class="ln" data-n="2798">	}</span>
-<span class="ln" data-n="2799"> </span>
-<span class="ln" data-n="2800">	target = sock_rcvlowat(sk, flags &amp; MSG_WAITALL, size);</span></code></pre>
+          <summary>원본 발췌 2812–2959 · 148줄</summary>
+          <pre class="code excerpt" data-src="net/unix/af_unix.c" data-from="2812" data-to="2959"><code><span class="ln" data-n="2812">	do {</span>
+<span class="ln" data-n="2813">		struct sk_buff *skb, *last;</span>
+<span class="ln" data-n="2814">		int chunk;</span>
+<span class="ln" data-n="2815"> </span>
+<span class="ln" data-n="2816">redo:</span>
+<span class="ln" data-n="2817">		unix_state_lock(sk);</span>
+<span class="ln" data-n="2818">		if (sock_flag(sk, SOCK_DEAD)) {</span>
+<span class="ln" data-n="2819">			err = -ECONNRESET;</span>
+<span class="ln" data-n="2820">			goto unlock;</span>
+<span class="ln" data-n="2821">		}</span>
+<span class="ln" data-n="2822">		last = skb = skb_peek(&amp;sk-&gt;sk_receive_queue);</span>
+<span class="ln" data-n="2823">		last_len = last ? last-&gt;len : 0;</span>
+<span class="ln" data-n="2824"> </span>
+<span class="ln" data-n="2825">again:</span>
+<span class="ln" data-n="2826">#if IS_ENABLED(CONFIG_AF_UNIX_OOB)</span>
+<span class="ln" data-n="2827">		if (skb) {</span>
+<span class="ln" data-n="2828">			skb = manage_oob(skb, sk, flags, copied);</span>
+<span class="ln" data-n="2829">			if (!skb &amp;&amp; copied) {</span>
+<span class="ln" data-n="2830">				unix_state_unlock(sk);</span>
+<span class="ln" data-n="2831">				break;</span>
+<span class="ln" data-n="2832">			}</span>
+<span class="ln" data-n="2833">		}</span>
+<span class="ln" data-n="2834">#endif</span>
+<span class="ln" data-n="2835">		if (skb == NULL) {</span>
+<span class="ln" data-n="2836">			if (copied &gt;= target)</span>
+<span class="ln" data-n="2837">				goto unlock;</span>
+<span class="ln" data-n="2838"> </span>
+<span class="ln" data-n="2839">			/*</span>
+<span class="ln" data-n="2840">			 *	POSIX 1003.1g mandates this order.</span>
+<span class="ln" data-n="2841">			 */</span>
+<span class="ln" data-n="2842"> </span>
+<span class="ln" data-n="2843">			err = sock_error(sk);</span>
+<span class="ln" data-n="2844">			if (err)</span>
+<span class="ln" data-n="2845">				goto unlock;</span>
+<span class="ln" data-n="2846">			if (sk-&gt;sk_shutdown &amp; RCV_SHUTDOWN)</span>
+<span class="ln" data-n="2847">				goto unlock;</span>
+<span class="ln" data-n="2848"> </span>
+<span class="ln" data-n="2849">			unix_state_unlock(sk);</span>
+<span class="ln" data-n="2850">			if (!timeo) {</span>
+<span class="ln" data-n="2851">				err = -EAGAIN;</span>
+<span class="ln" data-n="2852">				break;</span>
+<span class="ln" data-n="2853">			}</span>
+<span class="ln" data-n="2854"> </span>
+<span class="ln" data-n="2855">			mutex_unlock(&amp;u-&gt;iolock);</span>
+<span class="ln" data-n="2856"> </span>
+<span class="ln" data-n="2857">			timeo = unix_stream_data_wait(sk, timeo, last,</span>
+<span class="ln" data-n="2858">						      last_len, freezable);</span>
+<span class="ln" data-n="2859"> </span>
+<span class="ln" data-n="2860">			if (signal_pending(current)) {</span>
+<span class="ln" data-n="2861">				err = sock_intr_errno(timeo);</span>
+<span class="ln" data-n="2862">				scm_destroy(&amp;scm);</span>
+<span class="ln" data-n="2863">				goto out;</span>
+<span class="ln" data-n="2864">			}</span>
+<span class="ln" data-n="2865"> </span>
+<span class="ln" data-n="2866">			mutex_lock(&amp;u-&gt;iolock);</span>
+<span class="ln" data-n="2867">			goto redo;</span>
+<span class="ln" data-n="2868">unlock:</span>
+<span class="ln" data-n="2869">			unix_state_unlock(sk);</span>
+<span class="ln" data-n="2870">			break;</span>
+<span class="ln" data-n="2871">		}</span>
+<span class="ln" data-n="2872"> </span>
+<span class="ln" data-n="2873">		while (skip &gt;= unix_skb_len(skb)) {</span>
+<span class="ln" data-n="2874">			skip -= unix_skb_len(skb);</span>
+<span class="ln" data-n="2875">			last = skb;</span>
+<span class="ln" data-n="2876">			last_len = skb-&gt;len;</span>
+<span class="ln" data-n="2877">			skb = skb_peek_next(skb, &amp;sk-&gt;sk_receive_queue);</span>
+<span class="ln" data-n="2878">			if (!skb)</span>
+<span class="ln" data-n="2879">				goto again;</span>
+<span class="ln" data-n="2880">		}</span>
+<span class="ln" data-n="2881"> </span>
+<span class="ln" data-n="2882">		unix_state_unlock(sk);</span>
+<span class="ln" data-n="2883"> </span>
+<span class="ln" data-n="2884">		if (check_creds) {</span>
+<span class="ln" data-n="2885">			/* Never glue messages from different writers */</span>
+<span class="ln" data-n="2886">			if (!unix_skb_scm_eq(skb, &amp;scm))</span>
+<span class="ln" data-n="2887">				break;</span>
+<span class="ln" data-n="2888">		} else if (test_bit(SOCK_PASSCRED, &amp;sock-&gt;flags) ||</span>
+<span class="ln" data-n="2889">			   test_bit(SOCK_PASSPIDFD, &amp;sock-&gt;flags)) {</span>
+<span class="ln" data-n="2890">			/* Copy credentials */</span>
+<span class="ln" data-n="2891">			scm_set_cred(&amp;scm, UNIXCB(skb).pid, UNIXCB(skb).uid, UNIXCB(skb).gid);</span>
+<span class="ln" data-n="2892">			unix_set_secdata(&amp;scm, skb);</span>
+<span class="ln" data-n="2893">			check_creds = true;</span>
+<span class="ln" data-n="2894">		}</span>
+<span class="ln" data-n="2895"> </span>
+<span class="ln" data-n="2896">		/* Copy address just once */</span>
+<span class="ln" data-n="2897">		if (state-&gt;msg &amp;&amp; state-&gt;msg-&gt;msg_name) {</span>
+<span class="ln" data-n="2898">			DECLARE_SOCKADDR(struct sockaddr_un *, sunaddr,</span>
+<span class="ln" data-n="2899">					 state-&gt;msg-&gt;msg_name);</span>
+<span class="ln" data-n="2900">			unix_copy_addr(state-&gt;msg, skb-&gt;sk);</span>
+<span class="ln" data-n="2901"> </span>
+<span class="ln" data-n="2902">			BPF_CGROUP_RUN_PROG_UNIX_RECVMSG_LOCK(sk,</span>
+<span class="ln" data-n="2903">							      state-&gt;msg-&gt;msg_name,</span>
+<span class="ln" data-n="2904">							      &amp;state-&gt;msg-&gt;msg_namelen);</span>
+<span class="ln" data-n="2905"> </span>
+<span class="ln" data-n="2906">			sunaddr = NULL;</span>
+<span class="ln" data-n="2907">		}</span>
+<span class="ln" data-n="2908"> </span>
+<span class="ln" data-n="2909">		chunk = min_t(unsigned int, unix_skb_len(skb) - skip, size);</span>
+<span class="ln" data-n="2910">		chunk = state-&gt;recv_actor(skb, skip, chunk, state);</span>
+<span class="ln" data-n="2911">		if (chunk &lt; 0) {</span>
+<span class="ln" data-n="2912">			if (copied == 0)</span>
+<span class="ln" data-n="2913">				copied = -EFAULT;</span>
+<span class="ln" data-n="2914">			break;</span>
+<span class="ln" data-n="2915">		}</span>
+<span class="ln" data-n="2916">		copied += chunk;</span>
+<span class="ln" data-n="2917">		size -= chunk;</span>
+<span class="ln" data-n="2918"> </span>
+<span class="ln" data-n="2919">		/* Mark read part of skb as used */</span>
+<span class="ln" data-n="2920">		if (!(flags &amp; MSG_PEEK)) {</span>
+<span class="ln" data-n="2921">			UNIXCB(skb).consumed += chunk;</span>
+<span class="ln" data-n="2922"> </span>
+<span class="ln" data-n="2923">			sk_peek_offset_bwd(sk, chunk);</span>
+<span class="ln" data-n="2924"> </span>
+<span class="ln" data-n="2925">			if (UNIXCB(skb).fp) {</span>
+<span class="ln" data-n="2926">				scm_stat_del(sk, skb);</span>
+<span class="ln" data-n="2927">				unix_detach_fds(&amp;scm, skb);</span>
+<span class="ln" data-n="2928">			}</span>
+<span class="ln" data-n="2929"> </span>
+<span class="ln" data-n="2930">			if (unix_skb_len(skb))</span>
+<span class="ln" data-n="2931">				break;</span>
+<span class="ln" data-n="2932"> </span>
+<span class="ln" data-n="2933">			skb_unlink(skb, &amp;sk-&gt;sk_receive_queue);</span>
+<span class="ln" data-n="2934">			consume_skb(skb);</span>
+<span class="ln" data-n="2935"> </span>
+<span class="ln" data-n="2936">			if (scm.fp)</span>
+<span class="ln" data-n="2937">				break;</span>
+<span class="ln" data-n="2938">		} else {</span>
+<span class="ln" data-n="2939">			/* It is questionable, see note in unix_dgram_recvmsg.</span>
+<span class="ln" data-n="2940">			 */</span>
+<span class="ln" data-n="2941">			if (UNIXCB(skb).fp)</span>
+<span class="ln" data-n="2942">				unix_peek_fds(&amp;scm, skb);</span>
+<span class="ln" data-n="2943"> </span>
+<span class="ln" data-n="2944">			sk_peek_offset_fwd(sk, chunk);</span>
+<span class="ln" data-n="2945"> </span>
+<span class="ln" data-n="2946">			if (UNIXCB(skb).fp)</span>
+<span class="ln" data-n="2947">				break;</span>
+<span class="ln" data-n="2948"> </span>
+<span class="ln" data-n="2949">			skip = 0;</span>
+<span class="ln" data-n="2950">			last = skb;</span>
+<span class="ln" data-n="2951">			last_len = skb-&gt;len;</span>
+<span class="ln" data-n="2952">			unix_state_lock(sk);</span>
+<span class="ln" data-n="2953">			skb = skb_peek_next(skb, &amp;sk-&gt;sk_receive_queue);</span>
+<span class="ln" data-n="2954">			if (skb)</span>
+<span class="ln" data-n="2955">				goto again;</span>
+<span class="ln" data-n="2956">			unix_state_unlock(sk);</span>
+<span class="ln" data-n="2957">			break;</span>
+<span class="ln" data-n="2958">		}</span>
+<span class="ln" data-n="2959">	} while (size);</span></code></pre>
         </details>
       </article>
       <article class="read">
@@ -2597,7 +2747,7 @@
           <span class="read-n">5</span>
           <h3>한 번에 여러 명: 스레드 서버의 clone3</h3>
           <a class="read-where" href="#src=kernel/fork.c:3093" title="소스 뷰어에서 열기"><code>kernel/fork.c</code> 3093–3115 ↗</a>
-          <span class="read-syms"><a href="#sym=__do_sys_clone3"><code>__do_sys_clone3</code></a><a href="#sym=copy_process"><code>copy_process</code></a></span>
+          <span class="read-syms"><a href="#sym=__do_sys_clone3"><code>__do_sys_clone3</code></a><a href="#sym=kernel_clone"><code>kernel_clone</code></a></span>
         </div>
         <div class="read-text"><p><code>thsrv</code>·<code>chatsrv</code> 의 트레이스에 <code>accept4</code> 앞뒤로 <code>clone3</code> 가 보인다. 연결이 들어올 때마다 스레드를 하나 만들어 맡긴다. 스레드는 같은 주소 공간을 공유하므로(<code>CLONE_VM</code>) 클라이언트 목록 같은 공유 상태에는 락이 필요하다.</p></div>
         <details class="read-excerpt" open>

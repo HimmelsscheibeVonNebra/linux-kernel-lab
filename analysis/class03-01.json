@@ -9,7 +9,7 @@
  "reading": [
   {
    "title": {
-    "ko": "openat(2): __do_sys_openat → do_sys_openat2"
+    "ko": "openat(2): __do_sys_openat → do_sys_open → do_sys_openat2"
    },
    "file": "fs/open.c",
    "lines": "1399-1425",

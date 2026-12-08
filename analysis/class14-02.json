@@ -12,38 +12,40 @@
     "ko": "setsockopt(SO_REUSEADDR): __do_sys_setsockopt"
    },
    "file": "net/socket.c",
-   "lines": "2345-2367",
+   "lines": "2301-2367",
    "symbols": [
     "__do_sys_setsockopt",
     "__sys_setsockopt",
-    "do_tcp_setsockopt"
+    "do_sock_setsockopt"
    ],
    "text": {
-    "ko": "<p>TCP 서버가 <code>bind</code> 전에 부르는 호출이다. 껍데기는 옵션 값을 사용자 공간에서 복사해 소켓 종류의 <code>setsockopt</code> 로 넘긴다. TCP 의 일반 옵션은 <code>do_tcp_setsockopt</code> 가 처리한다.</p>"
+    "ko": "<p>TCP 서버가 <code>bind</code> 전에 부르는 호출이다. 껍데기(<code>__sys_setsockopt</code>)는 옵션 값을 여기서 복사하지 않고 사용자 포인터(<code>USER_SOCKPTR</code>) 그대로 <code>do_sock_setsockopt</code> 에 넘긴다. <code>SO_REUSEADDR</code> 같은 <code>SOL_SOCKET</code> 공통 옵션은 <code>sock_setsockopt</code> 가, 프로토콜별 옵션은 <code>ops-&gt;setsockopt</code> 가 처리한다(<code>SOL_TCP</code> 옵션은 <code>net/ipv4/tcp.c</code> 의 <code>do_tcp_setsockopt</code>).</p>"
    }
   },
   {
    "title": {
-    "ko": "이름으로 찾기: getaddrinfo 의 시스템 콜"
+    "ko": "이름으로 찾기: getaddrinfo 의 시스템 콜, openat"
    },
-   "file": "fs/select.c",
-   "lines": "1068-1099",
+   "file": "fs/open.c",
+   "lines": "1427-1448",
    "symbols": [
-    "__do_sys_poll",
-    "do_sys_poll"
+    "__do_sys_openat",
+    "do_sys_open",
+    "do_sys_openat2"
    ],
    "text": {
-    "ko": "<p><code>echocli nohost</code> 의 트레이스가 길다. <code>socket connect close</code> 두 쌍은 라이브러리가 이름 서비스 캐시 데몬의 소켓에 시도했다가 실패한 것이고, 이어지는 <code>openat</code>·<code>read</code> 들은 <code>/etc/nsswitch.conf</code> 와 <code>/etc/hosts</code> 등을 읽는 것이다. <code>uname</code> 은 자기 호스트 이름을 얻으려는 것이다. 즉 <em>이름 → 주소</em> 변환은 커널의 기능이 아니라 사용자 공간 라이브러리가 파일을 읽어 처리한다. 커널은 그 파일들을 열어 줄 뿐이다.</p>"
+    "ko": "<p><code>echocli nohost</code> 의 트레이스가 길다. <code>socket connect close</code> 두 쌍은 라이브러리가 이름 서비스 캐시 데몬의 소켓에 시도했다가 실패한 것이고, 이어지는 <code>openat</code>·<code>read</code> 들은 <code>/etc/nsswitch.conf</code> 와 <code>/etc/hosts</code> 등을 읽는 것이다. <code>uname</code> 은 자기 호스트 이름을 얻으려는 것이다. 즉 <em>이름 → 주소</em> 변환은 커널의 기능이 아니라 사용자 공간 라이브러리가 파일을 읽어 처리한다. 커널은 그 파일들을 열어 줄 뿐이다. 커널 쪽에서 <code>openat</code> 은 <code>SYSCALL_DEFINE4(openat)</code> 에서 <code>do_sys_open</code> 으로, 다시 <code>do_sys_openat2</code> 로 이어진다. 경로를 열어 파일 기술자를 돌려주는 안쪽은 3주차 장의 「openat(2)」 항목에서 읽는다.</p>"
    }
   },
   {
    "title": {
-    "ko": "스트림에는 경계가 없다: unix_stream_read_generic ①"
+    "ko": "스트림에는 경계가 없다: unix_stream_read_generic"
    },
    "file": "net/unix/af_unix.c",
-   "lines": "2769-2800",
+   "lines": "2812-2959",
    "symbols": [
-    "unix_stream_read_generic"
+    "unix_skb_len",
+    "unix_stream_data_wait"
    ],
    "text": {
     "ko": "<p>읽기는 소켓의 수신 큐에 쌓인 덩어리에서 요청한 양만큼 덜어 낸다. 두 번 보낸 <code>hello</code> 와 <code>world</code> 가 한 번의 <code>read</code> 로 <code>helloworld</code> 처럼 읽힐 수 있다. 그래서 14-02 의 서버는 <strong>줄 단위</strong> 버퍼를 두고 직접 나눈다. 경계를 만드는 것은 프로토콜(여기서는 개행 문자)이다.</p>"
@@ -71,7 +73,7 @@
    "lines": "3093-3115",
    "symbols": [
     "__do_sys_clone3",
-    "copy_process"
+    "kernel_clone"
    ],
    "text": {
     "ko": "<p><code>thsrv</code>·<code>chatsrv</code> 의 트레이스에 <code>accept4</code> 앞뒤로 <code>clone3</code> 가 보인다. 연결이 들어올 때마다 스레드를 하나 만들어 맡긴다. 스레드는 같은 주소 공간을 공유하므로(<code>CLONE_VM</code>) 클라이언트 목록 같은 공유 상태에는 락이 필요하다.</p>"
