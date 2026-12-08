@@ -1206,13 +1206,53 @@
         <div class="read-head">
           <span class="read-n">1</span>
           <h3>pipe2(2): 한 번에 fd 두 개</h3>
-          <a class="read-where" href="#src=fs/pipe.c:920" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 920–963 ↗</a>
-          <span class="read-syms"><a href="#sym=create_pipe_files"><code>create_pipe_files</code></a><a href="#sym=alloc_pipe_info"><code>alloc_pipe_info</code></a><a href="#sym=__do_sys_pipe2"><code>__do_sys_pipe2</code></a><a href="#sym=pipe_inode_info"><code>pipe_inode_info</code></a></span>
+          <a class="read-where" href="#src=fs/pipe.c:880" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 880–963 ↗</a>
+          <span class="read-syms"><a href="#sym=get_pipe_inode"><code>get_pipe_inode</code></a><a href="#sym=alloc_pipe_info"><code>alloc_pipe_info</code></a><a href="#sym=pipe_inode_info"><code>pipe_inode_info</code></a><a href="#sym=create_pipe_files"><code>create_pipe_files</code></a></span>
         </div>
-        <div class="read-text"><p><code>./pipe_basic</code> 의 첫 호출은 <code>pipe2</code> 다(<code>__do_sys_pipe2</code> 가 <code>__do_pipe2</code> 를 부른다). 커널은 파이프 객체(<code>struct pipe_inode_info</code>) 하나를 만들고 그것을 가리키는 <code>struct file</code> 두 개를 만든다. 하나는 읽기 전용, 다른 하나는 쓰기 전용이다. 즉 파이프는 독립된 파일이 아니라 <em>버퍼를 공유하는 fd 두 개</em>다.</p></div>
+        <div class="read-text"><p><code>./pipe_basic</code> 의 첫 호출은 <code>pipe2</code> 다(<code>__do_sys_pipe2</code> 가 <code>do_pipe2</code> 를 부른다). 커널은 파이프 객체(<code>struct pipe_inode_info</code>) 하나를 만들고 그것을 가리키는 <code>struct file</code> 두 개를 만든다. 하나는 읽기 전용, 다른 하나는 쓰기 전용이다. 즉 파이프는 독립된 파일이 아니라 <em>버퍼를 공유하는 fd 두 개</em>다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 920–963 · 44줄</summary>
-          <pre class="code excerpt" data-src="fs/pipe.c" data-from="920" data-to="963"><code><span class="ln" data-n="920">int create_pipe_files(struct file **res, int flags)</span>
+          <summary>원본 발췌 880–963 · 84줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="880" data-to="963"><code><span class="ln" data-n="880">static struct inode * get_pipe_inode(void)</span>
+<span class="ln" data-n="881">{</span>
+<span class="ln" data-n="882">	struct inode *inode = new_inode_pseudo(pipe_mnt-&gt;mnt_sb);</span>
+<span class="ln" data-n="883">	struct pipe_inode_info *pipe;</span>
+<span class="ln" data-n="884"> </span>
+<span class="ln" data-n="885">	if (!inode)</span>
+<span class="ln" data-n="886">		goto fail_inode;</span>
+<span class="ln" data-n="887"> </span>
+<span class="ln" data-n="888">	inode-&gt;i_ino = get_next_ino();</span>
+<span class="ln" data-n="889"> </span>
+<span class="ln" data-n="890">	pipe = alloc_pipe_info();</span>
+<span class="ln" data-n="891">	if (!pipe)</span>
+<span class="ln" data-n="892">		goto fail_iput;</span>
+<span class="ln" data-n="893"> </span>
+<span class="ln" data-n="894">	inode-&gt;i_pipe = pipe;</span>
+<span class="ln" data-n="895">	pipe-&gt;files = 2;</span>
+<span class="ln" data-n="896">	pipe-&gt;readers = pipe-&gt;writers = 1;</span>
+<span class="ln" data-n="897">	inode-&gt;i_fop = &amp;pipefifo_fops;</span>
+<span class="ln" data-n="898"> </span>
+<span class="ln" data-n="899">	/*</span>
+<span class="ln" data-n="900">	 * Mark the inode dirty from the very beginning,</span>
+<span class="ln" data-n="901">	 * that way it will never be moved to the dirty</span>
+<span class="ln" data-n="902">	 * list because &quot;mark_inode_dirty()&quot; will think</span>
+<span class="ln" data-n="903">	 * that it already _is_ on the dirty list.</span>
+<span class="ln" data-n="904">	 */</span>
+<span class="ln" data-n="905">	inode-&gt;i_state = I_DIRTY;</span>
+<span class="ln" data-n="906">	inode-&gt;i_mode = S_IFIFO | S_IRUSR | S_IWUSR;</span>
+<span class="ln" data-n="907">	inode-&gt;i_uid = current_fsuid();</span>
+<span class="ln" data-n="908">	inode-&gt;i_gid = current_fsgid();</span>
+<span class="ln" data-n="909">	simple_inode_init_ts(inode);</span>
+<span class="ln" data-n="910"> </span>
+<span class="ln" data-n="911">	return inode;</span>
+<span class="ln" data-n="912"> </span>
+<span class="ln" data-n="913">fail_iput:</span>
+<span class="ln" data-n="914">	iput(inode);</span>
+<span class="ln" data-n="915"> </span>
+<span class="ln" data-n="916">fail_inode:</span>
+<span class="ln" data-n="917">	return NULL;</span>
+<span class="ln" data-n="918">}</span>
+<span class="ln" data-n="919"> </span>
+<span class="ln" data-n="920">int create_pipe_files(struct file **res, int flags)</span>
 <span class="ln" data-n="921">{</span>
 <span class="ln" data-n="922">	struct inode *inode = get_pipe_inode();</span>
 <span class="ln" data-n="923">	struct file *f;</span>
@@ -1262,13 +1302,48 @@
         <div class="read-head">
           <span class="read-n">2</span>
           <h3>pipe_read: 비어 있고 쓰는 쪽이 없으면 0</h3>
-          <a class="read-where" href="#src=fs/pipe.c:340" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 340–362 ↗</a>
-          <span class="read-syms"><a href="#sym=pipe_read"><code>pipe_read</code></a><a href="#sym=pipe_empty"><code>pipe_empty</code></a></span>
+          <a class="read-where" href="#src=fs/pipe.c:305" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 305–396 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_empty"><code>pipe_empty</code></a></span>
         </div>
-        <div class="read-text"><p>버퍼가 비어 있을 때의 세 갈래다. 쓰기 쪽 fd 가 모두 닫혔으면(<code>!pipe-&gt;writers</code>) <code>read</code> 는 0 을 돌려주고 이것이 파일 끝이다. 논블로킹이면 <code>-EAGAIN</code>, 아니면 데이터가 들어올 때까지 잔다. <code>pipemsg ok</code> 에서 자식이 쓰고 닫은 뒤 부모의 <code>read</code> 가 끝나는 이치다.</p></div>
+        <div class="read-text"><p>버퍼가 비어 있을 때의 세 갈래다. 쓰기 쪽 fd 가 모두 닫혔으면(<code>!pipe-&gt;writers</code>) <code>read</code> 는 0 을 돌려주고 이것이 파일 끝이다. 논블로킹이면 <code>-EAGAIN</code>, 아니면 데이터가 들어올 때까지 잔다. <code>pipemsg ok</code> 에서 부모가 쓰고 닫은 뒤 자식의 <code>read</code> 가 끝나는 이치다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 340–362 · 23줄</summary>
-          <pre class="code excerpt" data-src="fs/pipe.c" data-from="340" data-to="362"><code><span class="ln" data-n="340">				buf-&gt;len = 0;</span>
+          <summary>원본 발췌 305–396 · 92줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="305" data-to="396"><code><span class="ln" data-n="305">		if (!pipe_empty(head, tail)) {</span>
+<span class="ln" data-n="306">			struct pipe_buffer *buf = &amp;pipe-&gt;bufs[tail &amp; mask];</span>
+<span class="ln" data-n="307">			size_t chars = buf-&gt;len;</span>
+<span class="ln" data-n="308">			size_t written;</span>
+<span class="ln" data-n="309">			int error;</span>
+<span class="ln" data-n="310"> </span>
+<span class="ln" data-n="311">			if (chars &gt; total_len) {</span>
+<span class="ln" data-n="312">				if (buf-&gt;flags &amp; PIPE_BUF_FLAG_WHOLE) {</span>
+<span class="ln" data-n="313">					if (ret == 0)</span>
+<span class="ln" data-n="314">						ret = -ENOBUFS;</span>
+<span class="ln" data-n="315">					break;</span>
+<span class="ln" data-n="316">				}</span>
+<span class="ln" data-n="317">				chars = total_len;</span>
+<span class="ln" data-n="318">			}</span>
+<span class="ln" data-n="319"> </span>
+<span class="ln" data-n="320">			error = pipe_buf_confirm(pipe, buf);</span>
+<span class="ln" data-n="321">			if (error) {</span>
+<span class="ln" data-n="322">				if (!ret)</span>
+<span class="ln" data-n="323">					ret = error;</span>
+<span class="ln" data-n="324">				break;</span>
+<span class="ln" data-n="325">			}</span>
+<span class="ln" data-n="326"> </span>
+<span class="ln" data-n="327">			written = copy_page_to_iter(buf-&gt;page, buf-&gt;offset, chars, to);</span>
+<span class="ln" data-n="328">			if (unlikely(written &lt; chars)) {</span>
+<span class="ln" data-n="329">				if (!ret)</span>
+<span class="ln" data-n="330">					ret = -EFAULT;</span>
+<span class="ln" data-n="331">				break;</span>
+<span class="ln" data-n="332">			}</span>
+<span class="ln" data-n="333">			ret += chars;</span>
+<span class="ln" data-n="334">			buf-&gt;offset += chars;</span>
+<span class="ln" data-n="335">			buf-&gt;len -= chars;</span>
+<span class="ln" data-n="336"> </span>
+<span class="ln" data-n="337">			/* Was it a packet buffer? Clean up and exit */</span>
+<span class="ln" data-n="338">			if (buf-&gt;flags &amp; PIPE_BUF_FLAG_PACKET) {</span>
+<span class="ln" data-n="339">				total_len = chars;</span>
+<span class="ln" data-n="340">				buf-&gt;len = 0;</span>
 <span class="ln" data-n="341">			}</span>
 <span class="ln" data-n="342"> </span>
 <span class="ln" data-n="343">			if (!buf-&gt;len)</span>
@@ -1290,20 +1365,75 @@
 <span class="ln" data-n="359">			break;</span>
 <span class="ln" data-n="360">		}</span>
 <span class="ln" data-n="361">		mutex_unlock(&amp;pipe-&gt;mutex);</span>
-<span class="ln" data-n="362"> </span></code></pre>
+<span class="ln" data-n="362"> </span>
+<span class="ln" data-n="363">		/*</span>
+<span class="ln" data-n="364">		 * We only get here if we didn't actually read anything.</span>
+<span class="ln" data-n="365">		 *</span>
+<span class="ln" data-n="366">		 * However, we could have seen (and removed) a zero-sized</span>
+<span class="ln" data-n="367">		 * pipe buffer, and might have made space in the buffers</span>
+<span class="ln" data-n="368">		 * that way.</span>
+<span class="ln" data-n="369">		 *</span>
+<span class="ln" data-n="370">		 * You can't make zero-sized pipe buffers by doing an empty</span>
+<span class="ln" data-n="371">		 * write (not even in packet mode), but they can happen if</span>
+<span class="ln" data-n="372">		 * the writer gets an EFAULT when trying to fill a buffer</span>
+<span class="ln" data-n="373">		 * that already got allocated and inserted in the buffer</span>
+<span class="ln" data-n="374">		 * array.</span>
+<span class="ln" data-n="375">		 *</span>
+<span class="ln" data-n="376">		 * So we still need to wake up any pending writers in the</span>
+<span class="ln" data-n="377">		 * _very_ unlikely case that the pipe was full, but we got</span>
+<span class="ln" data-n="378">		 * no data.</span>
+<span class="ln" data-n="379">		 */</span>
+<span class="ln" data-n="380">		if (unlikely(was_full))</span>
+<span class="ln" data-n="381">			wake_up_interruptible_sync_poll(&amp;pipe-&gt;wr_wait, EPOLLOUT | EPOLLWRNORM);</span>
+<span class="ln" data-n="382">		kill_fasync(&amp;pipe-&gt;fasync_writers, SIGIO, POLL_OUT);</span>
+<span class="ln" data-n="383"> </span>
+<span class="ln" data-n="384">		/*</span>
+<span class="ln" data-n="385">		 * But because we didn't read anything, at this point we can</span>
+<span class="ln" data-n="386">		 * just return directly with -ERESTARTSYS if we're interrupted,</span>
+<span class="ln" data-n="387">		 * since we've done any required wakeups and there's no need</span>
+<span class="ln" data-n="388">		 * to mark anything accessed. And we've dropped the lock.</span>
+<span class="ln" data-n="389">		 */</span>
+<span class="ln" data-n="390">		if (wait_event_interruptible_exclusive(pipe-&gt;rd_wait, pipe_readable(pipe)) &lt; 0)</span>
+<span class="ln" data-n="391">			return -ERESTARTSYS;</span>
+<span class="ln" data-n="392"> </span>
+<span class="ln" data-n="393">		mutex_lock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="394">		was_full = pipe_full(pipe-&gt;head, pipe-&gt;tail, pipe-&gt;max_usage);</span>
+<span class="ln" data-n="395">		wake_next_reader = true;</span>
+<span class="ln" data-n="396">	}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">3</span>
           <h3>pipe_write: 읽는 쪽이 없으면 SIGPIPE 와 EPIPE</h3>
-          <a class="read-where" href="#src=fs/pipe.c:448" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 448–465 ↗</a>
+          <a class="read-where" href="#src=fs/pipe.c:427" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 427–461 ↗</a>
           <span class="read-syms"><a href="#sym=pipe_write"><code>pipe_write</code></a><a href="#sym=send_sig"><code>send_sig</code></a></span>
         </div>
         <div class="read-text"><p>쓰기를 시작하기 전에 읽기 쪽 fd 가 하나도 없으면 커널은 <code>send_sig(SIGPIPE)</code> 로 자기 자신에게 시그널을 보내고 <code>-EPIPE</code> 를 돌려준다. 트레이스에서 <code>pipemsg sigpipe</code> 는 <code>SIGPIPE</code> 로 끝나고, 시그널을 무시한 <code>epipe</code> 는 오류 메시지를 찍는다. <code>yes | head</code> 파이프라인에서 <code>yes</code> 가 <code>SIGPIPE</code> 로 죽는 것도 이 줄이다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 448–465 · 18줄</summary>
-          <pre class="code excerpt" data-src="fs/pipe.c" data-from="448" data-to="465"><code><span class="ln" data-n="448">	if (pipe_has_watch_queue(pipe))</span>
+          <summary>원본 발췌 427–461 · 35줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="427" data-to="461"><code><span class="ln" data-n="427">static ssize_t</span>
+<span class="ln" data-n="428">pipe_write(struct kiocb *iocb, struct iov_iter *from)</span>
+<span class="ln" data-n="429">{</span>
+<span class="ln" data-n="430">	struct file *filp = iocb-&gt;ki_filp;</span>
+<span class="ln" data-n="431">	struct pipe_inode_info *pipe = filp-&gt;private_data;</span>
+<span class="ln" data-n="432">	unsigned int head;</span>
+<span class="ln" data-n="433">	ssize_t ret = 0;</span>
+<span class="ln" data-n="434">	size_t total_len = iov_iter_count(from);</span>
+<span class="ln" data-n="435">	ssize_t chars;</span>
+<span class="ln" data-n="436">	bool was_empty = false;</span>
+<span class="ln" data-n="437">	bool wake_next_writer = false;</span>
+<span class="ln" data-n="438"> </span>
+<span class="ln" data-n="439">	/*</span>
+<span class="ln" data-n="440">	 * Reject writing to watch queue pipes before the point where we lock</span>
+<span class="ln" data-n="441">	 * the pipe.</span>
+<span class="ln" data-n="442">	 * Otherwise, lockdep would be unhappy if the caller already has another</span>
+<span class="ln" data-n="443">	 * pipe locked.</span>
+<span class="ln" data-n="444">	 * If we had to support locking a normal pipe and a notification pipe at</span>
+<span class="ln" data-n="445">	 * the same time, we could set up lockdep annotations for that, but</span>
+<span class="ln" data-n="446">	 * since we don't actually need that, it's simpler to just bail here.</span>
+<span class="ln" data-n="447">	 */</span>
+<span class="ln" data-n="448">	if (pipe_has_watch_queue(pipe))</span>
 <span class="ln" data-n="449">		return -EXDEV;</span>
 <span class="ln" data-n="450"> </span>
 <span class="ln" data-n="451">	/* Null write succeeds. */</span>
@@ -1316,11 +1446,7 @@
 <span class="ln" data-n="458">		send_sig(SIGPIPE, current, 0);</span>
 <span class="ln" data-n="459">		ret = -EPIPE;</span>
 <span class="ln" data-n="460">		goto out;</span>
-<span class="ln" data-n="461">	}</span>
-<span class="ln" data-n="462"> </span>
-<span class="ln" data-n="463">	/*</span>
-<span class="ln" data-n="464">	 * If it wasn't empty we try to merge new data into</span>
-<span class="ln" data-n="465">	 * the last buffer.</span></code></pre>
+<span class="ln" data-n="461">	}</span></code></pre>
         </details>
       </article>
       <article class="read">
@@ -1365,13 +1491,32 @@
         <div class="read-head">
           <span class="read-n">5</span>
           <h3>dup2(2): 표준 입출력을 파이프 끝에 붙인다</h3>
-          <a class="read-where" href="#src=fs/file.c:1226" title="소스 뷰어에서 열기"><code>fs/file.c</code> 1226–1250 ↗</a>
-          <span class="read-syms"><a href="#sym=do_dup2"><code>do_dup2</code></a><a href="#sym=__do_sys_dup2"><code>__do_sys_dup2</code></a><a href="#sym=replace_fd"><code>replace_fd</code></a></span>
+          <a class="read-where" href="#src=fs/file.c:1207" title="소스 뷰어에서 열기"><code>fs/file.c</code> 1207–1250 ↗</a>
+          <span class="read-syms"><a href="#sym=do_dup2"><code>do_dup2</code></a><a href="#sym=filp_close"><code>filp_close</code></a></span>
         </div>
-        <div class="read-text"><p><code>CMD1 | CMD2</code> 를 프로그램이 직접 만들 때 쓰는 호출이다. <code>do_dup2</code> 는 목표 fd 칸에 이미 있던 파일을 먼저 떼어 내고, 그 칸이 새 파일을 가리키게 한다. fd 표의 칸 하나를 바꾸는 것일 뿐 <code>struct file</code> 은 새로 생기지 않는다. 그 뒤 <code>exec</code> 로 돌아간 <code>ls</code> 는 표준 출력이 파이프라고 생각하고 쓴다.</p></div>
+        <div class="read-text"><p><code>CMD1 | CMD2</code> 를 프로그램이 직접 만들 때 쓰는 호출이다. <code>do_dup2</code> 는 목표 fd 칸에 이미 있던 파일을 <code>tofree</code> 에 적어 두고, 그 칸이 새 파일을 가리키게 한다. 잠금을 놓은 뒤 옛 파일을 <code>filp_close</code> 로 닫는다. fd 표의 칸 하나를 바꾸는 것일 뿐 <code>struct file</code> 은 새로 생기지 않는다. 그 뒤 <code>exec</code> 로 돌아간 <code>ls</code> 는 표준 출력이 파이프라고 생각하고 쓴다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 1226–1250 · 25줄</summary>
-          <pre class="code excerpt" data-src="fs/file.c" data-from="1226" data-to="1250"><code><span class="ln" data-n="1226">	 * tables and this condition does not arise without those.</span>
+          <summary>원본 발췌 1207–1250 · 44줄</summary>
+          <pre class="code excerpt" data-src="fs/file.c" data-from="1207" data-to="1250"><code><span class="ln" data-n="1207">static int do_dup2(struct files_struct *files,</span>
+<span class="ln" data-n="1208">	struct file *file, unsigned fd, unsigned flags)</span>
+<span class="ln" data-n="1209">__releases(&amp;files-&gt;file_lock)</span>
+<span class="ln" data-n="1210">{</span>
+<span class="ln" data-n="1211">	struct file *tofree;</span>
+<span class="ln" data-n="1212">	struct fdtable *fdt;</span>
+<span class="ln" data-n="1213"> </span>
+<span class="ln" data-n="1214">	/*</span>
+<span class="ln" data-n="1215">	 * We need to detect attempts to do dup2() over allocated but still</span>
+<span class="ln" data-n="1216">	 * not finished descriptor.  NB: OpenBSD avoids that at the price of</span>
+<span class="ln" data-n="1217">	 * extra work in their equivalent of fget() - they insert struct</span>
+<span class="ln" data-n="1218">	 * file immediately after grabbing descriptor, mark it larval if</span>
+<span class="ln" data-n="1219">	 * more work (e.g. actual opening) is needed and make sure that</span>
+<span class="ln" data-n="1220">	 * fget() treats larval files as absent.  Potentially interesting,</span>
+<span class="ln" data-n="1221">	 * but while extra work in fget() is trivial, locking implications</span>
+<span class="ln" data-n="1222">	 * and amount of surgery on open()-related paths in VFS are not.</span>
+<span class="ln" data-n="1223">	 * FreeBSD fails with -EBADF in the same situation, NetBSD &quot;solution&quot;</span>
+<span class="ln" data-n="1224">	 * deadlocks in rather amusing ways, AFAICS.  All of that is out of</span>
+<span class="ln" data-n="1225">	 * scope of POSIX or SUS, since neither considers shared descriptor</span>
+<span class="ln" data-n="1226">	 * tables and this condition does not arise without those.</span>
 <span class="ln" data-n="1227">	 */</span>
 <span class="ln" data-n="1228">	fdt = files_fdtable(files);</span>
 <span class="ln" data-n="1229">	fd = array_index_nospec(fd, fdt-&gt;max_fds);</span>
@@ -1402,13 +1547,56 @@
         <div class="read-head">
           <span class="read-n">6</span>
           <h3>FIFO: fifo_open — 상대가 열 때까지 기다린다</h3>
-          <a class="read-where" href="#src=fs/pipe.c:1150" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 1150–1185 ↗</a>
+          <a class="read-where" href="#src=fs/pipe.c:1107" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 1107–1186 ↗</a>
           <span class="read-syms"><a href="#sym=fifo_open"><code>fifo_open</code></a><a href="#sym=wait_for_partner"><code>wait_for_partner</code></a></span>
         </div>
         <div class="read-text"><p><code>mknodat</code> 로 만든 FIFO 는 이름 있는 파이프다. 일반 파이프와 달리 여는 행위 자체가 동기화 지점이다. 읽기 위해 열면 쓰기 쪽이 생길 때까지(<code>wait_for_partner</code>), 쓰기 위해 열면 읽기 쪽이 생길 때까지 <code>openat</code> 안에서 잔다. 트레이스에서 <code>pipeio recv chan</code> 의 <code>openat</code> 이 상대의 <code>send</code> 가 올 때까지 끝나지 않는 이유다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 1150–1185 · 36줄</summary>
-          <pre class="code excerpt" data-src="fs/pipe.c" data-from="1150" data-to="1185"><code><span class="ln" data-n="1150">	 *  opened, even when there is no process writing the FIFO.</span>
+          <summary>원본 발췌 1107–1186 · 80줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="1107" data-to="1186"><code><span class="ln" data-n="1107">static int fifo_open(struct inode *inode, struct file *filp)</span>
+<span class="ln" data-n="1108">{</span>
+<span class="ln" data-n="1109">	struct pipe_inode_info *pipe;</span>
+<span class="ln" data-n="1110">	bool is_pipe = inode-&gt;i_sb-&gt;s_magic == PIPEFS_MAGIC;</span>
+<span class="ln" data-n="1111">	int ret;</span>
+<span class="ln" data-n="1112"> </span>
+<span class="ln" data-n="1113">	filp-&gt;f_pipe = 0;</span>
+<span class="ln" data-n="1114"> </span>
+<span class="ln" data-n="1115">	spin_lock(&amp;inode-&gt;i_lock);</span>
+<span class="ln" data-n="1116">	if (inode-&gt;i_pipe) {</span>
+<span class="ln" data-n="1117">		pipe = inode-&gt;i_pipe;</span>
+<span class="ln" data-n="1118">		pipe-&gt;files++;</span>
+<span class="ln" data-n="1119">		spin_unlock(&amp;inode-&gt;i_lock);</span>
+<span class="ln" data-n="1120">	} else {</span>
+<span class="ln" data-n="1121">		spin_unlock(&amp;inode-&gt;i_lock);</span>
+<span class="ln" data-n="1122">		pipe = alloc_pipe_info();</span>
+<span class="ln" data-n="1123">		if (!pipe)</span>
+<span class="ln" data-n="1124">			return -ENOMEM;</span>
+<span class="ln" data-n="1125">		pipe-&gt;files = 1;</span>
+<span class="ln" data-n="1126">		spin_lock(&amp;inode-&gt;i_lock);</span>
+<span class="ln" data-n="1127">		if (unlikely(inode-&gt;i_pipe)) {</span>
+<span class="ln" data-n="1128">			inode-&gt;i_pipe-&gt;files++;</span>
+<span class="ln" data-n="1129">			spin_unlock(&amp;inode-&gt;i_lock);</span>
+<span class="ln" data-n="1130">			free_pipe_info(pipe);</span>
+<span class="ln" data-n="1131">			pipe = inode-&gt;i_pipe;</span>
+<span class="ln" data-n="1132">		} else {</span>
+<span class="ln" data-n="1133">			inode-&gt;i_pipe = pipe;</span>
+<span class="ln" data-n="1134">			spin_unlock(&amp;inode-&gt;i_lock);</span>
+<span class="ln" data-n="1135">		}</span>
+<span class="ln" data-n="1136">	}</span>
+<span class="ln" data-n="1137">	filp-&gt;private_data = pipe;</span>
+<span class="ln" data-n="1138">	/* OK, we have a pipe and it's pinned down */</span>
+<span class="ln" data-n="1139"> </span>
+<span class="ln" data-n="1140">	mutex_lock(&amp;pipe-&gt;mutex);</span>
+<span class="ln" data-n="1141"> </span>
+<span class="ln" data-n="1142">	/* We can only do regular read/write on fifos */</span>
+<span class="ln" data-n="1143">	stream_open(inode, filp);</span>
+<span class="ln" data-n="1144"> </span>
+<span class="ln" data-n="1145">	switch (filp-&gt;f_mode &amp; (FMODE_READ | FMODE_WRITE)) {</span>
+<span class="ln" data-n="1146">	case FMODE_READ:</span>
+<span class="ln" data-n="1147">	/*</span>
+<span class="ln" data-n="1148">	 *  O_RDONLY</span>
+<span class="ln" data-n="1149">	 *  POSIX.1 says that O_NONBLOCK means return with the FIFO</span>
+<span class="ln" data-n="1150">	 *  opened, even when there is no process writing the FIFO.</span>
 <span class="ln" data-n="1151">	 */</span>
 <span class="ln" data-n="1152">		pipe-&gt;r_counter++;</span>
 <span class="ln" data-n="1153">		if (pipe-&gt;readers++ == 0)</span>
@@ -1443,7 +1631,8 @@
 <span class="ln" data-n="1182">		if (!is_pipe &amp;&amp; !pipe-&gt;readers) {</span>
 <span class="ln" data-n="1183">			if (wait_for_partner(pipe, &amp;pipe-&gt;r_counter))</span>
 <span class="ln" data-n="1184">				goto err_wr;</span>
-<span class="ln" data-n="1185">		}</span></code></pre>
+<span class="ln" data-n="1185">		}</span>
+<span class="ln" data-n="1186">		break;</span></code></pre>
         </details>
       </article>
     </section>
@@ -1454,18 +1643,13 @@
         <div class="read-head">
           <span class="read-n">1</span>
           <h3>pipe_write: 파이프가 차면 잔다</h3>
-          <a class="read-where" href="#src=fs/pipe.c:548" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 548–590 ↗</a>
-          <span class="read-syms"><a href="#sym=pipe_write"><code>pipe_write</code></a><a href="#sym=pipe_full"><code>pipe_full</code></a></span>
+          <a class="read-where" href="#src=fs/pipe.c:553" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 553–583 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_full"><code>pipe_full</code></a></span>
         </div>
         <div class="read-text"><p>파이프 버퍼에는 한계가 있다(<code>max_usage</code>). 꽉 찼을 때(<code>pipe_full</code>) 논블로킹이면 <code>-EAGAIN</code>, 아니면 읽는 쪽이 자리를 비울 때까지 잔다. <code>pipetalk both</code> 나 <code>mute</code> 가 <code>timeout</code> 에 걸리는 것은 양쪽이 모두 <code>write</code> 나 <code>read</code> 에서 잠들어 깨울 사람이 없기 때문이다. 교착 상태는 이 잠든 지점 둘이 서로를 기다리는 모양이다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 548–590 · 43줄</summary>
-          <pre class="code excerpt" data-src="fs/pipe.c" data-from="548" data-to="590"><code><span class="ln" data-n="548"> </span>
-<span class="ln" data-n="549">			if (!iov_iter_count(from))</span>
-<span class="ln" data-n="550">				break;</span>
-<span class="ln" data-n="551">		}</span>
-<span class="ln" data-n="552"> </span>
-<span class="ln" data-n="553">		if (!pipe_full(head, pipe-&gt;tail, pipe-&gt;max_usage))</span>
+          <summary>원본 발췌 553–583 · 31줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="553" data-to="583"><code><span class="ln" data-n="553">		if (!pipe_full(head, pipe-&gt;tail, pipe-&gt;max_usage))</span>
 <span class="ln" data-n="554">			continue;</span>
 <span class="ln" data-n="555"> </span>
 <span class="ln" data-n="556">		/* Wait for buffer space to become available. */</span>
@@ -1495,31 +1679,20 @@
 <span class="ln" data-n="580">		mutex_lock(&amp;pipe-&gt;mutex);</span>
 <span class="ln" data-n="581">		was_empty = pipe_empty(pipe-&gt;head, pipe-&gt;tail);</span>
 <span class="ln" data-n="582">		wake_next_writer = true;</span>
-<span class="ln" data-n="583">	}</span>
-<span class="ln" data-n="584">out:</span>
-<span class="ln" data-n="585">	if (pipe_full(pipe-&gt;head, pipe-&gt;tail, pipe-&gt;max_usage))</span>
-<span class="ln" data-n="586">		wake_next_writer = false;</span>
-<span class="ln" data-n="587">	mutex_unlock(&amp;pipe-&gt;mutex);</span>
-<span class="ln" data-n="588"> </span>
-<span class="ln" data-n="589">	/*</span>
-<span class="ln" data-n="590">	 * If we do do a wakeup event, we do a 'sync' wakeup, because we</span></code></pre>
+<span class="ln" data-n="583">	}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">2</span>
           <h3>pipe_read: 읽은 뒤 쓰는 쪽을 깨운다</h3>
-          <a class="read-where" href="#src=fs/pipe.c:386" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 386–406 ↗</a>
-          <span class="read-syms"><a href="#sym=pipe_read"><code>pipe_read</code></a></span>
+          <a class="read-where" href="#src=fs/pipe.c:390" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 390–409 ↗</a>
+          <span class="read-syms"><a href="#sym=pipe_full"><code>pipe_full</code></a><a href="#sym=pipe_empty"><code>pipe_empty</code></a></span>
         </div>
-        <div class="read-text"><p>읽기가 버퍼에서 꺼내면 그 전에 꽉 차 있던 쓰기 쪽을 깨워야 한다(<code>wake_next_reader</code>). 대기·깨우기의 짝이 이렇게 맞물려 있다. <code>pipetalk flood 2000</code> 에서 쓰기·읽기가 여러 번으로 나뉘는 이유다.</p></div>
+        <div class="read-text"><p>읽기가 버퍼에서 꺼내면 그 전에 꽉 차 있던 쓰기 쪽을 깨워야 한다(<code>was_full</code>). 대기·깨우기의 짝이 이렇게 맞물려 있다. <code>pipetalk flood 2000</code> 에서 쓰기·읽기가 여러 번으로 나뉘는 이유다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 386–406 · 21줄</summary>
-          <pre class="code excerpt" data-src="fs/pipe.c" data-from="386" data-to="406"><code><span class="ln" data-n="386">		 * just return directly with -ERESTARTSYS if we're interrupted,</span>
-<span class="ln" data-n="387">		 * since we've done any required wakeups and there's no need</span>
-<span class="ln" data-n="388">		 * to mark anything accessed. And we've dropped the lock.</span>
-<span class="ln" data-n="389">		 */</span>
-<span class="ln" data-n="390">		if (wait_event_interruptible_exclusive(pipe-&gt;rd_wait, pipe_readable(pipe)) &lt; 0)</span>
+          <summary>원본 발췌 390–409 · 20줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="390" data-to="409"><code><span class="ln" data-n="390">		if (wait_event_interruptible_exclusive(pipe-&gt;rd_wait, pipe_readable(pipe)) &lt; 0)</span>
 <span class="ln" data-n="391">			return -ERESTARTSYS;</span>
 <span class="ln" data-n="392"> </span>
 <span class="ln" data-n="393">		mutex_lock(&amp;pipe-&gt;mutex);</span>
@@ -1535,20 +1708,24 @@
 <span class="ln" data-n="403">	if (wake_next_reader)</span>
 <span class="ln" data-n="404">		wake_up_interruptible_sync_poll(&amp;pipe-&gt;rd_wait, EPOLLIN | EPOLLRDNORM);</span>
 <span class="ln" data-n="405">	kill_fasync(&amp;pipe-&gt;fasync_writers, SIGIO, POLL_OUT);</span>
-<span class="ln" data-n="406">	if (ret &gt; 0)</span></code></pre>
+<span class="ln" data-n="406">	if (ret &gt; 0)</span>
+<span class="ln" data-n="407">		file_accessed(filp);</span>
+<span class="ln" data-n="408">	return ret;</span>
+<span class="ln" data-n="409">}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">3</span>
           <h3>pipe_release: 한쪽이 닫히면 다른 쪽이 깨어난다</h3>
-          <a class="read-where" href="#src=fs/pipe.c:723" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 723–744 ↗</a>
+          <a class="read-where" href="#src=fs/pipe.c:722" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 722–744 ↗</a>
           <span class="read-syms"><a href="#sym=pipe_release"><code>pipe_release</code></a></span>
         </div>
-        <div class="read-text"><p><code>close</code> 는 이 함수로 끝난다. 읽기 쪽 수와 쓰기 쪽 수 중 하나만 0 이 되면(<code>!pipe-&gt;readers != !pipe-&gt;writers</code>) 잠들어 있던 상대를 깨운다. 깨어난 상대는 다시 검사해서 0(파일 끝)이나 <code>EPIPE</code> 를 돌려준다. <code>fifosrv ask</code> 의 <code>close</code> 가 서버의 <code>read</code> 를 끝나게 하는 것이 이것이다.</p></div>
+        <div class="read-text"><p><code>close</code> 는 이 함수로 끝난다. 읽기 쪽 수와 쓰기 쪽 수 중 하나만 0 이 되면(<code>!pipe-&gt;readers != !pipe-&gt;writers</code>) 잠들어 있던 상대를 깨운다. 깨어난 상대는 다시 검사해서 0(파일 끝)이나 <code>EPIPE</code> 를 돌려준다. <code>pipetalk ask</code> 에서 부모의 <code>close</code> 가 자식의 <code>read</code> 를 끝나게 하는 것이 이것이다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 723–744 · 22줄</summary>
-          <pre class="code excerpt" data-src="fs/pipe.c" data-from="723" data-to="744"><code><span class="ln" data-n="723">pipe_release(struct inode *inode, struct file *file)</span>
+          <summary>원본 발췌 722–744 · 23줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="722" data-to="744"><code><span class="ln" data-n="722">static int</span>
+<span class="ln" data-n="723">pipe_release(struct inode *inode, struct file *file)</span>
 <span class="ln" data-n="724">{</span>
 <span class="ln" data-n="725">	struct pipe_inode_info *pipe = file-&gt;private_data;</span>
 <span class="ln" data-n="726"> </span>
@@ -1576,13 +1753,14 @@
         <div class="read-head">
           <span class="read-n">4</span>
           <h3>pipe_poll: 읽을 수 있는지, 쓸 수 있는지</h3>
-          <a class="read-where" href="#src=fs/pipe.c:657" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 657–690 ↗</a>
+          <a class="read-where" href="#src=fs/pipe.c:656" title="소스 뷰어에서 열기"><code>fs/pipe.c</code> 656–705 ↗</a>
           <span class="read-syms"><a href="#sym=pipe_poll"><code>pipe_poll</code></a></span>
         </div>
         <div class="read-text"><p><code>poll</code>·<code>select</code> 가 묻는 질문에 답하는 함수다. 버퍼에 데이터가 있거나 쓰기 쪽이 없으면 읽기 가능, 자리가 있거나 읽기 쪽이 없으면 쓰기 가능으로 알린다. 여러 파이프를 한 번에 기다리는 서버가 잠들지 않고 상태를 묻는 통로다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 657–690 · 34줄</summary>
-          <pre class="code excerpt" data-src="fs/pipe.c" data-from="657" data-to="690"><code><span class="ln" data-n="657">pipe_poll(struct file *filp, poll_table *wait)</span>
+          <summary>원본 발췌 656–705 · 50줄</summary>
+          <pre class="code excerpt" data-src="fs/pipe.c" data-from="656" data-to="705"><code><span class="ln" data-n="656">static __poll_t</span>
+<span class="ln" data-n="657">pipe_poll(struct file *filp, poll_table *wait)</span>
 <span class="ln" data-n="658">{</span>
 <span class="ln" data-n="659">	__poll_t mask;</span>
 <span class="ln" data-n="660">	struct pipe_inode_info *pipe = filp-&gt;private_data;</span>
@@ -1615,7 +1793,22 @@
 <span class="ln" data-n="687">		if (!pipe_empty(head, tail))</span>
 <span class="ln" data-n="688">			mask |= EPOLLIN | EPOLLRDNORM;</span>
 <span class="ln" data-n="689">		if (!pipe-&gt;writers &amp;&amp; filp-&gt;f_pipe != pipe-&gt;w_counter)</span>
-<span class="ln" data-n="690">			mask |= EPOLLHUP;</span></code></pre>
+<span class="ln" data-n="690">			mask |= EPOLLHUP;</span>
+<span class="ln" data-n="691">	}</span>
+<span class="ln" data-n="692"> </span>
+<span class="ln" data-n="693">	if (filp-&gt;f_mode &amp; FMODE_WRITE) {</span>
+<span class="ln" data-n="694">		if (!pipe_full(head, tail, pipe-&gt;max_usage))</span>
+<span class="ln" data-n="695">			mask |= EPOLLOUT | EPOLLWRNORM;</span>
+<span class="ln" data-n="696">		/*</span>
+<span class="ln" data-n="697">		 * Most Unices do not set EPOLLERR for FIFOs but on Linux they</span>
+<span class="ln" data-n="698">		 * behave exactly like pipes for poll().</span>
+<span class="ln" data-n="699">		 */</span>
+<span class="ln" data-n="700">		if (!pipe-&gt;readers)</span>
+<span class="ln" data-n="701">			mask |= EPOLLERR;</span>
+<span class="ln" data-n="702">	}</span>
+<span class="ln" data-n="703"> </span>
+<span class="ln" data-n="704">	return mask;</span>
+<span class="ln" data-n="705">}</span></code></pre>
         </details>
       </article>
     </section>

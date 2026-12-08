@@ -19,7 +19,7 @@
     "finish_fault"
    ],
    "text": {
-    "ko": "<p><code>pagetouch</code> 는 <code>mmap2</code> 로 매핑을 만든 뒤 페이지마다 한 번씩 건드린다. 매핑을 만들 때는 아무것도 할당되지 않고, 처음 접근하는 순간 CPU 가 페이지 폴트 예외를 일으키고 커널의 <code>handle_mm_fault</code> 계열이 처리한다. 파일 매핑에서 읽기 폴트는 이 함수가 받아 페이지 캐시에서 페이지를 찾아 물리 페이지와 연결한다.</p>"
+    "ko": "<p><code>pagetouch</code> 는 <code>malloc</code> 으로 받은 큰 블록(<code>mmap2</code> 로 만들어지는 익명 매핑)을 페이지마다 한 번씩 건드린다. 매핑을 만들 때는 아무것도 할당되지 않고, 처음 접근하는 순간 CPU 가 페이지 폴트 예외를 일으키고 커널의 <code>handle_mm_fault</code> 계열이 처리한다. 이 익명 영역의 쓰기 폴트는 <code>do_anonymous_page</code> 가 맡고, 파일 매핑에서 읽기 폴트는 이 함수가 받아 페이지 캐시에서 페이지를 찾아 물리 페이지와 연결한다.</p>"
    }
   },
   {
@@ -60,11 +60,11 @@
    "lines": "731-778",
    "symbols": [
     "exit_notify",
-    "do_notify_parent",
-    "find_new_reaper"
+    "forget_original_parent",
+    "do_notify_parent"
    ],
    "text": {
-    "ko": "<p><code>do_exit</code> 의 뒷부분이다. 부모가 자식의 종료를 무시하도록 되어 있으면(<code>SIGCHLD</code> 무시) 바로 거두고, 아니면 <code>EXIT_ZOMBIE</code> 로 두고 <code>SIGCHLD</code> 를 보낸다. 부모가 먼저 죽은 고아는 자식들을 init(1번)에게 넘긴다(<code>find_new_reaper</code>). <code>reap_show orphan</code> 이 관찰하는 것이다.</p>"
+    "ko": "<p><code>do_exit</code> 의 뒷부분이다. 부모가 자식의 종료를 무시하도록 되어 있으면(<code>SIGCHLD</code> 무시) 바로 거두고, 아니면 <code>EXIT_ZOMBIE</code> 로 두고 <code>SIGCHLD</code> 를 보낸다. 부모가 먼저 죽은 고아는 <code>forget_original_parent</code> 가 자식들을 init(1번)에게 다시 붙인다(새 부모는 <code>find_new_reaper</code> 가 고른다). <code>reap_show orphan</code> 이 관찰하는 것이다.</p>"
    }
   },
   {

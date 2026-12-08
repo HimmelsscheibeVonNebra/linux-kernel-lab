@@ -12,9 +12,8 @@
     "ko": "pipe_write: 파이프가 차면 잔다"
    },
    "file": "fs/pipe.c",
-   "lines": "548-590",
+   "lines": "553-583",
    "symbols": [
-    "pipe_write",
     "pipe_full"
    ],
    "text": {
@@ -26,12 +25,13 @@
     "ko": "pipe_read: 읽은 뒤 쓰는 쪽을 깨운다"
    },
    "file": "fs/pipe.c",
-   "lines": "386-406",
+   "lines": "390-409",
    "symbols": [
-    "pipe_read"
+    "pipe_full",
+    "pipe_empty"
    ],
    "text": {
-    "ko": "<p>읽기가 버퍼에서 꺼내면 그 전에 꽉 차 있던 쓰기 쪽을 깨워야 한다(<code>wake_next_reader</code>). 대기·깨우기의 짝이 이렇게 맞물려 있다. <code>pipetalk flood 2000</code> 에서 쓰기·읽기가 여러 번으로 나뉘는 이유다.</p>"
+    "ko": "<p>읽기가 버퍼에서 꺼내면 그 전에 꽉 차 있던 쓰기 쪽을 깨워야 한다(<code>was_full</code>). 대기·깨우기의 짝이 이렇게 맞물려 있다. <code>pipetalk flood 2000</code> 에서 쓰기·읽기가 여러 번으로 나뉘는 이유다.</p>"
    }
   },
   {
@@ -39,12 +39,12 @@
     "ko": "pipe_release: 한쪽이 닫히면 다른 쪽이 깨어난다"
    },
    "file": "fs/pipe.c",
-   "lines": "723-744",
+   "lines": "722-744",
    "symbols": [
     "pipe_release"
    ],
    "text": {
-    "ko": "<p><code>close</code> 는 이 함수로 끝난다. 읽기 쪽 수와 쓰기 쪽 수 중 하나만 0 이 되면(<code>!pipe-&gt;readers != !pipe-&gt;writers</code>) 잠들어 있던 상대를 깨운다. 깨어난 상대는 다시 검사해서 0(파일 끝)이나 <code>EPIPE</code> 를 돌려준다. <code>fifosrv ask</code> 의 <code>close</code> 가 서버의 <code>read</code> 를 끝나게 하는 것이 이것이다.</p>"
+    "ko": "<p><code>close</code> 는 이 함수로 끝난다. 읽기 쪽 수와 쓰기 쪽 수 중 하나만 0 이 되면(<code>!pipe-&gt;readers != !pipe-&gt;writers</code>) 잠들어 있던 상대를 깨운다. 깨어난 상대는 다시 검사해서 0(파일 끝)이나 <code>EPIPE</code> 를 돌려준다. <code>pipetalk ask</code> 에서 부모의 <code>close</code> 가 자식의 <code>read</code> 를 끝나게 하는 것이 이것이다.</p>"
    }
   },
   {
@@ -52,7 +52,7 @@
     "ko": "pipe_poll: 읽을 수 있는지, 쓸 수 있는지"
    },
    "file": "fs/pipe.c",
-   "lines": "657-690",
+   "lines": "656-705",
    "symbols": [
     "pipe_poll"
    ],

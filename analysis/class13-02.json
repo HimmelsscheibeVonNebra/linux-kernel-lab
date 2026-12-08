@@ -12,11 +12,11 @@
     "ko": "ftruncate(2): 공유 메모리에 크기를 준다"
    },
    "file": "fs/open.c",
-   "lines": "156-186",
+   "lines": "156-227",
    "symbols": [
     "do_ftruncate",
-    "__do_sys_ftruncate",
-    "vfs_truncate"
+    "do_truncate",
+    "__do_sys_ftruncate"
    ],
    "text": {
     "ko": "<p><code>shmhello write</code> 의 <code>openat ftruncate mmap2</code> 순서다. <code>shm_open</code> 은 <code>/dev/shm</code>(tmpfs) 에 보통 파일을 하나 만들 뿐이고, 새 파일의 크기는 0 이라 매핑해도 아무것도 없다. <code>do_ftruncate</code> 가 inode 의 크기(<code>i_size</code>)를 늘려야 <code>mmap</code> 으로 쓸 수 있는 영역이 생긴다.</p>"
@@ -27,7 +27,7 @@
     "ko": "do_futex: 명령 하나로 나뉘는 futex"
    },
    "file": "kernel/futex/syscalls.c",
-   "lines": "84-131",
+   "lines": "84-180",
    "symbols": [
     "do_futex",
     "__do_sys_futex",
@@ -43,14 +43,15 @@
     "ko": "futex_wait: 값이 그대로일 때만 잔다"
    },
    "file": "kernel/futex/waitwake.c",
-   "lines": "688-718",
+   "lines": "592-718",
    "symbols": [
     "futex_wait",
     "futex_wait_setup",
-    "futex_wait_queue"
+    "futex_wait_queue",
+    "__futex_wait"
    ],
    "text": {
-    "ko": "<p>기다리는 쪽의 앞부분이다. <code>futex_wait_setup</code> 이 사용자 공간의 값이 호출자가 예상한 값과 같은지 확인한 뒤에야 대기 큐에 들어간다. 그 사이에 누가 값을 바꾸었으면 잠들지 않고 돌아간다. 잠드는 동안 경쟁이 없도록 해시 버킷 잠금과 페이지 잠금을 쓴다.</p>"
+    "ko": "<p>기다리는 쪽의 앞부분이다. <code>futex_wait_setup</code> 이 사용자 공간의 값이 호출자가 예상한 값과 같은지 확인한 뒤에야 대기 큐에 들어간다. 그 사이에 누가 값을 바꾸었으면 잠들지 않고 돌아간다. 잠드는 동안 경쟁이 없도록 해시 버킷 잠금과 페이지 폴트 금지를 쓴다.</p>"
    }
   },
   {
@@ -61,7 +62,8 @@
    "lines": "155-201",
    "symbols": [
     "futex_wake",
-    "futex_wake_mark"
+    "get_futex_key",
+    "futex_hash"
    ],
    "text": {
     "ko": "<p>깨우는 쪽이다. 기다리는 쪽과 같은 키로 해시 버킷을 찾아 그 버킷의 대기자 가운데 최대 <code>nr_wake</code> 명을 깨운다. <code>semcount hold</code> 의 트레이스가 <code>clock_nanosleep_time64 futex</code> 순서인 이유다. 자고 있다가 일어나 <code>post</code> 의 <code>futex(WAKE)</code> 를 부른다.</p>"
@@ -75,7 +77,7 @@
    "lines": "3093-3115",
    "symbols": [
     "__do_sys_clone3",
-    "copy_process"
+    "kernel_clone"
    ],
    "text": {
     "ko": "<p><code>pthread_create</code> 의 시스템 콜은 <code>clone3</code> 다. 2주차의 <code>clone</code> 과 다른 점은 플래그다. <code>CLONE_VM</code> 으로 주소 공간을, <code>CLONE_FILES</code>·<code>CLONE_SIGHAND</code> 로 fd 표와 시그널 처리를 공유하고 <code>CLONE_THREAD</code> 로 같은 스레드 그룹에 넣는다. 그래서 스레드 사이의 전역 변수는 말 그대로 같은 메모리다.</p>"

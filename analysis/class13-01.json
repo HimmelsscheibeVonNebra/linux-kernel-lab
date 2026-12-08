@@ -12,7 +12,7 @@
     "ko": "mq_open(2): __do_sys_mq_open → do_mq_open"
    },
    "file": "ipc/mqueue.c",
-   "lines": "894-952",
+   "lines": "867-952",
    "symbols": [
     "__do_sys_mq_open",
     "do_mq_open",
@@ -28,13 +28,13 @@
     "ko": "mqueue_get_inode: 큐의 속성이 inode 에 든다"
    },
    "file": "ipc/mqueue.c",
-   "lines": "290-330",
+   "lines": "290-334",
    "symbols": [
     "mqueue_get_inode",
     "mqueue_inode_info"
    ],
    "text": {
-    "ko": "<p>생성 시점에 넘어온 <code>mq_maxmsg</code>·<code>mq_msgsize</code> 는 inode 안의 <code>mqueue_inode_info</code> 에 저장된다. 큐마다 메시지를 꺼내는 함수(<code>pipelined_send</code>)와 대기 큐도 여기 붙는다.</p>"
+    "ko": "<p>생성 시점에 넘어온 <code>mq_maxmsg</code>·<code>mq_msgsize</code> 는 inode 안의 <code>mqueue_inode_info</code> 에 저장된다. 대기 큐(<code>wait_q</code>·<code>e_wait_q</code>)도 여기서 초기화된다.</p>"
    }
   },
   {
@@ -42,10 +42,11 @@
     "ko": "mq_timedsend: 우선순위 자리에 끼워 넣는다"
    },
    "file": "ipc/mqueue.c",
-   "lines": "1062-1100",
+   "lines": "1062-1179",
    "symbols": [
     "do_mq_timedsend",
-    "pipelined_send"
+    "pipelined_send",
+    "msg_insert"
    ],
    "text": {
     "ko": "<p>메시지는 큐 안에서 우선순위 순으로 늘어선다. 트레이스에서 <code>pmq send /lab 5 urgent</code> 와 <code>1 low-a</code> 는 같은 <code>mq_timedsend_time64</code> 호출이다. 커널은 메시지마다 우선순위를 받아 제멋대로 줄을 세우지 않는다.</p>"
@@ -56,9 +57,10 @@
     "ko": "mq_timedreceive: 가장 앞선 메시지"
    },
    "file": "ipc/mqueue.c",
-   "lines": "1181-1215",
+   "lines": "1181-1282",
    "symbols": [
-    "do_mq_timedreceive"
+    "do_mq_timedreceive",
+    "msg_get"
    ],
    "text": {
     "ko": "<p>큐가 비어 있으면 논블로킹(<code>O_NONBLOCK</code>)일 때 <code>-EAGAIN</code>, 아니면 시간 제한까지 기다린다. <code>pmq recv /lab -n</code> 가 빈 큐에서 오류를 내는 줄이다. 큐가 차 있으면 우선순위가 가장 높은 것부터 꺼낸다.</p>"
@@ -69,23 +71,24 @@
     "ko": "mq_getsetattr: 큐의 현재 상태"
    },
    "file": "ipc/mqueue.c",
-   "lines": "1453-1495",
+   "lines": "1453-1520",
    "symbols": [
-    "do_mq_getsetattr"
+    "do_mq_getsetattr",
+    "__do_sys_mq_getsetattr"
    ],
    "text": {
-    "ko": "<p><code>pmq stat</code> 의 <code>mq_getsetattr</code> 다. 큐에 든 메시지 수, 최대 개수, 최대 크기, 플래그를 사용자 공간으로 복사해 준다. <code>cat /dev/mqueue/lab</code> 는 같은 내용을 파일 읽기로 보여 주는 것이라 시스템 콜이 <code>sendfile64</code> 다.</p>"
+    "ko": "<p><code>pmq stat</code> 의 <code>mq_getsetattr</code> 다. 큐에 든 메시지 수, 최대 개수, 최대 크기, 플래그를 사용자 공간으로 복사해 준다. <code>cat /dev/mqueue/lab</code> 는 큐 크기(QSIZE) 와 알림 설정을 파일 읽기로 보여 주는 것이라 시스템 콜이 <code>sendfile64</code> 다.</p>"
    }
   },
   {
    "title": {
-    "ko": "mqueue_flush_file: 닫으면 사라지는 큐"
+    "ko": "mqueue_evict_inode: 닫으면 사라지는 큐"
    },
    "file": "ipc/mqueue.c",
-   "lines": "664-674",
+   "lines": "512-564",
    "symbols": [
-    "mqueue_flush_file",
-    "mqueue_evict_inode"
+    "mqueue_evict_inode",
+    "msg_get"
    ],
    "text": {
     "ko": "<p>이름 없는 큐는 마지막 fd 가 닫힐 때 지워진다. <code>cat</code> 으로 열어 보았을 때 파일이 존재하는 이유다. 이름 있는 큐(<code>mq_unlink</code> 로 지우기 전까지)는 남는다.</p>"

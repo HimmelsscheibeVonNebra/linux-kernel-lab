@@ -1667,30 +1667,155 @@
       <article class="read">
         <div class="read-head">
           <span class="read-n">1</span>
-          <h3>socket(2): __do_sys_socket → sock_create → __sock_create</h3>
-          <a class="read-where" href="#src=net/socket.c:1728" title="소스 뷰어에서 열기"><code>net/socket.c</code> 1728–1731 ↗</a>
-          <span class="read-syms"><a href="#sym=__do_sys_socket"><code>__do_sys_socket</code></a><a href="#sym=sock_create"><code>sock_create</code></a><a href="#sym=__sock_create"><code>__sock_create</code></a><a href="#sym=unix_create"><code>unix_create</code></a><a href="#sym=inet_create"><code>inet_create</code></a></span>
+          <h3>socket(2): sock_create → __sock_create</h3>
+          <a class="read-where" href="#src=net/socket.c:1505" title="소스 뷰어에서 열기"><code>net/socket.c</code> 1505–1633 ↗</a>
+          <span class="read-syms"><a href="#sym=__sock_create"><code>__sock_create</code></a><a href="#sym=sock_alloc"><code>sock_alloc</code></a><a href="#sym=sock_create"><code>sock_create</code></a></span>
         </div>
-        <div class="read-text"><p>모든 소켓 프로그램의 첫 호출이다. 껍데기는 세 정수(주소족·종류·프로토콜)를 그대로 <code>sock_create</code> 에 넘긴다. <code>__sock_create</code> 은 <code>struct socket</code> 과 그 inode 를 만들고, 주소족의 처리기(<code>unix_create</code>, <code>inet_create</code>)를 불러 종류에 맞는 프로토콜을 고르게 한다. 그 뒤에야 <code>struct sock</code> 이 생긴다.</p></div>
+        <div class="read-text"><p>모든 소켓 프로그램의 첫 호출이다. 껍데기(<code>__sys_socket</code>)는 세 정수(주소족·종류·프로토콜)를 그대로 <code>sock_create</code> 에 넘긴다. <code>__sock_create</code> 은 <code>struct socket</code> 과 그 inode 를 만들고, 주소족의 처리기(<code>unix_create</code>, <code>inet_create</code>)를 불러 종류에 맞는 프로토콜을 고르게 한다. 그 뒤에야 <code>struct sock</code> 이 생긴다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 1728–1731 · 4줄</summary>
-          <pre class="code excerpt" data-src="net/socket.c" data-from="1728" data-to="1731"><code><span class="ln" data-n="1728">SYSCALL_DEFINE3(socket, int, family, int, type, int, protocol)</span>
-<span class="ln" data-n="1729">{</span>
-<span class="ln" data-n="1730">	return __sys_socket(family, type, protocol);</span>
-<span class="ln" data-n="1731">}</span></code></pre>
+          <summary>원본 발췌 1505–1633 · 129줄</summary>
+          <pre class="code excerpt" data-src="net/socket.c" data-from="1505" data-to="1633"><code><span class="ln" data-n="1505">int __sock_create(struct net *net, int family, int type, int protocol,</span>
+<span class="ln" data-n="1506">			 struct socket **res, int kern)</span>
+<span class="ln" data-n="1507">{</span>
+<span class="ln" data-n="1508">	int err;</span>
+<span class="ln" data-n="1509">	struct socket *sock;</span>
+<span class="ln" data-n="1510">	const struct net_proto_family *pf;</span>
+<span class="ln" data-n="1511"> </span>
+<span class="ln" data-n="1512">	/*</span>
+<span class="ln" data-n="1513">	 *      Check protocol is in range</span>
+<span class="ln" data-n="1514">	 */</span>
+<span class="ln" data-n="1515">	if (family &lt; 0 || family &gt;= NPROTO)</span>
+<span class="ln" data-n="1516">		return -EAFNOSUPPORT;</span>
+<span class="ln" data-n="1517">	if (type &lt; 0 || type &gt;= SOCK_MAX)</span>
+<span class="ln" data-n="1518">		return -EINVAL;</span>
+<span class="ln" data-n="1519"> </span>
+<span class="ln" data-n="1520">	/* Compatibility.</span>
+<span class="ln" data-n="1521"> </span>
+<span class="ln" data-n="1522">	   This uglymoron is moved from INET layer to here to avoid</span>
+<span class="ln" data-n="1523">	   deadlock in module load.</span>
+<span class="ln" data-n="1524">	 */</span>
+<span class="ln" data-n="1525">	if (family == PF_INET &amp;&amp; type == SOCK_PACKET) {</span>
+<span class="ln" data-n="1526">		pr_info_once(&quot;%s uses obsolete (PF_INET,SOCK_PACKET)\n&quot;,</span>
+<span class="ln" data-n="1527">			     current-&gt;comm);</span>
+<span class="ln" data-n="1528">		family = PF_PACKET;</span>
+<span class="ln" data-n="1529">	}</span>
+<span class="ln" data-n="1530"> </span>
+<span class="ln" data-n="1531">	err = security_socket_create(family, type, protocol, kern);</span>
+<span class="ln" data-n="1532">	if (err)</span>
+<span class="ln" data-n="1533">		return err;</span>
+<span class="ln" data-n="1534"> </span>
+<span class="ln" data-n="1535">	/*</span>
+<span class="ln" data-n="1536">	 *	Allocate the socket and allow the family to set things up. if</span>
+<span class="ln" data-n="1537">	 *	the protocol is 0, the family is instructed to select an appropriate</span>
+<span class="ln" data-n="1538">	 *	default.</span>
+<span class="ln" data-n="1539">	 */</span>
+<span class="ln" data-n="1540">	sock = sock_alloc();</span>
+<span class="ln" data-n="1541">	if (!sock) {</span>
+<span class="ln" data-n="1542">		net_warn_ratelimited(&quot;socket: no more sockets\n&quot;);</span>
+<span class="ln" data-n="1543">		return -ENFILE;	/* Not exactly a match, but its the</span>
+<span class="ln" data-n="1544">				   closest posix thing */</span>
+<span class="ln" data-n="1545">	}</span>
+<span class="ln" data-n="1546"> </span>
+<span class="ln" data-n="1547">	sock-&gt;type = type;</span>
+<span class="ln" data-n="1548"> </span>
+<span class="ln" data-n="1549">#ifdef CONFIG_MODULES</span>
+<span class="ln" data-n="1550">	/* Attempt to load a protocol module if the find failed.</span>
+<span class="ln" data-n="1551">	 *</span>
+<span class="ln" data-n="1552">	 * 12/09/1996 Marcin: But! this makes REALLY only sense, if the user</span>
+<span class="ln" data-n="1553">	 * requested real, full-featured networking support upon configuration.</span>
+<span class="ln" data-n="1554">	 * Otherwise module support will break!</span>
+<span class="ln" data-n="1555">	 */</span>
+<span class="ln" data-n="1556">	if (rcu_access_pointer(net_families[family]) == NULL)</span>
+<span class="ln" data-n="1557">		request_module(&quot;net-pf-%d&quot;, family);</span>
+<span class="ln" data-n="1558">#endif</span>
+<span class="ln" data-n="1559"> </span>
+<span class="ln" data-n="1560">	rcu_read_lock();</span>
+<span class="ln" data-n="1561">	pf = rcu_dereference(net_families[family]);</span>
+<span class="ln" data-n="1562">	err = -EAFNOSUPPORT;</span>
+<span class="ln" data-n="1563">	if (!pf)</span>
+<span class="ln" data-n="1564">		goto out_release;</span>
+<span class="ln" data-n="1565"> </span>
+<span class="ln" data-n="1566">	/*</span>
+<span class="ln" data-n="1567">	 * We will call the -&gt;create function, that possibly is in a loadable</span>
+<span class="ln" data-n="1568">	 * module, so we have to bump that loadable module refcnt first.</span>
+<span class="ln" data-n="1569">	 */</span>
+<span class="ln" data-n="1570">	if (!try_module_get(pf-&gt;owner))</span>
+<span class="ln" data-n="1571">		goto out_release;</span>
+<span class="ln" data-n="1572"> </span>
+<span class="ln" data-n="1573">	/* Now protected by module ref count */</span>
+<span class="ln" data-n="1574">	rcu_read_unlock();</span>
+<span class="ln" data-n="1575"> </span>
+<span class="ln" data-n="1576">	err = pf-&gt;create(net, sock, protocol, kern);</span>
+<span class="ln" data-n="1577">	if (err &lt; 0) {</span>
+<span class="ln" data-n="1578">		/* -&gt;create should release the allocated sock-&gt;sk object on error</span>
+<span class="ln" data-n="1579">		 * but it may leave the dangling pointer</span>
+<span class="ln" data-n="1580">		 */</span>
+<span class="ln" data-n="1581">		sock-&gt;sk = NULL;</span>
+<span class="ln" data-n="1582">		goto out_module_put;</span>
+<span class="ln" data-n="1583">	}</span>
+<span class="ln" data-n="1584"> </span>
+<span class="ln" data-n="1585">	/*</span>
+<span class="ln" data-n="1586">	 * Now to bump the refcnt of the [loadable] module that owns this</span>
+<span class="ln" data-n="1587">	 * socket at sock_release time we decrement its refcnt.</span>
+<span class="ln" data-n="1588">	 */</span>
+<span class="ln" data-n="1589">	if (!try_module_get(sock-&gt;ops-&gt;owner))</span>
+<span class="ln" data-n="1590">		goto out_module_busy;</span>
+<span class="ln" data-n="1591"> </span>
+<span class="ln" data-n="1592">	/*</span>
+<span class="ln" data-n="1593">	 * Now that we're done with the -&gt;create function, the [loadable]</span>
+<span class="ln" data-n="1594">	 * module can have its refcnt decremented</span>
+<span class="ln" data-n="1595">	 */</span>
+<span class="ln" data-n="1596">	module_put(pf-&gt;owner);</span>
+<span class="ln" data-n="1597">	err = security_socket_post_create(sock, family, type, protocol, kern);</span>
+<span class="ln" data-n="1598">	if (err)</span>
+<span class="ln" data-n="1599">		goto out_sock_release;</span>
+<span class="ln" data-n="1600">	*res = sock;</span>
+<span class="ln" data-n="1601"> </span>
+<span class="ln" data-n="1602">	return 0;</span>
+<span class="ln" data-n="1603"> </span>
+<span class="ln" data-n="1604">out_module_busy:</span>
+<span class="ln" data-n="1605">	err = -EAFNOSUPPORT;</span>
+<span class="ln" data-n="1606">out_module_put:</span>
+<span class="ln" data-n="1607">	sock-&gt;ops = NULL;</span>
+<span class="ln" data-n="1608">	module_put(pf-&gt;owner);</span>
+<span class="ln" data-n="1609">out_sock_release:</span>
+<span class="ln" data-n="1610">	sock_release(sock);</span>
+<span class="ln" data-n="1611">	return err;</span>
+<span class="ln" data-n="1612"> </span>
+<span class="ln" data-n="1613">out_release:</span>
+<span class="ln" data-n="1614">	rcu_read_unlock();</span>
+<span class="ln" data-n="1615">	goto out_sock_release;</span>
+<span class="ln" data-n="1616">}</span>
+<span class="ln" data-n="1617">EXPORT_SYMBOL(__sock_create);</span>
+<span class="ln" data-n="1618"> </span>
+<span class="ln" data-n="1619">/**</span>
+<span class="ln" data-n="1620"> *	sock_create - creates a socket</span>
+<span class="ln" data-n="1621"> *	@family: protocol family (AF_INET, ...)</span>
+<span class="ln" data-n="1622"> *	@type: communication type (SOCK_STREAM, ...)</span>
+<span class="ln" data-n="1623"> *	@protocol: protocol (0, ...)</span>
+<span class="ln" data-n="1624"> *	@res: new socket</span>
+<span class="ln" data-n="1625"> *</span>
+<span class="ln" data-n="1626"> *	A wrapper around __sock_create().</span>
+<span class="ln" data-n="1627"> *	Returns 0 or an error. This function internally uses GFP_KERNEL.</span>
+<span class="ln" data-n="1628"> */</span>
+<span class="ln" data-n="1629"> </span>
+<span class="ln" data-n="1630">int sock_create(int family, int type, int protocol, struct socket **res)</span>
+<span class="ln" data-n="1631">{</span>
+<span class="ln" data-n="1632">	return __sock_create(current-&gt;nsproxy-&gt;net_ns, family, type, protocol, res, 0);</span>
+<span class="ln" data-n="1633">}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">2</span>
           <h3>sock_alloc_file: 소켓도 파일이다</h3>
-          <a class="read-where" href="#src=net/socket.c:461" title="소스 뷰어에서 열기"><code>net/socket.c</code> 461–481 ↗</a>
-          <span class="read-syms"><a href="#sym=sock_alloc_file"><code>sock_alloc_file</code></a><a href="#sym=sock_from_file"><code>sock_from_file</code></a></span>
+          <a class="read-where" href="#src=net/socket.c:461" title="소스 뷰어에서 열기"><code>net/socket.c</code> 461–516 ↗</a>
+          <span class="read-syms"><a href="#sym=sock_alloc_file"><code>sock_alloc_file</code></a><a href="#sym=sock_map_fd"><code>sock_map_fd</code></a><a href="#sym=sock_from_file"><code>sock_from_file</code></a></span>
         </div>
         <div class="read-text"><p>소켓은 <code>file_operations</code> 를 가진 <code>struct file</code> 로 fd 표에 들어간다. 그래서 <code>read</code>·<code>write</code>·<code>close</code> 가 그대로 동작한다. <code>socket()</code> 이 정수 fd 를 돌려주는 이유다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 461–481 · 21줄</summary>
-          <pre class="code excerpt" data-src="net/socket.c" data-from="461" data-to="481"><code><span class="ln" data-n="461">struct file *sock_alloc_file(struct socket *sock, int flags, const char *dname)</span>
+          <summary>원본 발췌 461–516 · 56줄</summary>
+          <pre class="code excerpt" data-src="net/socket.c" data-from="461" data-to="516"><code><span class="ln" data-n="461">struct file *sock_alloc_file(struct socket *sock, int flags, const char *dname)</span>
 <span class="ln" data-n="462">{</span>
 <span class="ln" data-n="463">	struct file *file;</span>
 <span class="ln" data-n="464"> </span>
@@ -1710,20 +1835,55 @@
 <span class="ln" data-n="478">	file-&gt;private_data = sock;</span>
 <span class="ln" data-n="479">	stream_open(SOCK_INODE(sock), file);</span>
 <span class="ln" data-n="480">	return file;</span>
-<span class="ln" data-n="481">}</span></code></pre>
+<span class="ln" data-n="481">}</span>
+<span class="ln" data-n="482">EXPORT_SYMBOL(sock_alloc_file);</span>
+<span class="ln" data-n="483"> </span>
+<span class="ln" data-n="484">static int sock_map_fd(struct socket *sock, int flags)</span>
+<span class="ln" data-n="485">{</span>
+<span class="ln" data-n="486">	struct file *newfile;</span>
+<span class="ln" data-n="487">	int fd = get_unused_fd_flags(flags);</span>
+<span class="ln" data-n="488">	if (unlikely(fd &lt; 0)) {</span>
+<span class="ln" data-n="489">		sock_release(sock);</span>
+<span class="ln" data-n="490">		return fd;</span>
+<span class="ln" data-n="491">	}</span>
+<span class="ln" data-n="492"> </span>
+<span class="ln" data-n="493">	newfile = sock_alloc_file(sock, flags, NULL);</span>
+<span class="ln" data-n="494">	if (!IS_ERR(newfile)) {</span>
+<span class="ln" data-n="495">		fd_install(fd, newfile);</span>
+<span class="ln" data-n="496">		return fd;</span>
+<span class="ln" data-n="497">	}</span>
+<span class="ln" data-n="498"> </span>
+<span class="ln" data-n="499">	put_unused_fd(fd);</span>
+<span class="ln" data-n="500">	return PTR_ERR(newfile);</span>
+<span class="ln" data-n="501">}</span>
+<span class="ln" data-n="502"> </span>
+<span class="ln" data-n="503">/**</span>
+<span class="ln" data-n="504"> *	sock_from_file - Return the &amp;socket bounded to @file.</span>
+<span class="ln" data-n="505"> *	@file: file</span>
+<span class="ln" data-n="506"> *</span>
+<span class="ln" data-n="507"> *	On failure returns %NULL.</span>
+<span class="ln" data-n="508"> */</span>
+<span class="ln" data-n="509"> </span>
+<span class="ln" data-n="510">struct socket *sock_from_file(struct file *file)</span>
+<span class="ln" data-n="511">{</span>
+<span class="ln" data-n="512">	if (file-&gt;f_op == &amp;socket_file_ops)</span>
+<span class="ln" data-n="513">		return file-&gt;private_data;	/* set in sock_alloc_file */</span>
+<span class="ln" data-n="514"> </span>
+<span class="ln" data-n="515">	return NULL;</span>
+<span class="ln" data-n="516">}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">3</span>
           <h3>read · write: sock_read_iter · sock_write_iter</h3>
-          <a class="read-where" href="#src=net/socket.c:1126" title="소스 뷰어에서 열기"><code>net/socket.c</code> 1126–1148 ↗</a>
-          <span class="read-syms"><a href="#sym=sock_read_iter"><code>sock_read_iter</code></a><a href="#sym=sock_write_iter"><code>sock_write_iter</code></a></span>
+          <a class="read-where" href="#src=net/socket.c:1126" title="소스 뷰어에서 열기"><code>net/socket.c</code> 1126–1168 ↗</a>
+          <span class="read-syms"><a href="#sym=sock_read_iter"><code>sock_read_iter</code></a><a href="#sym=sock_write_iter"><code>sock_write_iter</code></a><a href="#sym=sock_recvmsg"><code>sock_recvmsg</code></a><a href="#sym=__sock_sendmsg"><code>__sock_sendmsg</code></a></span>
         </div>
-        <div class="read-text"><p>소켓 fd 에 <code>read</code> 를 하면 이 함수가 파일의 <code>read_iter</code> 로 호출되고, 다시 소켓 종류의 <code>recvmsg</code> 로 넘어간다. <code>read</code> 와 <code>recv</code> 는 커널에서 같은 길이다. 유닉스 도메인은 <code>unix_stream_read_kvec</code>, TCP 는 <code>tcp_recvmsg</code> 이 그 끝이다.</p></div>
+        <div class="read-text"><p>소켓 fd 에 <code>read</code> 를 하면 이 함수가 파일의 <code>read_iter</code> 로 호출되고, 다시 소켓 종류의 <code>recvmsg</code> 로 넘어간다. <code>read</code> 와 <code>recv</code> 는 커널에서 같은 길이다. 유닉스 도메인은 <code>unix_stream_recvmsg</code>, TCP 는 <code>tcp_recvmsg</code> 이 그 끝이다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 1126–1148 · 23줄</summary>
-          <pre class="code excerpt" data-src="net/socket.c" data-from="1126" data-to="1148"><code><span class="ln" data-n="1126">static ssize_t sock_read_iter(struct kiocb *iocb, struct iov_iter *to)</span>
+          <summary>원본 발췌 1126–1168 · 43줄</summary>
+          <pre class="code excerpt" data-src="net/socket.c" data-from="1126" data-to="1168"><code><span class="ln" data-n="1126">static ssize_t sock_read_iter(struct kiocb *iocb, struct iov_iter *to)</span>
 <span class="ln" data-n="1127">{</span>
 <span class="ln" data-n="1128">	struct file *file = iocb-&gt;ki_filp;</span>
 <span class="ln" data-n="1129">	struct socket *sock = file-&gt;private_data;</span>
@@ -1745,7 +1905,27 @@
 <span class="ln" data-n="1145">	return res;</span>
 <span class="ln" data-n="1146">}</span>
 <span class="ln" data-n="1147"> </span>
-<span class="ln" data-n="1148">static ssize_t sock_write_iter(struct kiocb *iocb, struct iov_iter *from)</span></code></pre>
+<span class="ln" data-n="1148">static ssize_t sock_write_iter(struct kiocb *iocb, struct iov_iter *from)</span>
+<span class="ln" data-n="1149">{</span>
+<span class="ln" data-n="1150">	struct file *file = iocb-&gt;ki_filp;</span>
+<span class="ln" data-n="1151">	struct socket *sock = file-&gt;private_data;</span>
+<span class="ln" data-n="1152">	struct msghdr msg = {.msg_iter = *from,</span>
+<span class="ln" data-n="1153">			     .msg_iocb = iocb};</span>
+<span class="ln" data-n="1154">	ssize_t res;</span>
+<span class="ln" data-n="1155"> </span>
+<span class="ln" data-n="1156">	if (iocb-&gt;ki_pos != 0)</span>
+<span class="ln" data-n="1157">		return -ESPIPE;</span>
+<span class="ln" data-n="1158"> </span>
+<span class="ln" data-n="1159">	if (file-&gt;f_flags &amp; O_NONBLOCK || (iocb-&gt;ki_flags &amp; IOCB_NOWAIT))</span>
+<span class="ln" data-n="1160">		msg.msg_flags = MSG_DONTWAIT;</span>
+<span class="ln" data-n="1161"> </span>
+<span class="ln" data-n="1162">	if (sock-&gt;type == SOCK_SEQPACKET)</span>
+<span class="ln" data-n="1163">		msg.msg_flags |= MSG_EOR;</span>
+<span class="ln" data-n="1164"> </span>
+<span class="ln" data-n="1165">	res = __sock_sendmsg(sock, &amp;msg);</span>
+<span class="ln" data-n="1166">	*from = msg.msg_iter;</span>
+<span class="ln" data-n="1167">	return res;</span>
+<span class="ln" data-n="1168">}</span></code></pre>
         </details>
       </article>
       <article class="read">
@@ -1753,9 +1933,9 @@
           <span class="read-n">4</span>
           <h3>bind(2): 유닉스 도메인은 경로가 주소다</h3>
           <a class="read-where" href="#src=net/unix/af_unix.c:1378" title="소스 뷰어에서 열기"><code>net/unix/af_unix.c</code> 1378–1398 ↗</a>
-          <span class="read-syms"><a href="#sym=unix_bind"><code>unix_bind</code></a><a href="#sym=unix_bind_bsd"><code>unix_bind_bsd</code></a><a href="#sym=kern_path_create"><code>kern_path_create</code></a></span>
+          <span class="read-syms"><a href="#sym=unix_bind"><code>unix_bind</code></a><a href="#sym=unix_bind_bsd"><code>unix_bind_bsd</code></a></span>
         </div>
-        <div class="read-text"><p><code>unix_bind</code> 은 주소가일반 경로면 <code>unix_bind_bsd</code> 로, 추상 주소면 <code>unix_bind_abstract</code> 로 보낸다. 경로 주소는 파일 시스텨에 특수 파일(inode)을 <em>만드는</em> 것이다. 트레이스에서 <code>userver</code> 가 <code>unlink</code> 를 먼저 부르는 것은 지난번 실행의 소켓 파일 때문이다.</p></div>
+        <div class="read-text"><p><code>unix_bind</code> 은 주소가 일반 경로면 <code>unix_bind_bsd</code> 로, 추상 주소면 <code>unix_bind_abstract</code> 로 보낸다. 경로 주소는 파일 시스텨에 특수 파일(inode)을 <em>만드는</em> 것이다. 트레이스에서 <code>userver</code> 가 <code>unlink</code> 를 먼저 부르는 것은 지난번 실행의 소켓 파일 때문이다.</p></div>
         <details class="read-excerpt" open>
           <summary>원본 발췌 1378–1398 · 21줄</summary>
           <pre class="code excerpt" data-src="net/unix/af_unix.c" data-from="1378" data-to="1398"><code><span class="ln" data-n="1378">static int unix_bind(struct socket *sock, struct sockaddr *uaddr, int addr_len)</span>
@@ -1786,7 +1966,7 @@
           <span class="read-n">5</span>
           <h3>listen(2) · accept4(2): 연결 대기열</h3>
           <a class="read-where" href="#src=net/unix/af_unix.c:1757" title="소스 뷰어에서 열기"><code>net/unix/af_unix.c</code> 1757–1800 ↗</a>
-          <span class="read-syms"><a href="#sym=unix_accept"><code>unix_accept</code></a><a href="#sym=unix_listen"><code>unix_listen</code></a></span>
+          <span class="read-syms"><a href="#sym=unix_accept"><code>unix_accept</code></a></span>
         </div>
         <div class="read-text"><p><code>listen</code> 은 소켓을 <code>TCP_LISTEN</code> 상태로 바꾸고 대기열 길이를 정한다. <code>accept4</code> 는 <code>unix_accept</code> 로 큐에 쌓인 연결 요청을 하나 꺼내 <em>새 소켓</em>을 만들어 돌려준다. 듣는 소켓은 그대로 남아 다음 연결을 받는다. 트레이스에서 <code>accept4</code> 가 다음 요청에서 멈춰 있다가 클라이언트가 오면 끝나는 이유다.</p></div>
         <details class="read-excerpt" open>
@@ -1840,48 +2020,143 @@
       <article class="read">
         <div class="read-head">
           <span class="read-n">6</span>
-          <h3>connect(2): unix_stream_connect ①</h3>
-          <a class="read-where" href="#src=net/unix/af_unix.c:1546" title="소스 뷰어에서 열기"><code>net/unix/af_unix.c</code> 1546–1580 ↗</a>
-          <span class="read-syms"><a href="#sym=unix_stream_connect"><code>unix_stream_connect</code></a><a href="#sym=unix_find_other"><code>unix_find_other</code></a></span>
+          <h3>connect(2): unix_stream_connect</h3>
+          <a class="read-where" href="#src=net/unix/af_unix.c:1596" title="소스 뷰어에서 열기"><code>net/unix/af_unix.c</code> 1596–1725 ↗</a>
+          <span class="read-syms"><a href="#sym=unix_find_other"><code>unix_find_other</code></a></span>
         </div>
         <div class="read-text"><p>클라이언트의 <code>connect</code> 는 이름으로 듣는 소켓을 찾는다(<code>unix_find_other</code>). 유닉스 도메인에서는 경로가 곧 주소이므로 파일 시스템 조회로 상대를 찾는다. 찾으면 상대의 연결 대기열에 자신을 넣고 깨운다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 1546–1580 · 35줄</summary>
-          <pre class="code excerpt" data-src="net/unix/af_unix.c" data-from="1546" data-to="1580"><code><span class="ln" data-n="1546">static int unix_stream_connect(struct socket *sock, struct sockaddr *uaddr,</span>
-<span class="ln" data-n="1547">			       int addr_len, int flags)</span>
-<span class="ln" data-n="1548">{</span>
-<span class="ln" data-n="1549">	struct sockaddr_un *sunaddr = (struct sockaddr_un *)uaddr;</span>
-<span class="ln" data-n="1550">	struct sock *sk = sock-&gt;sk, *newsk = NULL, *other = NULL;</span>
-<span class="ln" data-n="1551">	struct unix_sock *u = unix_sk(sk), *newu, *otheru;</span>
-<span class="ln" data-n="1552">	struct net *net = sock_net(sk);</span>
-<span class="ln" data-n="1553">	struct sk_buff *skb = NULL;</span>
-<span class="ln" data-n="1554">	unsigned char state;</span>
-<span class="ln" data-n="1555">	long timeo;</span>
-<span class="ln" data-n="1556">	int err;</span>
-<span class="ln" data-n="1557"> </span>
-<span class="ln" data-n="1558">	err = unix_validate_addr(sunaddr, addr_len);</span>
-<span class="ln" data-n="1559">	if (err)</span>
-<span class="ln" data-n="1560">		goto out;</span>
-<span class="ln" data-n="1561"> </span>
-<span class="ln" data-n="1562">	err = BPF_CGROUP_RUN_PROG_UNIX_CONNECT_LOCK(sk, uaddr, &amp;addr_len);</span>
-<span class="ln" data-n="1563">	if (err)</span>
-<span class="ln" data-n="1564">		goto out;</span>
-<span class="ln" data-n="1565"> </span>
-<span class="ln" data-n="1566">	if ((test_bit(SOCK_PASSCRED, &amp;sock-&gt;flags) ||</span>
-<span class="ln" data-n="1567">	     test_bit(SOCK_PASSPIDFD, &amp;sock-&gt;flags)) &amp;&amp;</span>
-<span class="ln" data-n="1568">	    !READ_ONCE(u-&gt;addr)) {</span>
-<span class="ln" data-n="1569">		err = unix_autobind(sk);</span>
-<span class="ln" data-n="1570">		if (err)</span>
-<span class="ln" data-n="1571">			goto out;</span>
-<span class="ln" data-n="1572">	}</span>
-<span class="ln" data-n="1573"> </span>
-<span class="ln" data-n="1574">	timeo = sock_sndtimeo(sk, flags &amp; O_NONBLOCK);</span>
-<span class="ln" data-n="1575"> </span>
-<span class="ln" data-n="1576">	/* First of all allocate resources.</span>
-<span class="ln" data-n="1577">	   If we will make it after state is locked,</span>
-<span class="ln" data-n="1578">	   we will have to recheck all again in any case.</span>
-<span class="ln" data-n="1579">	 */</span>
-<span class="ln" data-n="1580"> </span></code></pre>
+          <summary>원본 발췌 1596–1725 · 130줄</summary>
+          <pre class="code excerpt" data-src="net/unix/af_unix.c" data-from="1596" data-to="1725"><code><span class="ln" data-n="1596">restart:</span>
+<span class="ln" data-n="1597">	/*  Find listening sock. */</span>
+<span class="ln" data-n="1598">	other = unix_find_other(net, sunaddr, addr_len, sk-&gt;sk_type);</span>
+<span class="ln" data-n="1599">	if (IS_ERR(other)) {</span>
+<span class="ln" data-n="1600">		err = PTR_ERR(other);</span>
+<span class="ln" data-n="1601">		other = NULL;</span>
+<span class="ln" data-n="1602">		goto out;</span>
+<span class="ln" data-n="1603">	}</span>
+<span class="ln" data-n="1604"> </span>
+<span class="ln" data-n="1605">	unix_state_lock(other);</span>
+<span class="ln" data-n="1606"> </span>
+<span class="ln" data-n="1607">	/* Apparently VFS overslept socket death. Retry. */</span>
+<span class="ln" data-n="1608">	if (sock_flag(other, SOCK_DEAD)) {</span>
+<span class="ln" data-n="1609">		unix_state_unlock(other);</span>
+<span class="ln" data-n="1610">		sock_put(other);</span>
+<span class="ln" data-n="1611">		goto restart;</span>
+<span class="ln" data-n="1612">	}</span>
+<span class="ln" data-n="1613"> </span>
+<span class="ln" data-n="1614">	err = -ECONNREFUSED;</span>
+<span class="ln" data-n="1615">	if (other-&gt;sk_state != TCP_LISTEN)</span>
+<span class="ln" data-n="1616">		goto out_unlock;</span>
+<span class="ln" data-n="1617">	if (other-&gt;sk_shutdown &amp; RCV_SHUTDOWN)</span>
+<span class="ln" data-n="1618">		goto out_unlock;</span>
+<span class="ln" data-n="1619"> </span>
+<span class="ln" data-n="1620">	if (unix_recvq_full_lockless(other)) {</span>
+<span class="ln" data-n="1621">		err = -EAGAIN;</span>
+<span class="ln" data-n="1622">		if (!timeo)</span>
+<span class="ln" data-n="1623">			goto out_unlock;</span>
+<span class="ln" data-n="1624"> </span>
+<span class="ln" data-n="1625">		timeo = unix_wait_for_peer(other, timeo);</span>
+<span class="ln" data-n="1626"> </span>
+<span class="ln" data-n="1627">		err = sock_intr_errno(timeo);</span>
+<span class="ln" data-n="1628">		if (signal_pending(current))</span>
+<span class="ln" data-n="1629">			goto out;</span>
+<span class="ln" data-n="1630">		sock_put(other);</span>
+<span class="ln" data-n="1631">		goto restart;</span>
+<span class="ln" data-n="1632">	}</span>
+<span class="ln" data-n="1633"> </span>
+<span class="ln" data-n="1634">	/* self connect and simultaneous connect are eliminated</span>
+<span class="ln" data-n="1635">	 * by rejecting TCP_LISTEN socket to avoid deadlock.</span>
+<span class="ln" data-n="1636">	 */</span>
+<span class="ln" data-n="1637">	state = READ_ONCE(sk-&gt;sk_state);</span>
+<span class="ln" data-n="1638">	if (unlikely(state != TCP_CLOSE)) {</span>
+<span class="ln" data-n="1639">		err = state == TCP_ESTABLISHED ? -EISCONN : -EINVAL;</span>
+<span class="ln" data-n="1640">		goto out_unlock;</span>
+<span class="ln" data-n="1641">	}</span>
+<span class="ln" data-n="1642"> </span>
+<span class="ln" data-n="1643">	unix_state_lock(sk);</span>
+<span class="ln" data-n="1644"> </span>
+<span class="ln" data-n="1645">	if (unlikely(sk-&gt;sk_state != TCP_CLOSE)) {</span>
+<span class="ln" data-n="1646">		err = sk-&gt;sk_state == TCP_ESTABLISHED ? -EISCONN : -EINVAL;</span>
+<span class="ln" data-n="1647">		unix_state_unlock(sk);</span>
+<span class="ln" data-n="1648">		goto out_unlock;</span>
+<span class="ln" data-n="1649">	}</span>
+<span class="ln" data-n="1650"> </span>
+<span class="ln" data-n="1651">	err = security_unix_stream_connect(sk, other, newsk);</span>
+<span class="ln" data-n="1652">	if (err) {</span>
+<span class="ln" data-n="1653">		unix_state_unlock(sk);</span>
+<span class="ln" data-n="1654">		goto out_unlock;</span>
+<span class="ln" data-n="1655">	}</span>
+<span class="ln" data-n="1656"> </span>
+<span class="ln" data-n="1657">	/* The way is open! Fastly set all the necessary fields... */</span>
+<span class="ln" data-n="1658"> </span>
+<span class="ln" data-n="1659">	sock_hold(sk);</span>
+<span class="ln" data-n="1660">	unix_peer(newsk)	= sk;</span>
+<span class="ln" data-n="1661">	newsk-&gt;sk_state		= TCP_ESTABLISHED;</span>
+<span class="ln" data-n="1662">	newsk-&gt;sk_type		= sk-&gt;sk_type;</span>
+<span class="ln" data-n="1663">	init_peercred(newsk);</span>
+<span class="ln" data-n="1664">	newu = unix_sk(newsk);</span>
+<span class="ln" data-n="1665">	newu-&gt;listener = other;</span>
+<span class="ln" data-n="1666">	RCU_INIT_POINTER(newsk-&gt;sk_wq, &amp;newu-&gt;peer_wq);</span>
+<span class="ln" data-n="1667">	otheru = unix_sk(other);</span>
+<span class="ln" data-n="1668"> </span>
+<span class="ln" data-n="1669">	/* copy address information from listening to new sock</span>
+<span class="ln" data-n="1670">	 *</span>
+<span class="ln" data-n="1671">	 * The contents of *(otheru-&gt;addr) and otheru-&gt;path</span>
+<span class="ln" data-n="1672">	 * are seen fully set up here, since we have found</span>
+<span class="ln" data-n="1673">	 * otheru in hash under its lock.  Insertion into the</span>
+<span class="ln" data-n="1674">	 * hash chain we'd found it in had been done in an</span>
+<span class="ln" data-n="1675">	 * earlier critical area protected by the chain's lock,</span>
+<span class="ln" data-n="1676">	 * the same one where we'd set *(otheru-&gt;addr) contents,</span>
+<span class="ln" data-n="1677">	 * as well as otheru-&gt;path and otheru-&gt;addr itself.</span>
+<span class="ln" data-n="1678">	 *</span>
+<span class="ln" data-n="1679">	 * Using smp_store_release() here to set newu-&gt;addr</span>
+<span class="ln" data-n="1680">	 * is enough to make those stores, as well as stores</span>
+<span class="ln" data-n="1681">	 * to newu-&gt;path visible to anyone who gets newu-&gt;addr</span>
+<span class="ln" data-n="1682">	 * by smp_load_acquire().  IOW, the same warranties</span>
+<span class="ln" data-n="1683">	 * as for unix_sock instances bound in unix_bind() or</span>
+<span class="ln" data-n="1684">	 * in unix_autobind().</span>
+<span class="ln" data-n="1685">	 */</span>
+<span class="ln" data-n="1686">	if (otheru-&gt;path.dentry) {</span>
+<span class="ln" data-n="1687">		path_get(&amp;otheru-&gt;path);</span>
+<span class="ln" data-n="1688">		newu-&gt;path = otheru-&gt;path;</span>
+<span class="ln" data-n="1689">	}</span>
+<span class="ln" data-n="1690">	refcount_inc(&amp;otheru-&gt;addr-&gt;refcnt);</span>
+<span class="ln" data-n="1691">	smp_store_release(&amp;newu-&gt;addr, otheru-&gt;addr);</span>
+<span class="ln" data-n="1692"> </span>
+<span class="ln" data-n="1693">	/* Set credentials */</span>
+<span class="ln" data-n="1694">	copy_peercred(sk, other);</span>
+<span class="ln" data-n="1695"> </span>
+<span class="ln" data-n="1696">	sock-&gt;state	= SS_CONNECTED;</span>
+<span class="ln" data-n="1697">	WRITE_ONCE(sk-&gt;sk_state, TCP_ESTABLISHED);</span>
+<span class="ln" data-n="1698">	sock_hold(newsk);</span>
+<span class="ln" data-n="1699"> </span>
+<span class="ln" data-n="1700">	smp_mb__after_atomic();	/* sock_hold() does an atomic_inc() */</span>
+<span class="ln" data-n="1701">	unix_peer(sk)	= newsk;</span>
+<span class="ln" data-n="1702"> </span>
+<span class="ln" data-n="1703">	unix_state_unlock(sk);</span>
+<span class="ln" data-n="1704"> </span>
+<span class="ln" data-n="1705">	/* take ten and send info to listening sock */</span>
+<span class="ln" data-n="1706">	spin_lock(&amp;other-&gt;sk_receive_queue.lock);</span>
+<span class="ln" data-n="1707">	__skb_queue_tail(&amp;other-&gt;sk_receive_queue, skb);</span>
+<span class="ln" data-n="1708">	spin_unlock(&amp;other-&gt;sk_receive_queue.lock);</span>
+<span class="ln" data-n="1709">	unix_state_unlock(other);</span>
+<span class="ln" data-n="1710">	other-&gt;sk_data_ready(other);</span>
+<span class="ln" data-n="1711">	sock_put(other);</span>
+<span class="ln" data-n="1712">	return 0;</span>
+<span class="ln" data-n="1713"> </span>
+<span class="ln" data-n="1714">out_unlock:</span>
+<span class="ln" data-n="1715">	if (other)</span>
+<span class="ln" data-n="1716">		unix_state_unlock(other);</span>
+<span class="ln" data-n="1717"> </span>
+<span class="ln" data-n="1718">out:</span>
+<span class="ln" data-n="1719">	kfree_skb(skb);</span>
+<span class="ln" data-n="1720">	if (newsk)</span>
+<span class="ln" data-n="1721">		unix_release_sock(newsk, 0);</span>
+<span class="ln" data-n="1722">	if (other)</span>
+<span class="ln" data-n="1723">		sock_put(other);</span>
+<span class="ln" data-n="1724">	return err;</span>
+<span class="ln" data-n="1725">}</span></code></pre>
         </details>
       </article>
       <article class="read">
@@ -1889,7 +2164,7 @@
           <span class="read-n">7</span>
           <h3>경계가 사라지는 곳: SOCK_STREAM 과 SOCK_SEQPACKET</h3>
           <a class="read-where" href="#src=net/unix/af_unix.c:2405" title="소스 뷰어에서 열기"><code>net/unix/af_unix.c</code> 2405–2414 ↗</a>
-          <span class="read-syms"><a href="#sym=unix_seqpacket_recvmsg"><code>unix_seqpacket_recvmsg</code></a><a href="#sym=unix_dgram_recvmsg"><code>unix_dgram_recvmsg</code></a><a href="#sym=unix_stream_read_generic"><code>unix_stream_read_generic</code></a></span>
+          <span class="read-syms"><a href="#sym=unix_seqpacket_recvmsg"><code>unix_seqpacket_recvmsg</code></a><a href="#sym=unix_dgram_recvmsg"><code>unix_dgram_recvmsg</code></a></span>
         </div>
         <div class="read-text"><p><code>bounds seqpacket</code> 의 <code>recvfrom</code> 이 여기로 온다. SEQPACKET 은 한 번 보낸 것을 한 덩어리로 유지하므로 읽기가 메시지 단위로 끝난다. 반면 스트림(<code>unix_stream_read_generic</code>)은 받은 바이트를 이어 붙여 놓기 때문에 <em>경계</em>가 없다. <code>bounds dgram</code> 도 경계를 지킨다.</p></div>
         <details class="read-excerpt" open>
@@ -1910,13 +2185,13 @@
         <div class="read-head">
           <span class="read-n">8</span>
           <h3>TCP 연결: tcp_v4_connect ①</h3>
-          <a class="read-where" href="#src=net/ipv4/tcp_ipv4.c:218" title="소스 뷰어에서 열기"><code>net/ipv4/tcp_ipv4.c</code> 218–260 ↗</a>
-          <span class="read-syms"><a href="#sym=tcp_v4_connect"><code>tcp_v4_connect</code></a><a href="#sym=tcp_v4_route_req"><code>tcp_v4_route_req</code></a></span>
+          <a class="read-where" href="#src=net/ipv4/tcp_ipv4.c:218" title="소스 뷰어에서 열기"><code>net/ipv4/tcp_ipv4.c</code> 218–346 ↗</a>
+          <span class="read-syms"><a href="#sym=tcp_v4_connect"><code>tcp_v4_connect</code></a></span>
         </div>
         <div class="read-text"><p>TCP 클라이언트의 <code>connect</code> 는 여기서 시작한다. 목적지로 가는 경로를 찾고 원 포트를 고른 뒤 SYN 패킷을 보낸다. 3-way handshake 는 이 함수 안에서 기다리지 않고 소프트 인터럽트 컨텍스트에서 끝난다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 218–260 · 43줄</summary>
-          <pre class="code excerpt" data-src="net/ipv4/tcp_ipv4.c" data-from="218" data-to="260"><code><span class="ln" data-n="218">int tcp_v4_connect(struct sock *sk, struct sockaddr *uaddr, int addr_len)</span>
+          <summary>원본 발췌 218–346 · 129줄</summary>
+          <pre class="code excerpt" data-src="net/ipv4/tcp_ipv4.c" data-from="218" data-to="346"><code><span class="ln" data-n="218">int tcp_v4_connect(struct sock *sk, struct sockaddr *uaddr, int addr_len)</span>
 <span class="ln" data-n="219">{</span>
 <span class="ln" data-n="220">	struct sockaddr_in *usin = (struct sockaddr_in *)uaddr;</span>
 <span class="ln" data-n="221">	struct inet_timewait_death_row *tcp_death_row;</span>
@@ -1958,20 +2233,106 @@
 <span class="ln" data-n="257">		return err;</span>
 <span class="ln" data-n="258">	}</span>
 <span class="ln" data-n="259"> </span>
-<span class="ln" data-n="260">	if (rt-&gt;rt_flags &amp; (RTCF_MULTICAST | RTCF_BROADCAST)) {</span></code></pre>
+<span class="ln" data-n="260">	if (rt-&gt;rt_flags &amp; (RTCF_MULTICAST | RTCF_BROADCAST)) {</span>
+<span class="ln" data-n="261">		ip_rt_put(rt);</span>
+<span class="ln" data-n="262">		return -ENETUNREACH;</span>
+<span class="ln" data-n="263">	}</span>
+<span class="ln" data-n="264"> </span>
+<span class="ln" data-n="265">	if (!inet_opt || !inet_opt-&gt;opt.srr)</span>
+<span class="ln" data-n="266">		daddr = fl4-&gt;daddr;</span>
+<span class="ln" data-n="267"> </span>
+<span class="ln" data-n="268">	tcp_death_row = &amp;sock_net(sk)-&gt;ipv4.tcp_death_row;</span>
+<span class="ln" data-n="269"> </span>
+<span class="ln" data-n="270">	if (!inet-&gt;inet_saddr) {</span>
+<span class="ln" data-n="271">		err = inet_bhash2_update_saddr(sk,  &amp;fl4-&gt;saddr, AF_INET);</span>
+<span class="ln" data-n="272">		if (err) {</span>
+<span class="ln" data-n="273">			ip_rt_put(rt);</span>
+<span class="ln" data-n="274">			return err;</span>
+<span class="ln" data-n="275">		}</span>
+<span class="ln" data-n="276">	} else {</span>
+<span class="ln" data-n="277">		sk_rcv_saddr_set(sk, inet-&gt;inet_saddr);</span>
+<span class="ln" data-n="278">	}</span>
+<span class="ln" data-n="279"> </span>
+<span class="ln" data-n="280">	if (tp-&gt;rx_opt.ts_recent_stamp &amp;&amp; inet-&gt;inet_daddr != daddr) {</span>
+<span class="ln" data-n="281">		/* Reset inherited state */</span>
+<span class="ln" data-n="282">		tp-&gt;rx_opt.ts_recent	   = 0;</span>
+<span class="ln" data-n="283">		tp-&gt;rx_opt.ts_recent_stamp = 0;</span>
+<span class="ln" data-n="284">		if (likely(!tp-&gt;repair))</span>
+<span class="ln" data-n="285">			WRITE_ONCE(tp-&gt;write_seq, 0);</span>
+<span class="ln" data-n="286">	}</span>
+<span class="ln" data-n="287"> </span>
+<span class="ln" data-n="288">	inet-&gt;inet_dport = usin-&gt;sin_port;</span>
+<span class="ln" data-n="289">	sk_daddr_set(sk, daddr);</span>
+<span class="ln" data-n="290"> </span>
+<span class="ln" data-n="291">	inet_csk(sk)-&gt;icsk_ext_hdr_len = 0;</span>
+<span class="ln" data-n="292">	if (inet_opt)</span>
+<span class="ln" data-n="293">		inet_csk(sk)-&gt;icsk_ext_hdr_len = inet_opt-&gt;opt.optlen;</span>
+<span class="ln" data-n="294"> </span>
+<span class="ln" data-n="295">	tp-&gt;rx_opt.mss_clamp = TCP_MSS_DEFAULT;</span>
+<span class="ln" data-n="296"> </span>
+<span class="ln" data-n="297">	/* Socket identity is still unknown (sport may be zero).</span>
+<span class="ln" data-n="298">	 * However we set state to SYN-SENT and not releasing socket</span>
+<span class="ln" data-n="299">	 * lock select source port, enter ourselves into the hash tables and</span>
+<span class="ln" data-n="300">	 * complete initialization after this.</span>
+<span class="ln" data-n="301">	 */</span>
+<span class="ln" data-n="302">	tcp_set_state(sk, TCP_SYN_SENT);</span>
+<span class="ln" data-n="303">	err = inet_hash_connect(tcp_death_row, sk);</span>
+<span class="ln" data-n="304">	if (err)</span>
+<span class="ln" data-n="305">		goto failure;</span>
+<span class="ln" data-n="306"> </span>
+<span class="ln" data-n="307">	sk_set_txhash(sk);</span>
+<span class="ln" data-n="308"> </span>
+<span class="ln" data-n="309">	rt = ip_route_newports(fl4, rt, orig_sport, orig_dport,</span>
+<span class="ln" data-n="310">			       inet-&gt;inet_sport, inet-&gt;inet_dport, sk);</span>
+<span class="ln" data-n="311">	if (IS_ERR(rt)) {</span>
+<span class="ln" data-n="312">		err = PTR_ERR(rt);</span>
+<span class="ln" data-n="313">		rt = NULL;</span>
+<span class="ln" data-n="314">		goto failure;</span>
+<span class="ln" data-n="315">	}</span>
+<span class="ln" data-n="316">	tp-&gt;tcp_usec_ts = dst_tcp_usec_ts(&amp;rt-&gt;dst);</span>
+<span class="ln" data-n="317">	/* OK, now commit destination to socket.  */</span>
+<span class="ln" data-n="318">	sk-&gt;sk_gso_type = SKB_GSO_TCPV4;</span>
+<span class="ln" data-n="319">	sk_setup_caps(sk, &amp;rt-&gt;dst);</span>
+<span class="ln" data-n="320">	rt = NULL;</span>
+<span class="ln" data-n="321"> </span>
+<span class="ln" data-n="322">	if (likely(!tp-&gt;repair)) {</span>
+<span class="ln" data-n="323">		if (!tp-&gt;write_seq)</span>
+<span class="ln" data-n="324">			WRITE_ONCE(tp-&gt;write_seq,</span>
+<span class="ln" data-n="325">				   secure_tcp_seq(inet-&gt;inet_saddr,</span>
+<span class="ln" data-n="326">						  inet-&gt;inet_daddr,</span>
+<span class="ln" data-n="327">						  inet-&gt;inet_sport,</span>
+<span class="ln" data-n="328">						  usin-&gt;sin_port));</span>
+<span class="ln" data-n="329">		WRITE_ONCE(tp-&gt;tsoffset,</span>
+<span class="ln" data-n="330">			   secure_tcp_ts_off(net, inet-&gt;inet_saddr,</span>
+<span class="ln" data-n="331">					     inet-&gt;inet_daddr));</span>
+<span class="ln" data-n="332">	}</span>
+<span class="ln" data-n="333"> </span>
+<span class="ln" data-n="334">	atomic_set(&amp;inet-&gt;inet_id, get_random_u16());</span>
+<span class="ln" data-n="335"> </span>
+<span class="ln" data-n="336">	if (tcp_fastopen_defer_connect(sk, &amp;err))</span>
+<span class="ln" data-n="337">		return err;</span>
+<span class="ln" data-n="338">	if (err)</span>
+<span class="ln" data-n="339">		goto failure;</span>
+<span class="ln" data-n="340"> </span>
+<span class="ln" data-n="341">	err = tcp_connect(sk);</span>
+<span class="ln" data-n="342"> </span>
+<span class="ln" data-n="343">	if (err)</span>
+<span class="ln" data-n="344">		goto failure;</span>
+<span class="ln" data-n="345"> </span>
+<span class="ln" data-n="346">	return 0;</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">9</span>
           <h3>TCP accept: inet_csk_accept ①</h3>
-          <a class="read-where" href="#src=net/ipv4/inet_connection_sock.c:664" title="소스 뷰어에서 열기"><code>net/ipv4/inet_connection_sock.c</code> 664–700 ↗</a>
-          <span class="read-syms"><a href="#sym=inet_csk_accept"><code>inet_csk_accept</code></a></span>
+          <a class="read-where" href="#src=net/ipv4/inet_connection_sock.c:664" title="소스 뷰어에서 열기"><code>net/ipv4/inet_connection_sock.c</code> 664–752 ↗</a>
+          <span class="read-syms"><a href="#sym=inet_csk_accept"><code>inet_csk_accept</code></a><a href="#sym=inet_csk_wait_for_connect"><code>inet_csk_wait_for_connect</code></a></span>
         </div>
         <div class="read-text"><p>TCP 서버의 <code>accept4</code> 는 여기서 완성된 연결이 큐에 들어올 때까지 기다린다. SYN 을 받은 시점의 반쪽짜리 연결과 handshake 가 끝난 연결은 다른 큐에 보관된다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 664–700 · 37줄</summary>
-          <pre class="code excerpt" data-src="net/ipv4/inet_connection_sock.c" data-from="664" data-to="700"><code><span class="ln" data-n="664">struct sock *inet_csk_accept(struct sock *sk, struct proto_accept_arg *arg)</span>
+          <summary>원본 발췌 664–752 · 89줄</summary>
+          <pre class="code excerpt" data-src="net/ipv4/inet_connection_sock.c" data-from="664" data-to="752"><code><span class="ln" data-n="664">struct sock *inet_csk_accept(struct sock *sk, struct proto_accept_arg *arg)</span>
 <span class="ln" data-n="665">{</span>
 <span class="ln" data-n="666">	struct inet_connection_sock *icsk = inet_csk(sk);</span>
 <span class="ln" data-n="667">	struct request_sock_queue *queue = &amp;icsk-&gt;icsk_accept_queue;</span>
@@ -2007,7 +2368,59 @@
 <span class="ln" data-n="697"> </span>
 <span class="ln" data-n="698">	if (sk-&gt;sk_protocol == IPPROTO_TCP &amp;&amp;</span>
 <span class="ln" data-n="699">	    tcp_rsk(req)-&gt;tfo_listener) {</span>
-<span class="ln" data-n="700">		spin_lock_bh(&amp;queue-&gt;fastopenq.lock);</span></code></pre>
+<span class="ln" data-n="700">		spin_lock_bh(&amp;queue-&gt;fastopenq.lock);</span>
+<span class="ln" data-n="701">		if (tcp_rsk(req)-&gt;tfo_listener) {</span>
+<span class="ln" data-n="702">			/* We are still waiting for the final ACK from 3WHS</span>
+<span class="ln" data-n="703">			 * so can't free req now. Instead, we set req-&gt;sk to</span>
+<span class="ln" data-n="704">			 * NULL to signify that the child socket is taken</span>
+<span class="ln" data-n="705">			 * so reqsk_fastopen_remove() will free the req</span>
+<span class="ln" data-n="706">			 * when 3WHS finishes (or is aborted).</span>
+<span class="ln" data-n="707">			 */</span>
+<span class="ln" data-n="708">			req-&gt;sk = NULL;</span>
+<span class="ln" data-n="709">			req = NULL;</span>
+<span class="ln" data-n="710">		}</span>
+<span class="ln" data-n="711">		spin_unlock_bh(&amp;queue-&gt;fastopenq.lock);</span>
+<span class="ln" data-n="712">	}</span>
+<span class="ln" data-n="713"> </span>
+<span class="ln" data-n="714">out:</span>
+<span class="ln" data-n="715">	release_sock(sk);</span>
+<span class="ln" data-n="716">	if (newsk &amp;&amp; mem_cgroup_sockets_enabled) {</span>
+<span class="ln" data-n="717">		gfp_t gfp = GFP_KERNEL | __GFP_NOFAIL;</span>
+<span class="ln" data-n="718">		int amt = 0;</span>
+<span class="ln" data-n="719"> </span>
+<span class="ln" data-n="720">		/* atomically get the memory usage, set and charge the</span>
+<span class="ln" data-n="721">		 * newsk-&gt;sk_memcg.</span>
+<span class="ln" data-n="722">		 */</span>
+<span class="ln" data-n="723">		lock_sock(newsk);</span>
+<span class="ln" data-n="724"> </span>
+<span class="ln" data-n="725">		mem_cgroup_sk_alloc(newsk);</span>
+<span class="ln" data-n="726">		if (newsk-&gt;sk_memcg) {</span>
+<span class="ln" data-n="727">			/* The socket has not been accepted yet, no need</span>
+<span class="ln" data-n="728">			 * to look at newsk-&gt;sk_wmem_queued.</span>
+<span class="ln" data-n="729">			 */</span>
+<span class="ln" data-n="730">			amt = sk_mem_pages(newsk-&gt;sk_forward_alloc +</span>
+<span class="ln" data-n="731">					   atomic_read(&amp;newsk-&gt;sk_rmem_alloc));</span>
+<span class="ln" data-n="732">		}</span>
+<span class="ln" data-n="733"> </span>
+<span class="ln" data-n="734">		if (amt)</span>
+<span class="ln" data-n="735">			mem_cgroup_charge_skmem(newsk-&gt;sk_memcg, amt, gfp);</span>
+<span class="ln" data-n="736">		kmem_cache_charge(newsk, gfp);</span>
+<span class="ln" data-n="737"> </span>
+<span class="ln" data-n="738">		release_sock(newsk);</span>
+<span class="ln" data-n="739">	}</span>
+<span class="ln" data-n="740">	if (req)</span>
+<span class="ln" data-n="741">		reqsk_put(req);</span>
+<span class="ln" data-n="742"> </span>
+<span class="ln" data-n="743">	if (newsk)</span>
+<span class="ln" data-n="744">		inet_init_csk_locks(newsk);</span>
+<span class="ln" data-n="745"> </span>
+<span class="ln" data-n="746">	return newsk;</span>
+<span class="ln" data-n="747">out_err:</span>
+<span class="ln" data-n="748">	newsk = NULL;</span>
+<span class="ln" data-n="749">	req = NULL;</span>
+<span class="ln" data-n="750">	arg-&gt;err = error;</span>
+<span class="ln" data-n="751">	goto out;</span>
+<span class="ln" data-n="752">}</span></code></pre>
         </details>
       </article>
     </section>

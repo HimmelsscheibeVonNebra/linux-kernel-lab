@@ -1320,13 +1320,40 @@
         <div class="read-head">
           <span class="read-n">1</span>
           <h3>mq_open(2): __do_sys_mq_open → do_mq_open</h3>
-          <a class="read-where" href="#src=ipc/mqueue.c:894" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 894–952 ↗</a>
+          <a class="read-where" href="#src=ipc/mqueue.c:867" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 867–952 ↗</a>
           <span class="read-syms"><a href="#sym=__do_sys_mq_open"><code>__do_sys_mq_open</code></a><a href="#sym=do_mq_open"><code>do_mq_open</code></a><a href="#sym=mqueue_create_attr"><code>mqueue_create_attr</code></a><a href="#sym=prepare_open"><code>prepare_open</code></a></span>
         </div>
         <div class="read-text"><p>메시지 큐는 <code>/dev/mqueue</code> 아래의 파일이다. <code>mq_open(&quot;/lab&quot;, …)</code> 는 이 특수 파일 시스템 안에서 <code>name</code> 의 파일을 열고, <code>O_CREAT</code> 면 <code>mqueue_create_attr</code> 로 만든다. 그 뒤 fd 로 다룬다. <code>pmq create</code> 의 트레이스가 <code>mq_open … close</code> 뿐인 이유다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 894–952 · 59줄</summary>
-          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="894" data-to="952"><code><span class="ln" data-n="894">static int do_mq_open(const char __user *u_name, int oflag, umode_t mode,</span>
+          <summary>원본 발췌 867–952 · 86줄</summary>
+          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="867" data-to="952"><code><span class="ln" data-n="867">static int prepare_open(struct dentry *dentry, int oflag, int ro,</span>
+<span class="ln" data-n="868">			umode_t mode, struct filename *name,</span>
+<span class="ln" data-n="869">			struct mq_attr *attr)</span>
+<span class="ln" data-n="870">{</span>
+<span class="ln" data-n="871">	static const int oflag2acc[O_ACCMODE] = { MAY_READ, MAY_WRITE,</span>
+<span class="ln" data-n="872">						  MAY_READ | MAY_WRITE };</span>
+<span class="ln" data-n="873">	int acc;</span>
+<span class="ln" data-n="874"> </span>
+<span class="ln" data-n="875">	if (d_really_is_negative(dentry)) {</span>
+<span class="ln" data-n="876">		if (!(oflag &amp; O_CREAT))</span>
+<span class="ln" data-n="877">			return -ENOENT;</span>
+<span class="ln" data-n="878">		if (ro)</span>
+<span class="ln" data-n="879">			return ro;</span>
+<span class="ln" data-n="880">		audit_inode_parent_hidden(name, dentry-&gt;d_parent);</span>
+<span class="ln" data-n="881">		return vfs_mkobj(dentry, mode &amp; ~current_umask(),</span>
+<span class="ln" data-n="882">				  mqueue_create_attr, attr);</span>
+<span class="ln" data-n="883">	}</span>
+<span class="ln" data-n="884">	/* it already existed */</span>
+<span class="ln" data-n="885">	audit_inode(name, dentry, 0);</span>
+<span class="ln" data-n="886">	if ((oflag &amp; (O_CREAT|O_EXCL)) == (O_CREAT|O_EXCL))</span>
+<span class="ln" data-n="887">		return -EEXIST;</span>
+<span class="ln" data-n="888">	if ((oflag &amp; O_ACCMODE) == (O_RDWR | O_WRONLY))</span>
+<span class="ln" data-n="889">		return -EINVAL;</span>
+<span class="ln" data-n="890">	acc = oflag2acc[oflag &amp; O_ACCMODE];</span>
+<span class="ln" data-n="891">	return inode_permission(&amp;nop_mnt_idmap, d_inode(dentry), acc);</span>
+<span class="ln" data-n="892">}</span>
+<span class="ln" data-n="893"> </span>
+<span class="ln" data-n="894">static int do_mq_open(const char __user *u_name, int oflag, umode_t mode,</span>
 <span class="ln" data-n="895">		      struct mq_attr *attr)</span>
 <span class="ln" data-n="896">{</span>
 <span class="ln" data-n="897">	struct vfsmount *mnt = current-&gt;nsproxy-&gt;ipc_ns-&gt;mq_mnt;</span>
@@ -1391,13 +1418,13 @@
         <div class="read-head">
           <span class="read-n">2</span>
           <h3>mqueue_get_inode: 큐의 속성이 inode 에 든다</h3>
-          <a class="read-where" href="#src=ipc/mqueue.c:290" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 290–330 ↗</a>
+          <a class="read-where" href="#src=ipc/mqueue.c:290" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 290–334 ↗</a>
           <span class="read-syms"><a href="#sym=mqueue_get_inode"><code>mqueue_get_inode</code></a><a href="#sym=mqueue_inode_info"><code>mqueue_inode_info</code></a></span>
         </div>
-        <div class="read-text"><p>생성 시점에 넘어온 <code>mq_maxmsg</code>·<code>mq_msgsize</code> 는 inode 안의 <code>mqueue_inode_info</code> 에 저장된다. 큐마다 메시지를 꺼내는 함수(<code>pipelined_send</code>)와 대기 큐도 여기 붙는다.</p></div>
+        <div class="read-text"><p>생성 시점에 넘어온 <code>mq_maxmsg</code>·<code>mq_msgsize</code> 는 inode 안의 <code>mqueue_inode_info</code> 에 저장된다. 대기 큐(<code>wait_q</code>·<code>e_wait_q</code>)도 여기서 초기화된다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 290–330 · 41줄</summary>
-          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="290" data-to="330"><code><span class="ln" data-n="290">static struct inode *mqueue_get_inode(struct super_block *sb,</span>
+          <summary>원본 발췌 290–334 · 45줄</summary>
+          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="290" data-to="334"><code><span class="ln" data-n="290">static struct inode *mqueue_get_inode(struct super_block *sb,</span>
 <span class="ln" data-n="291">		struct ipc_namespace *ipc_ns, umode_t mode,</span>
 <span class="ln" data-n="292">		struct mq_attr *attr)</span>
 <span class="ln" data-n="293">{</span>
@@ -1437,20 +1464,24 @@
 <span class="ln" data-n="327">		info-&gt;attr.mq_maxmsg = min(ipc_ns-&gt;mq_msg_max,</span>
 <span class="ln" data-n="328">					   ipc_ns-&gt;mq_msg_default);</span>
 <span class="ln" data-n="329">		info-&gt;attr.mq_msgsize = min(ipc_ns-&gt;mq_msgsize_max,</span>
-<span class="ln" data-n="330">					    ipc_ns-&gt;mq_msgsize_default);</span></code></pre>
+<span class="ln" data-n="330">					    ipc_ns-&gt;mq_msgsize_default);</span>
+<span class="ln" data-n="331">		if (attr) {</span>
+<span class="ln" data-n="332">			info-&gt;attr.mq_maxmsg = attr-&gt;mq_maxmsg;</span>
+<span class="ln" data-n="333">			info-&gt;attr.mq_msgsize = attr-&gt;mq_msgsize;</span>
+<span class="ln" data-n="334">		}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">3</span>
           <h3>mq_timedsend: 우선순위 자리에 끼워 넣는다</h3>
-          <a class="read-where" href="#src=ipc/mqueue.c:1062" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 1062–1100 ↗</a>
-          <span class="read-syms"><a href="#sym=do_mq_timedsend"><code>do_mq_timedsend</code></a><a href="#sym=pipelined_send"><code>pipelined_send</code></a></span>
+          <a class="read-where" href="#src=ipc/mqueue.c:1062" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 1062–1179 ↗</a>
+          <span class="read-syms"><a href="#sym=do_mq_timedsend"><code>do_mq_timedsend</code></a><a href="#sym=pipelined_send"><code>pipelined_send</code></a><a href="#sym=msg_insert"><code>msg_insert</code></a></span>
         </div>
         <div class="read-text"><p>메시지는 큐 안에서 우선순위 순으로 늘어선다. 트레이스에서 <code>pmq send /lab 5 urgent</code> 와 <code>1 low-a</code> 는 같은 <code>mq_timedsend_time64</code> 호출이다. 커널은 메시지마다 우선순위를 받아 제멋대로 줄을 세우지 않는다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 1062–1100 · 39줄</summary>
-          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="1062" data-to="1100"><code><span class="ln" data-n="1062">static int do_mq_timedsend(mqd_t mqdes, const char __user *u_msg_ptr,</span>
+          <summary>원본 발췌 1062–1179 · 118줄</summary>
+          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="1062" data-to="1179"><code><span class="ln" data-n="1062">static int do_mq_timedsend(mqd_t mqdes, const char __user *u_msg_ptr,</span>
 <span class="ln" data-n="1063">		size_t msg_len, unsigned int msg_prio,</span>
 <span class="ln" data-n="1064">		struct timespec64 *ts)</span>
 <span class="ln" data-n="1065">{</span>
@@ -1488,20 +1519,99 @@
 <span class="ln" data-n="1097">	}</span>
 <span class="ln" data-n="1098">	info = MQUEUE_I(inode);</span>
 <span class="ln" data-n="1099">	audit_file(fd_file(f));</span>
-<span class="ln" data-n="1100"> </span></code></pre>
+<span class="ln" data-n="1100"> </span>
+<span class="ln" data-n="1101">	if (unlikely(!(fd_file(f)-&gt;f_mode &amp; FMODE_WRITE))) {</span>
+<span class="ln" data-n="1102">		ret = -EBADF;</span>
+<span class="ln" data-n="1103">		goto out_fput;</span>
+<span class="ln" data-n="1104">	}</span>
+<span class="ln" data-n="1105"> </span>
+<span class="ln" data-n="1106">	if (unlikely(msg_len &gt; info-&gt;attr.mq_msgsize)) {</span>
+<span class="ln" data-n="1107">		ret = -EMSGSIZE;</span>
+<span class="ln" data-n="1108">		goto out_fput;</span>
+<span class="ln" data-n="1109">	}</span>
+<span class="ln" data-n="1110"> </span>
+<span class="ln" data-n="1111">	/* First try to allocate memory, before doing anything with</span>
+<span class="ln" data-n="1112">	 * existing queues. */</span>
+<span class="ln" data-n="1113">	msg_ptr = load_msg(u_msg_ptr, msg_len);</span>
+<span class="ln" data-n="1114">	if (IS_ERR(msg_ptr)) {</span>
+<span class="ln" data-n="1115">		ret = PTR_ERR(msg_ptr);</span>
+<span class="ln" data-n="1116">		goto out_fput;</span>
+<span class="ln" data-n="1117">	}</span>
+<span class="ln" data-n="1118">	msg_ptr-&gt;m_ts = msg_len;</span>
+<span class="ln" data-n="1119">	msg_ptr-&gt;m_type = msg_prio;</span>
+<span class="ln" data-n="1120"> </span>
+<span class="ln" data-n="1121">	/*</span>
+<span class="ln" data-n="1122">	 * msg_insert really wants us to have a valid, spare node struct so</span>
+<span class="ln" data-n="1123">	 * it doesn't have to kmalloc a GFP_ATOMIC allocation, but it will</span>
+<span class="ln" data-n="1124">	 * fall back to that if necessary.</span>
+<span class="ln" data-n="1125">	 */</span>
+<span class="ln" data-n="1126">	if (!info-&gt;node_cache)</span>
+<span class="ln" data-n="1127">		new_leaf = kmalloc(sizeof(*new_leaf), GFP_KERNEL);</span>
+<span class="ln" data-n="1128"> </span>
+<span class="ln" data-n="1129">	spin_lock(&amp;info-&gt;lock);</span>
+<span class="ln" data-n="1130"> </span>
+<span class="ln" data-n="1131">	if (!info-&gt;node_cache &amp;&amp; new_leaf) {</span>
+<span class="ln" data-n="1132">		/* Save our speculative allocation into the cache */</span>
+<span class="ln" data-n="1133">		INIT_LIST_HEAD(&amp;new_leaf-&gt;msg_list);</span>
+<span class="ln" data-n="1134">		info-&gt;node_cache = new_leaf;</span>
+<span class="ln" data-n="1135">		new_leaf = NULL;</span>
+<span class="ln" data-n="1136">	} else {</span>
+<span class="ln" data-n="1137">		kfree(new_leaf);</span>
+<span class="ln" data-n="1138">	}</span>
+<span class="ln" data-n="1139"> </span>
+<span class="ln" data-n="1140">	if (info-&gt;attr.mq_curmsgs == info-&gt;attr.mq_maxmsg) {</span>
+<span class="ln" data-n="1141">		if (fd_file(f)-&gt;f_flags &amp; O_NONBLOCK) {</span>
+<span class="ln" data-n="1142">			ret = -EAGAIN;</span>
+<span class="ln" data-n="1143">		} else {</span>
+<span class="ln" data-n="1144">			wait.task = current;</span>
+<span class="ln" data-n="1145">			wait.msg = (void *) msg_ptr;</span>
+<span class="ln" data-n="1146"> </span>
+<span class="ln" data-n="1147">			/* memory barrier not required, we hold info-&gt;lock */</span>
+<span class="ln" data-n="1148">			WRITE_ONCE(wait.state, STATE_NONE);</span>
+<span class="ln" data-n="1149">			ret = wq_sleep(info, SEND, timeout, &amp;wait);</span>
+<span class="ln" data-n="1150">			/*</span>
+<span class="ln" data-n="1151">			 * wq_sleep must be called with info-&gt;lock held, and</span>
+<span class="ln" data-n="1152">			 * returns with the lock released</span>
+<span class="ln" data-n="1153">			 */</span>
+<span class="ln" data-n="1154">			goto out_free;</span>
+<span class="ln" data-n="1155">		}</span>
+<span class="ln" data-n="1156">	} else {</span>
+<span class="ln" data-n="1157">		receiver = wq_get_first_waiter(info, RECV);</span>
+<span class="ln" data-n="1158">		if (receiver) {</span>
+<span class="ln" data-n="1159">			pipelined_send(&amp;wake_q, info, msg_ptr, receiver);</span>
+<span class="ln" data-n="1160">		} else {</span>
+<span class="ln" data-n="1161">			/* adds message to the queue */</span>
+<span class="ln" data-n="1162">			ret = msg_insert(msg_ptr, info);</span>
+<span class="ln" data-n="1163">			if (ret)</span>
+<span class="ln" data-n="1164">				goto out_unlock;</span>
+<span class="ln" data-n="1165">			__do_notify(info);</span>
+<span class="ln" data-n="1166">		}</span>
+<span class="ln" data-n="1167">		simple_inode_init_ts(inode);</span>
+<span class="ln" data-n="1168">	}</span>
+<span class="ln" data-n="1169">out_unlock:</span>
+<span class="ln" data-n="1170">	spin_unlock(&amp;info-&gt;lock);</span>
+<span class="ln" data-n="1171">	wake_up_q(&amp;wake_q);</span>
+<span class="ln" data-n="1172">out_free:</span>
+<span class="ln" data-n="1173">	if (ret)</span>
+<span class="ln" data-n="1174">		free_msg(msg_ptr);</span>
+<span class="ln" data-n="1175">out_fput:</span>
+<span class="ln" data-n="1176">	fdput(f);</span>
+<span class="ln" data-n="1177">out:</span>
+<span class="ln" data-n="1178">	return ret;</span>
+<span class="ln" data-n="1179">}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">4</span>
           <h3>mq_timedreceive: 가장 앞선 메시지</h3>
-          <a class="read-where" href="#src=ipc/mqueue.c:1181" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 1181–1215 ↗</a>
-          <span class="read-syms"><a href="#sym=do_mq_timedreceive"><code>do_mq_timedreceive</code></a></span>
+          <a class="read-where" href="#src=ipc/mqueue.c:1181" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 1181–1282 ↗</a>
+          <span class="read-syms"><a href="#sym=do_mq_timedreceive"><code>do_mq_timedreceive</code></a><a href="#sym=msg_get"><code>msg_get</code></a></span>
         </div>
         <div class="read-text"><p>큐가 비어 있으면 논블로킹(<code>O_NONBLOCK</code>)일 때 <code>-EAGAIN</code>, 아니면 시간 제한까지 기다린다. <code>pmq recv /lab -n</code> 가 빈 큐에서 오류를 내는 줄이다. 큐가 차 있으면 우선순위가 가장 높은 것부터 꺼낸다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 1181–1215 · 35줄</summary>
-          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="1181" data-to="1215"><code><span class="ln" data-n="1181">static int do_mq_timedreceive(mqd_t mqdes, char __user *u_msg_ptr,</span>
+          <summary>원본 발췌 1181–1282 · 102줄</summary>
+          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="1181" data-to="1282"><code><span class="ln" data-n="1181">static int do_mq_timedreceive(mqd_t mqdes, char __user *u_msg_ptr,</span>
 <span class="ln" data-n="1182">		size_t msg_len, unsigned int __user *u_msg_prio,</span>
 <span class="ln" data-n="1183">		struct timespec64 *ts)</span>
 <span class="ln" data-n="1184">{</span>
@@ -1535,20 +1645,87 @@
 <span class="ln" data-n="1212">	info = MQUEUE_I(inode);</span>
 <span class="ln" data-n="1213">	audit_file(fd_file(f));</span>
 <span class="ln" data-n="1214"> </span>
-<span class="ln" data-n="1215">	if (unlikely(!(fd_file(f)-&gt;f_mode &amp; FMODE_READ))) {</span></code></pre>
+<span class="ln" data-n="1215">	if (unlikely(!(fd_file(f)-&gt;f_mode &amp; FMODE_READ))) {</span>
+<span class="ln" data-n="1216">		ret = -EBADF;</span>
+<span class="ln" data-n="1217">		goto out_fput;</span>
+<span class="ln" data-n="1218">	}</span>
+<span class="ln" data-n="1219"> </span>
+<span class="ln" data-n="1220">	/* checks if buffer is big enough */</span>
+<span class="ln" data-n="1221">	if (unlikely(msg_len &lt; info-&gt;attr.mq_msgsize)) {</span>
+<span class="ln" data-n="1222">		ret = -EMSGSIZE;</span>
+<span class="ln" data-n="1223">		goto out_fput;</span>
+<span class="ln" data-n="1224">	}</span>
+<span class="ln" data-n="1225"> </span>
+<span class="ln" data-n="1226">	/*</span>
+<span class="ln" data-n="1227">	 * msg_insert really wants us to have a valid, spare node struct so</span>
+<span class="ln" data-n="1228">	 * it doesn't have to kmalloc a GFP_ATOMIC allocation, but it will</span>
+<span class="ln" data-n="1229">	 * fall back to that if necessary.</span>
+<span class="ln" data-n="1230">	 */</span>
+<span class="ln" data-n="1231">	if (!info-&gt;node_cache)</span>
+<span class="ln" data-n="1232">		new_leaf = kmalloc(sizeof(*new_leaf), GFP_KERNEL);</span>
+<span class="ln" data-n="1233"> </span>
+<span class="ln" data-n="1234">	spin_lock(&amp;info-&gt;lock);</span>
+<span class="ln" data-n="1235"> </span>
+<span class="ln" data-n="1236">	if (!info-&gt;node_cache &amp;&amp; new_leaf) {</span>
+<span class="ln" data-n="1237">		/* Save our speculative allocation into the cache */</span>
+<span class="ln" data-n="1238">		INIT_LIST_HEAD(&amp;new_leaf-&gt;msg_list);</span>
+<span class="ln" data-n="1239">		info-&gt;node_cache = new_leaf;</span>
+<span class="ln" data-n="1240">	} else {</span>
+<span class="ln" data-n="1241">		kfree(new_leaf);</span>
+<span class="ln" data-n="1242">	}</span>
+<span class="ln" data-n="1243"> </span>
+<span class="ln" data-n="1244">	if (info-&gt;attr.mq_curmsgs == 0) {</span>
+<span class="ln" data-n="1245">		if (fd_file(f)-&gt;f_flags &amp; O_NONBLOCK) {</span>
+<span class="ln" data-n="1246">			spin_unlock(&amp;info-&gt;lock);</span>
+<span class="ln" data-n="1247">			ret = -EAGAIN;</span>
+<span class="ln" data-n="1248">		} else {</span>
+<span class="ln" data-n="1249">			wait.task = current;</span>
+<span class="ln" data-n="1250"> </span>
+<span class="ln" data-n="1251">			/* memory barrier not required, we hold info-&gt;lock */</span>
+<span class="ln" data-n="1252">			WRITE_ONCE(wait.state, STATE_NONE);</span>
+<span class="ln" data-n="1253">			ret = wq_sleep(info, RECV, timeout, &amp;wait);</span>
+<span class="ln" data-n="1254">			msg_ptr = wait.msg;</span>
+<span class="ln" data-n="1255">		}</span>
+<span class="ln" data-n="1256">	} else {</span>
+<span class="ln" data-n="1257">		DEFINE_WAKE_Q(wake_q);</span>
+<span class="ln" data-n="1258"> </span>
+<span class="ln" data-n="1259">		msg_ptr = msg_get(info);</span>
+<span class="ln" data-n="1260"> </span>
+<span class="ln" data-n="1261">		simple_inode_init_ts(inode);</span>
+<span class="ln" data-n="1262"> </span>
+<span class="ln" data-n="1263">		/* There is now free space in queue. */</span>
+<span class="ln" data-n="1264">		pipelined_receive(&amp;wake_q, info);</span>
+<span class="ln" data-n="1265">		spin_unlock(&amp;info-&gt;lock);</span>
+<span class="ln" data-n="1266">		wake_up_q(&amp;wake_q);</span>
+<span class="ln" data-n="1267">		ret = 0;</span>
+<span class="ln" data-n="1268">	}</span>
+<span class="ln" data-n="1269">	if (ret == 0) {</span>
+<span class="ln" data-n="1270">		ret = msg_ptr-&gt;m_ts;</span>
+<span class="ln" data-n="1271"> </span>
+<span class="ln" data-n="1272">		if ((u_msg_prio &amp;&amp; put_user(msg_ptr-&gt;m_type, u_msg_prio)) ||</span>
+<span class="ln" data-n="1273">			store_msg(u_msg_ptr, msg_ptr, msg_ptr-&gt;m_ts)) {</span>
+<span class="ln" data-n="1274">			ret = -EFAULT;</span>
+<span class="ln" data-n="1275">		}</span>
+<span class="ln" data-n="1276">		free_msg(msg_ptr);</span>
+<span class="ln" data-n="1277">	}</span>
+<span class="ln" data-n="1278">out_fput:</span>
+<span class="ln" data-n="1279">	fdput(f);</span>
+<span class="ln" data-n="1280">out:</span>
+<span class="ln" data-n="1281">	return ret;</span>
+<span class="ln" data-n="1282">}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">5</span>
           <h3>mq_getsetattr: 큐의 현재 상태</h3>
-          <a class="read-where" href="#src=ipc/mqueue.c:1453" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 1453–1495 ↗</a>
-          <span class="read-syms"><a href="#sym=do_mq_getsetattr"><code>do_mq_getsetattr</code></a></span>
+          <a class="read-where" href="#src=ipc/mqueue.c:1453" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 1453–1520 ↗</a>
+          <span class="read-syms"><a href="#sym=do_mq_getsetattr"><code>do_mq_getsetattr</code></a><a href="#sym=__do_sys_mq_getsetattr"><code>__do_sys_mq_getsetattr</code></a></span>
         </div>
-        <div class="read-text"><p><code>pmq stat</code> 의 <code>mq_getsetattr</code> 다. 큐에 든 메시지 수, 최대 개수, 최대 크기, 플래그를 사용자 공간으로 복사해 준다. <code>cat /dev/mqueue/lab</code> 는 같은 내용을 파일 읽기로 보여 주는 것이라 시스템 콜이 <code>sendfile64</code> 다.</p></div>
+        <div class="read-text"><p><code>pmq stat</code> 의 <code>mq_getsetattr</code> 다. 큐에 든 메시지 수, 최대 개수, 최대 크기, 플래그를 사용자 공간으로 복사해 준다. <code>cat /dev/mqueue/lab</code> 는 큐 크기(QSIZE) 와 알림 설정을 파일 읽기로 보여 주는 것이라 시스템 콜이 <code>sendfile64</code> 다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 1453–1495 · 43줄</summary>
-          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="1453" data-to="1495"><code><span class="ln" data-n="1453">static int do_mq_getsetattr(int mqdes, struct mq_attr *new, struct mq_attr *old)</span>
+          <summary>원본 발췌 1453–1520 · 68줄</summary>
+          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="1453" data-to="1520"><code><span class="ln" data-n="1453">static int do_mq_getsetattr(int mqdes, struct mq_attr *new, struct mq_attr *old)</span>
 <span class="ln" data-n="1454">{</span>
 <span class="ln" data-n="1455">	struct fd f;</span>
 <span class="ln" data-n="1456">	struct inode *inode;</span>
@@ -1590,30 +1767,97 @@
 <span class="ln" data-n="1492">	spin_unlock(&amp;info-&gt;lock);</span>
 <span class="ln" data-n="1493">	fdput(f);</span>
 <span class="ln" data-n="1494">	return 0;</span>
-<span class="ln" data-n="1495">}</span></code></pre>
+<span class="ln" data-n="1495">}</span>
+<span class="ln" data-n="1496"> </span>
+<span class="ln" data-n="1497">SYSCALL_DEFINE3(mq_getsetattr, mqd_t, mqdes,</span>
+<span class="ln" data-n="1498">		const struct mq_attr __user *, u_mqstat,</span>
+<span class="ln" data-n="1499">		struct mq_attr __user *, u_omqstat)</span>
+<span class="ln" data-n="1500">{</span>
+<span class="ln" data-n="1501">	int ret;</span>
+<span class="ln" data-n="1502">	struct mq_attr mqstat, omqstat;</span>
+<span class="ln" data-n="1503">	struct mq_attr *new = NULL, *old = NULL;</span>
+<span class="ln" data-n="1504"> </span>
+<span class="ln" data-n="1505">	if (u_mqstat) {</span>
+<span class="ln" data-n="1506">		new = &amp;mqstat;</span>
+<span class="ln" data-n="1507">		if (copy_from_user(new, u_mqstat, sizeof(struct mq_attr)))</span>
+<span class="ln" data-n="1508">			return -EFAULT;</span>
+<span class="ln" data-n="1509">	}</span>
+<span class="ln" data-n="1510">	if (u_omqstat)</span>
+<span class="ln" data-n="1511">		old = &amp;omqstat;</span>
+<span class="ln" data-n="1512"> </span>
+<span class="ln" data-n="1513">	ret = do_mq_getsetattr(mqdes, new, old);</span>
+<span class="ln" data-n="1514">	if (ret || !old)</span>
+<span class="ln" data-n="1515">		return ret;</span>
+<span class="ln" data-n="1516"> </span>
+<span class="ln" data-n="1517">	if (copy_to_user(u_omqstat, old, sizeof(struct mq_attr)))</span>
+<span class="ln" data-n="1518">		return -EFAULT;</span>
+<span class="ln" data-n="1519">	return 0;</span>
+<span class="ln" data-n="1520">}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">6</span>
-          <h3>mqueue_flush_file: 닫으면 사라지는 큐</h3>
-          <a class="read-where" href="#src=ipc/mqueue.c:664" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 664–674 ↗</a>
-          <span class="read-syms"><a href="#sym=mqueue_flush_file"><code>mqueue_flush_file</code></a><a href="#sym=mqueue_evict_inode"><code>mqueue_evict_inode</code></a></span>
+          <h3>mqueue_evict_inode: 닫으면 사라지는 큐</h3>
+          <a class="read-where" href="#src=ipc/mqueue.c:512" title="소스 뷰어에서 열기"><code>ipc/mqueue.c</code> 512–564 ↗</a>
+          <span class="read-syms"><a href="#sym=mqueue_evict_inode"><code>mqueue_evict_inode</code></a><a href="#sym=msg_get"><code>msg_get</code></a></span>
         </div>
         <div class="read-text"><p>이름 없는 큐는 마지막 fd 가 닫힐 때 지워진다. <code>cat</code> 으로 열어 보았을 때 파일이 존재하는 이유다. 이름 있는 큐(<code>mq_unlink</code> 로 지우기 전까지)는 남는다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 664–674 · 11줄</summary>
-          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="664" data-to="674"><code><span class="ln" data-n="664">static int mqueue_flush_file(struct file *filp, fl_owner_t id)</span>
-<span class="ln" data-n="665">{</span>
-<span class="ln" data-n="666">	struct mqueue_inode_info *info = MQUEUE_I(file_inode(filp));</span>
-<span class="ln" data-n="667"> </span>
-<span class="ln" data-n="668">	spin_lock(&amp;info-&gt;lock);</span>
-<span class="ln" data-n="669">	if (task_tgid(current) == info-&gt;notify_owner)</span>
-<span class="ln" data-n="670">		remove_notification(info);</span>
-<span class="ln" data-n="671"> </span>
-<span class="ln" data-n="672">	spin_unlock(&amp;info-&gt;lock);</span>
-<span class="ln" data-n="673">	return 0;</span>
-<span class="ln" data-n="674">}</span></code></pre>
+          <summary>원본 발췌 512–564 · 53줄</summary>
+          <pre class="code excerpt" data-src="ipc/mqueue.c" data-from="512" data-to="564"><code><span class="ln" data-n="512">static void mqueue_evict_inode(struct inode *inode)</span>
+<span class="ln" data-n="513">{</span>
+<span class="ln" data-n="514">	struct mqueue_inode_info *info;</span>
+<span class="ln" data-n="515">	struct ipc_namespace *ipc_ns;</span>
+<span class="ln" data-n="516">	struct msg_msg *msg, *nmsg;</span>
+<span class="ln" data-n="517">	LIST_HEAD(tmp_msg);</span>
+<span class="ln" data-n="518"> </span>
+<span class="ln" data-n="519">	clear_inode(inode);</span>
+<span class="ln" data-n="520"> </span>
+<span class="ln" data-n="521">	if (S_ISDIR(inode-&gt;i_mode))</span>
+<span class="ln" data-n="522">		return;</span>
+<span class="ln" data-n="523"> </span>
+<span class="ln" data-n="524">	ipc_ns = get_ns_from_inode(inode);</span>
+<span class="ln" data-n="525">	info = MQUEUE_I(inode);</span>
+<span class="ln" data-n="526">	spin_lock(&amp;info-&gt;lock);</span>
+<span class="ln" data-n="527">	while ((msg = msg_get(info)) != NULL)</span>
+<span class="ln" data-n="528">		list_add_tail(&amp;msg-&gt;m_list, &amp;tmp_msg);</span>
+<span class="ln" data-n="529">	kfree(info-&gt;node_cache);</span>
+<span class="ln" data-n="530">	spin_unlock(&amp;info-&gt;lock);</span>
+<span class="ln" data-n="531"> </span>
+<span class="ln" data-n="532">	list_for_each_entry_safe(msg, nmsg, &amp;tmp_msg, m_list) {</span>
+<span class="ln" data-n="533">		list_del(&amp;msg-&gt;m_list);</span>
+<span class="ln" data-n="534">		free_msg(msg);</span>
+<span class="ln" data-n="535">	}</span>
+<span class="ln" data-n="536"> </span>
+<span class="ln" data-n="537">	if (info-&gt;ucounts) {</span>
+<span class="ln" data-n="538">		unsigned long mq_bytes, mq_treesize;</span>
+<span class="ln" data-n="539"> </span>
+<span class="ln" data-n="540">		/* Total amount of bytes accounted for the mqueue */</span>
+<span class="ln" data-n="541">		mq_treesize = info-&gt;attr.mq_maxmsg * sizeof(struct msg_msg) +</span>
+<span class="ln" data-n="542">			min_t(unsigned int, info-&gt;attr.mq_maxmsg, MQ_PRIO_MAX) *</span>
+<span class="ln" data-n="543">			sizeof(struct posix_msg_tree_node);</span>
+<span class="ln" data-n="544"> </span>
+<span class="ln" data-n="545">		mq_bytes = mq_treesize + (info-&gt;attr.mq_maxmsg *</span>
+<span class="ln" data-n="546">					  info-&gt;attr.mq_msgsize);</span>
+<span class="ln" data-n="547"> </span>
+<span class="ln" data-n="548">		spin_lock(&amp;mq_lock);</span>
+<span class="ln" data-n="549">		dec_rlimit_ucounts(info-&gt;ucounts, UCOUNT_RLIMIT_MSGQUEUE, mq_bytes);</span>
+<span class="ln" data-n="550">		/*</span>
+<span class="ln" data-n="551">		 * get_ns_from_inode() ensures that the</span>
+<span class="ln" data-n="552">		 * (ipc_ns = sb-&gt;s_fs_info) is either a valid ipc_ns</span>
+<span class="ln" data-n="553">		 * to which we now hold a reference, or it is NULL.</span>
+<span class="ln" data-n="554">		 * We can't put it here under mq_lock, though.</span>
+<span class="ln" data-n="555">		 */</span>
+<span class="ln" data-n="556">		if (ipc_ns)</span>
+<span class="ln" data-n="557">			ipc_ns-&gt;mq_queues_count--;</span>
+<span class="ln" data-n="558">		spin_unlock(&amp;mq_lock);</span>
+<span class="ln" data-n="559">		put_ucounts(info-&gt;ucounts);</span>
+<span class="ln" data-n="560">		info-&gt;ucounts = NULL;</span>
+<span class="ln" data-n="561">	}</span>
+<span class="ln" data-n="562">	if (ipc_ns)</span>
+<span class="ln" data-n="563">		put_ipc_ns(ipc_ns);</span>
+<span class="ln" data-n="564">}</span></code></pre>
         </details>
       </article>
       <article class="read">
@@ -1673,13 +1917,13 @@
         <div class="read-head">
           <span class="read-n">1</span>
           <h3>ftruncate(2): 공유 메모리에 크기를 준다</h3>
-          <a class="read-where" href="#src=fs/open.c:156" title="소스 뷰어에서 열기"><code>fs/open.c</code> 156–186 ↗</a>
-          <span class="read-syms"><a href="#sym=do_ftruncate"><code>do_ftruncate</code></a><a href="#sym=__do_sys_ftruncate"><code>__do_sys_ftruncate</code></a><a href="#sym=vfs_truncate"><code>vfs_truncate</code></a></span>
+          <a class="read-where" href="#src=fs/open.c:156" title="소스 뷰어에서 열기"><code>fs/open.c</code> 156–227 ↗</a>
+          <span class="read-syms"><a href="#sym=do_ftruncate"><code>do_ftruncate</code></a><a href="#sym=do_truncate"><code>do_truncate</code></a><a href="#sym=__do_sys_ftruncate"><code>__do_sys_ftruncate</code></a></span>
         </div>
         <div class="read-text"><p><code>shmhello write</code> 의 <code>openat ftruncate mmap2</code> 순서다. <code>shm_open</code> 은 <code>/dev/shm</code>(tmpfs) 에 보통 파일을 하나 만들 뿐이고, 새 파일의 크기는 0 이라 매핑해도 아무것도 없다. <code>do_ftruncate</code> 가 inode 의 크기(<code>i_size</code>)를 늘려야 <code>mmap</code> 으로 쓸 수 있는 영역이 생긴다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 156–186 · 31줄</summary>
-          <pre class="code excerpt" data-src="fs/open.c" data-from="156" data-to="186"><code><span class="ln" data-n="156">long do_ftruncate(struct file *file, loff_t length, int small)</span>
+          <summary>원본 발췌 156–227 · 72줄</summary>
+          <pre class="code excerpt" data-src="fs/open.c" data-from="156" data-to="227"><code><span class="ln" data-n="156">long do_ftruncate(struct file *file, loff_t length, int small)</span>
 <span class="ln" data-n="157">{</span>
 <span class="ln" data-n="158">	struct inode *inode;</span>
 <span class="ln" data-n="159">	struct dentry *dentry;</span>
@@ -1709,20 +1953,61 @@
 <span class="ln" data-n="183">	sb_end_write(inode-&gt;i_sb);</span>
 <span class="ln" data-n="184"> </span>
 <span class="ln" data-n="185">	return error;</span>
-<span class="ln" data-n="186">}</span></code></pre>
+<span class="ln" data-n="186">}</span>
+<span class="ln" data-n="187"> </span>
+<span class="ln" data-n="188">long do_sys_ftruncate(unsigned int fd, loff_t length, int small)</span>
+<span class="ln" data-n="189">{</span>
+<span class="ln" data-n="190">	struct fd f;</span>
+<span class="ln" data-n="191">	int error;</span>
+<span class="ln" data-n="192"> </span>
+<span class="ln" data-n="193">	if (length &lt; 0)</span>
+<span class="ln" data-n="194">		return -EINVAL;</span>
+<span class="ln" data-n="195">	f = fdget(fd);</span>
+<span class="ln" data-n="196">	if (!fd_file(f))</span>
+<span class="ln" data-n="197">		return -EBADF;</span>
+<span class="ln" data-n="198"> </span>
+<span class="ln" data-n="199">	error = do_ftruncate(fd_file(f), length, small);</span>
+<span class="ln" data-n="200"> </span>
+<span class="ln" data-n="201">	fdput(f);</span>
+<span class="ln" data-n="202">	return error;</span>
+<span class="ln" data-n="203">}</span>
+<span class="ln" data-n="204"> </span>
+<span class="ln" data-n="205">SYSCALL_DEFINE2(ftruncate, unsigned int, fd, off_t, length)</span>
+<span class="ln" data-n="206">{</span>
+<span class="ln" data-n="207">	return do_sys_ftruncate(fd, length, 1);</span>
+<span class="ln" data-n="208">}</span>
+<span class="ln" data-n="209"> </span>
+<span class="ln" data-n="210">#ifdef CONFIG_COMPAT</span>
+<span class="ln" data-n="211">COMPAT_SYSCALL_DEFINE2(ftruncate, unsigned int, fd, compat_off_t, length)</span>
+<span class="ln" data-n="212">{</span>
+<span class="ln" data-n="213">	return do_sys_ftruncate(fd, length, 1);</span>
+<span class="ln" data-n="214">}</span>
+<span class="ln" data-n="215">#endif</span>
+<span class="ln" data-n="216"> </span>
+<span class="ln" data-n="217">/* LFS versions of truncate are only needed on 32 bit machines */</span>
+<span class="ln" data-n="218">#if BITS_PER_LONG == 32</span>
+<span class="ln" data-n="219">SYSCALL_DEFINE2(truncate64, const char __user *, path, loff_t, length)</span>
+<span class="ln" data-n="220">{</span>
+<span class="ln" data-n="221">	return do_sys_truncate(path, length);</span>
+<span class="ln" data-n="222">}</span>
+<span class="ln" data-n="223"> </span>
+<span class="ln" data-n="224">SYSCALL_DEFINE2(ftruncate64, unsigned int, fd, loff_t, length)</span>
+<span class="ln" data-n="225">{</span>
+<span class="ln" data-n="226">	return do_sys_ftruncate(fd, length, 0);</span>
+<span class="ln" data-n="227">}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">2</span>
           <h3>do_futex: 명령 하나로 나뉘는 futex</h3>
-          <a class="read-where" href="#src=kernel/futex/syscalls.c:84" title="소스 뷰어에서 열기"><code>kernel/futex/syscalls.c</code> 84–131 ↗</a>
+          <a class="read-where" href="#src=kernel/futex/syscalls.c:84" title="소스 뷰어에서 열기"><code>kernel/futex/syscalls.c</code> 84–180 ↗</a>
           <span class="read-syms"><a href="#sym=do_futex"><code>do_futex</code></a><a href="#sym=__do_sys_futex"><code>__do_sys_futex</code></a><a href="#sym=futex_wait"><code>futex_wait</code></a><a href="#sym=futex_wake"><code>futex_wake</code></a></span>
         </div>
         <div class="read-text"><p>스레드 뮤텍스·조건 변수·세마포어는 사용자 공간의 정수 변수로 시작한다. 경쟁이 없으면 시스템 콜 없이 끝나고, 기다려야 할 때만 <code>futex</code> 를 부른다. <code>do_futex</code> 는 명령 비트를 분리해 <code>FUTEX_WAIT</code>(기다리기), <code>FUTEX_WAKE</code>(깨우기) 등으로 나눈다. 트레이스의 <code>futex</code> 와 <code>futex_time64</code> 는 같은 것의 시간 인수 크기만 다른 변형이다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 84–131 · 48줄</summary>
-          <pre class="code excerpt" data-src="kernel/futex/syscalls.c" data-from="84" data-to="131"><code><span class="ln" data-n="84">long do_futex(u32 __user *uaddr, int op, u32 val, ktime_t *timeout,</span>
+          <summary>원본 발췌 84–180 · 97줄</summary>
+          <pre class="code excerpt" data-src="kernel/futex/syscalls.c" data-from="84" data-to="180"><code><span class="ln" data-n="84">long do_futex(u32 __user *uaddr, int op, u32 val, ktime_t *timeout,</span>
 <span class="ln" data-n="85">		u32 __user *uaddr2, u32 val2, u32 val3)</span>
 <span class="ln" data-n="86">{</span>
 <span class="ln" data-n="87">	unsigned int flags = futex_to_flags(op);</span>
@@ -1769,20 +2054,165 @@
 <span class="ln" data-n="128">		return futex_requeue(uaddr, flags, uaddr2, flags, val, val2, &amp;val3, 1);</span>
 <span class="ln" data-n="129">	}</span>
 <span class="ln" data-n="130">	return -ENOSYS;</span>
-<span class="ln" data-n="131">}</span></code></pre>
+<span class="ln" data-n="131">}</span>
+<span class="ln" data-n="132"> </span>
+<span class="ln" data-n="133">static __always_inline bool futex_cmd_has_timeout(u32 cmd)</span>
+<span class="ln" data-n="134">{</span>
+<span class="ln" data-n="135">	switch (cmd) {</span>
+<span class="ln" data-n="136">	case FUTEX_WAIT:</span>
+<span class="ln" data-n="137">	case FUTEX_LOCK_PI:</span>
+<span class="ln" data-n="138">	case FUTEX_LOCK_PI2:</span>
+<span class="ln" data-n="139">	case FUTEX_WAIT_BITSET:</span>
+<span class="ln" data-n="140">	case FUTEX_WAIT_REQUEUE_PI:</span>
+<span class="ln" data-n="141">		return true;</span>
+<span class="ln" data-n="142">	}</span>
+<span class="ln" data-n="143">	return false;</span>
+<span class="ln" data-n="144">}</span>
+<span class="ln" data-n="145"> </span>
+<span class="ln" data-n="146">static __always_inline int</span>
+<span class="ln" data-n="147">futex_init_timeout(u32 cmd, u32 op, struct timespec64 *ts, ktime_t *t)</span>
+<span class="ln" data-n="148">{</span>
+<span class="ln" data-n="149">	if (!timespec64_valid(ts))</span>
+<span class="ln" data-n="150">		return -EINVAL;</span>
+<span class="ln" data-n="151"> </span>
+<span class="ln" data-n="152">	*t = timespec64_to_ktime(*ts);</span>
+<span class="ln" data-n="153">	if (cmd == FUTEX_WAIT)</span>
+<span class="ln" data-n="154">		*t = ktime_add_safe(ktime_get(), *t);</span>
+<span class="ln" data-n="155">	else if (cmd != FUTEX_LOCK_PI &amp;&amp; !(op &amp; FUTEX_CLOCK_REALTIME))</span>
+<span class="ln" data-n="156">		*t = timens_ktime_to_host(CLOCK_MONOTONIC, *t);</span>
+<span class="ln" data-n="157">	return 0;</span>
+<span class="ln" data-n="158">}</span>
+<span class="ln" data-n="159"> </span>
+<span class="ln" data-n="160">SYSCALL_DEFINE6(futex, u32 __user *, uaddr, int, op, u32, val,</span>
+<span class="ln" data-n="161">		const struct __kernel_timespec __user *, utime,</span>
+<span class="ln" data-n="162">		u32 __user *, uaddr2, u32, val3)</span>
+<span class="ln" data-n="163">{</span>
+<span class="ln" data-n="164">	int ret, cmd = op &amp; FUTEX_CMD_MASK;</span>
+<span class="ln" data-n="165">	ktime_t t, *tp = NULL;</span>
+<span class="ln" data-n="166">	struct timespec64 ts;</span>
+<span class="ln" data-n="167"> </span>
+<span class="ln" data-n="168">	if (utime &amp;&amp; futex_cmd_has_timeout(cmd)) {</span>
+<span class="ln" data-n="169">		if (unlikely(should_fail_futex(!(op &amp; FUTEX_PRIVATE_FLAG))))</span>
+<span class="ln" data-n="170">			return -EFAULT;</span>
+<span class="ln" data-n="171">		if (get_timespec64(&amp;ts, utime))</span>
+<span class="ln" data-n="172">			return -EFAULT;</span>
+<span class="ln" data-n="173">		ret = futex_init_timeout(cmd, op, &amp;ts, &amp;t);</span>
+<span class="ln" data-n="174">		if (ret)</span>
+<span class="ln" data-n="175">			return ret;</span>
+<span class="ln" data-n="176">		tp = &amp;t;</span>
+<span class="ln" data-n="177">	}</span>
+<span class="ln" data-n="178"> </span>
+<span class="ln" data-n="179">	return do_futex(uaddr, op, val, tp, uaddr2, (unsigned long)utime, val3);</span>
+<span class="ln" data-n="180">}</span></code></pre>
         </details>
       </article>
       <article class="read">
         <div class="read-head">
           <span class="read-n">3</span>
           <h3>futex_wait: 값이 그대로일 때만 잔다</h3>
-          <a class="read-where" href="#src=kernel/futex/waitwake.c:688" title="소스 뷰어에서 열기"><code>kernel/futex/waitwake.c</code> 688–718 ↗</a>
-          <span class="read-syms"><a href="#sym=futex_wait"><code>futex_wait</code></a><a href="#sym=futex_wait_setup"><code>futex_wait_setup</code></a><a href="#sym=futex_wait_queue"><code>futex_wait_queue</code></a></span>
+          <a class="read-where" href="#src=kernel/futex/waitwake.c:592" title="소스 뷰어에서 열기"><code>kernel/futex/waitwake.c</code> 592–718 ↗</a>
+          <span class="read-syms"><a href="#sym=futex_wait"><code>futex_wait</code></a><a href="#sym=futex_wait_setup"><code>futex_wait_setup</code></a><a href="#sym=futex_wait_queue"><code>futex_wait_queue</code></a><a href="#sym=__futex_wait"><code>__futex_wait</code></a></span>
         </div>
-        <div class="read-text"><p>기다리는 쪽의 앞부분이다. <code>futex_wait_setup</code> 이 사용자 공간의 값이 호출자가 예상한 값과 같은지 확인한 뒤에야 대기 큐에 들어간다. 그 사이에 누가 값을 바꾸었으면 잠들지 않고 돌아간다. 잠드는 동안 경쟁이 없도록 해시 버킷 잠금과 페이지 잠금을 쓴다.</p></div>
+        <div class="read-text"><p>기다리는 쪽의 앞부분이다. <code>futex_wait_setup</code> 이 사용자 공간의 값이 호출자가 예상한 값과 같은지 확인한 뒤에야 대기 큐에 들어간다. 그 사이에 누가 값을 바꾸었으면 잠들지 않고 돌아간다. 잠드는 동안 경쟁이 없도록 해시 버킷 잠금과 페이지 폴트 금지를 쓴다.</p></div>
         <details class="read-excerpt" open>
-          <summary>원본 발췌 688–718 · 31줄</summary>
-          <pre class="code excerpt" data-src="kernel/futex/waitwake.c" data-from="688" data-to="718"><code><span class="ln" data-n="688">int futex_wait(u32 __user *uaddr, unsigned int flags, u32 val, ktime_t *abs_time, u32 bitset)</span>
+          <summary>원본 발췌 592–718 · 127줄</summary>
+          <pre class="code excerpt" data-src="kernel/futex/waitwake.c" data-from="592" data-to="718"><code><span class="ln" data-n="592">int futex_wait_setup(u32 __user *uaddr, u32 val, unsigned int flags,</span>
+<span class="ln" data-n="593">		     struct futex_q *q, struct futex_hash_bucket **hb)</span>
+<span class="ln" data-n="594">{</span>
+<span class="ln" data-n="595">	u32 uval;</span>
+<span class="ln" data-n="596">	int ret;</span>
+<span class="ln" data-n="597"> </span>
+<span class="ln" data-n="598">	/*</span>
+<span class="ln" data-n="599">	 * Access the page AFTER the hash-bucket is locked.</span>
+<span class="ln" data-n="600">	 * Order is important:</span>
+<span class="ln" data-n="601">	 *</span>
+<span class="ln" data-n="602">	 *   Userspace waiter: val = var; if (cond(val)) futex_wait(&amp;var, val);</span>
+<span class="ln" data-n="603">	 *   Userspace waker:  if (cond(var)) { var = new; futex_wake(&amp;var); }</span>
+<span class="ln" data-n="604">	 *</span>
+<span class="ln" data-n="605">	 * The basic logical guarantee of a futex is that it blocks ONLY</span>
+<span class="ln" data-n="606">	 * if cond(var) is known to be true at the time of blocking, for</span>
+<span class="ln" data-n="607">	 * any cond.  If we locked the hash-bucket after testing *uaddr, that</span>
+<span class="ln" data-n="608">	 * would open a race condition where we could block indefinitely with</span>
+<span class="ln" data-n="609">	 * cond(var) false, which would violate the guarantee.</span>
+<span class="ln" data-n="610">	 *</span>
+<span class="ln" data-n="611">	 * On the other hand, we insert q and release the hash-bucket only</span>
+<span class="ln" data-n="612">	 * after testing *uaddr.  This guarantees that futex_wait() will NOT</span>
+<span class="ln" data-n="613">	 * absorb a wakeup if *uaddr does not match the desired values</span>
+<span class="ln" data-n="614">	 * while the syscall executes.</span>
+<span class="ln" data-n="615">	 */</span>
+<span class="ln" data-n="616">retry:</span>
+<span class="ln" data-n="617">	ret = get_futex_key(uaddr, flags, &amp;q-&gt;key, FUTEX_READ);</span>
+<span class="ln" data-n="618">	if (unlikely(ret != 0))</span>
+<span class="ln" data-n="619">		return ret;</span>
+<span class="ln" data-n="620"> </span>
+<span class="ln" data-n="621">retry_private:</span>
+<span class="ln" data-n="622">	*hb = futex_q_lock(q);</span>
+<span class="ln" data-n="623"> </span>
+<span class="ln" data-n="624">	ret = futex_get_value_locked(&amp;uval, uaddr);</span>
+<span class="ln" data-n="625"> </span>
+<span class="ln" data-n="626">	if (ret) {</span>
+<span class="ln" data-n="627">		futex_q_unlock(*hb);</span>
+<span class="ln" data-n="628"> </span>
+<span class="ln" data-n="629">		ret = get_user(uval, uaddr);</span>
+<span class="ln" data-n="630">		if (ret)</span>
+<span class="ln" data-n="631">			return ret;</span>
+<span class="ln" data-n="632"> </span>
+<span class="ln" data-n="633">		if (!(flags &amp; FLAGS_SHARED))</span>
+<span class="ln" data-n="634">			goto retry_private;</span>
+<span class="ln" data-n="635"> </span>
+<span class="ln" data-n="636">		goto retry;</span>
+<span class="ln" data-n="637">	}</span>
+<span class="ln" data-n="638"> </span>
+<span class="ln" data-n="639">	if (uval != val) {</span>
+<span class="ln" data-n="640">		futex_q_unlock(*hb);</span>
+<span class="ln" data-n="641">		ret = -EWOULDBLOCK;</span>
+<span class="ln" data-n="642">	}</span>
+<span class="ln" data-n="643"> </span>
+<span class="ln" data-n="644">	return ret;</span>
+<span class="ln" data-n="645">}</span>
+<span class="ln" data-n="646"> </span>
+<span class="ln" data-n="647">int __futex_wait(u32 __user *uaddr, unsigned int flags, u32 val,</span>
+<span class="ln" data-n="648">		 struct hrtimer_sleeper *to, u32 bitset)</span>
+<span class="ln" data-n="649">{</span>
+<span class="ln" data-n="650">	struct futex_q q = futex_q_init;</span>
+<span class="ln" data-n="651">	struct futex_hash_bucket *hb;</span>
+<span class="ln" data-n="652">	int ret;</span>
+<span class="ln" data-n="653"> </span>
+<span class="ln" data-n="654">	if (!bitset)</span>
+<span class="ln" data-n="655">		return -EINVAL;</span>
+<span class="ln" data-n="656"> </span>
+<span class="ln" data-n="657">	q.bitset = bitset;</span>
+<span class="ln" data-n="658"> </span>
+<span class="ln" data-n="659">retry:</span>
+<span class="ln" data-n="660">	/*</span>
+<span class="ln" data-n="661">	 * Prepare to wait on uaddr. On success, it holds hb-&gt;lock and q</span>
+<span class="ln" data-n="662">	 * is initialized.</span>
+<span class="ln" data-n="663">	 */</span>
+<span class="ln" data-n="664">	ret = futex_wait_setup(uaddr, val, flags, &amp;q, &amp;hb);</span>
+<span class="ln" data-n="665">	if (ret)</span>
+<span class="ln" data-n="666">		return ret;</span>
+<span class="ln" data-n="667"> </span>
+<span class="ln" data-n="668">	/* futex_queue and wait for wakeup, timeout, or a signal. */</span>
+<span class="ln" data-n="669">	futex_wait_queue(hb, &amp;q, to);</span>
+<span class="ln" data-n="670"> </span>
+<span class="ln" data-n="671">	/* If we were woken (and unqueued), we succeeded, whatever. */</span>
+<span class="ln" data-n="672">	if (!futex_unqueue(&amp;q))</span>
+<span class="ln" data-n="673">		return 0;</span>
+<span class="ln" data-n="674"> </span>
+<span class="ln" data-n="675">	if (to &amp;&amp; !to-&gt;task)</span>
+<span class="ln" data-n="676">		return -ETIMEDOUT;</span>
+<span class="ln" data-n="677"> </span>
+<span class="ln" data-n="678">	/*</span>
+<span class="ln" data-n="679">	 * We expect signal_pending(current), but we might be the</span>
+<span class="ln" data-n="680">	 * victim of a spurious wakeup as well.</span>
+<span class="ln" data-n="681">	 */</span>
+<span class="ln" data-n="682">	if (!signal_pending(current))</span>
+<span class="ln" data-n="683">		goto retry;</span>
+<span class="ln" data-n="684"> </span>
+<span class="ln" data-n="685">	return -ERESTARTSYS;</span>
+<span class="ln" data-n="686">}</span>
+<span class="ln" data-n="687"> </span>
+<span class="ln" data-n="688">int futex_wait(u32 __user *uaddr, unsigned int flags, u32 val, ktime_t *abs_time, u32 bitset)</span>
 <span class="ln" data-n="689">{</span>
 <span class="ln" data-n="690">	struct hrtimer_sleeper timeout, *to;</span>
 <span class="ln" data-n="691">	struct restart_block *restart;</span>
@@ -1820,7 +2250,7 @@
           <span class="read-n">4</span>
           <h3>futex_wake: 그 주소에서 잠든 스레드를 깨운다</h3>
           <a class="read-where" href="#src=kernel/futex/waitwake.c:155" title="소스 뷰어에서 열기"><code>kernel/futex/waitwake.c</code> 155–201 ↗</a>
-          <span class="read-syms"><a href="#sym=futex_wake"><code>futex_wake</code></a><a href="#sym=futex_wake_mark"><code>futex_wake_mark</code></a></span>
+          <span class="read-syms"><a href="#sym=futex_wake"><code>futex_wake</code></a><a href="#sym=get_futex_key"><code>get_futex_key</code></a><a href="#sym=futex_hash"><code>futex_hash</code></a></span>
         </div>
         <div class="read-text"><p>깨우는 쪽이다. 기다리는 쪽과 같은 키로 해시 버킷을 찾아 그 버킷의 대기자 가운데 최대 <code>nr_wake</code> 명을 깨운다. <code>semcount hold</code> 의 트레이스가 <code>clock_nanosleep_time64 futex</code> 순서인 이유다. 자고 있다가 일어나 <code>post</code> 의 <code>futex(WAKE)</code> 를 부른다.</p></div>
         <details class="read-excerpt" open>
@@ -1879,7 +2309,7 @@
           <span class="read-n">5</span>
           <h3>clone3: 스레드는 공유하는 fork</h3>
           <a class="read-where" href="#src=kernel/fork.c:3093" title="소스 뷰어에서 열기"><code>kernel/fork.c</code> 3093–3115 ↗</a>
-          <span class="read-syms"><a href="#sym=__do_sys_clone3"><code>__do_sys_clone3</code></a><a href="#sym=copy_process"><code>copy_process</code></a></span>
+          <span class="read-syms"><a href="#sym=__do_sys_clone3"><code>__do_sys_clone3</code></a><a href="#sym=kernel_clone"><code>kernel_clone</code></a></span>
         </div>
         <div class="read-text"><p><code>pthread_create</code> 의 시스템 콜은 <code>clone3</code> 다. 2주차의 <code>clone</code> 과 다른 점은 플래그다. <code>CLONE_VM</code> 으로 주소 공간을, <code>CLONE_FILES</code>·<code>CLONE_SIGHAND</code> 로 fd 표와 시그널 처리를 공유하고 <code>CLONE_THREAD</code> 로 같은 스레드 그룹에 넣는다. 그래서 스레드 사이의 전역 변수는 말 그대로 같은 메모리다.</p></div>
         <details class="read-excerpt" open>

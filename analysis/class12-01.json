@@ -12,15 +12,15 @@
     "ko": "pipe2(2): 한 번에 fd 두 개"
    },
    "file": "fs/pipe.c",
-   "lines": "920-963",
+   "lines": "880-963",
    "symbols": [
-    "create_pipe_files",
+    "get_pipe_inode",
     "alloc_pipe_info",
-    "__do_sys_pipe2",
-    "pipe_inode_info"
+    "pipe_inode_info",
+    "create_pipe_files"
    ],
    "text": {
-    "ko": "<p><code>./pipe_basic</code> 의 첫 호출은 <code>pipe2</code> 다(<code>__do_sys_pipe2</code> 가 <code>__do_pipe2</code> 를 부른다). 커널은 파이프 객체(<code>struct pipe_inode_info</code>) 하나를 만들고 그것을 가리키는 <code>struct file</code> 두 개를 만든다. 하나는 읽기 전용, 다른 하나는 쓰기 전용이다. 즉 파이프는 독립된 파일이 아니라 <em>버퍼를 공유하는 fd 두 개</em>다.</p>"
+    "ko": "<p><code>./pipe_basic</code> 의 첫 호출은 <code>pipe2</code> 다(<code>__do_sys_pipe2</code> 가 <code>do_pipe2</code> 를 부른다). 커널은 파이프 객체(<code>struct pipe_inode_info</code>) 하나를 만들고 그것을 가리키는 <code>struct file</code> 두 개를 만든다. 하나는 읽기 전용, 다른 하나는 쓰기 전용이다. 즉 파이프는 독립된 파일이 아니라 <em>버퍼를 공유하는 fd 두 개</em>다.</p>"
    }
   },
   {
@@ -28,13 +28,12 @@
     "ko": "pipe_read: 비어 있고 쓰는 쪽이 없으면 0"
    },
    "file": "fs/pipe.c",
-   "lines": "340-362",
+   "lines": "305-396",
    "symbols": [
-    "pipe_read",
     "pipe_empty"
    ],
    "text": {
-    "ko": "<p>버퍼가 비어 있을 때의 세 갈래다. 쓰기 쪽 fd 가 모두 닫혔으면(<code>!pipe-&gt;writers</code>) <code>read</code> 는 0 을 돌려주고 이것이 파일 끝이다. 논블로킹이면 <code>-EAGAIN</code>, 아니면 데이터가 들어올 때까지 잔다. <code>pipemsg ok</code> 에서 자식이 쓰고 닫은 뒤 부모의 <code>read</code> 가 끝나는 이치다.</p>"
+    "ko": "<p>버퍼가 비어 있을 때의 세 갈래다. 쓰기 쪽 fd 가 모두 닫혔으면(<code>!pipe-&gt;writers</code>) <code>read</code> 는 0 을 돌려주고 이것이 파일 끝이다. 논블로킹이면 <code>-EAGAIN</code>, 아니면 데이터가 들어올 때까지 잔다. <code>pipemsg ok</code> 에서 부모가 쓰고 닫은 뒤 자식의 <code>read</code> 가 끝나는 이치다.</p>"
    }
   },
   {
@@ -42,7 +41,7 @@
     "ko": "pipe_write: 읽는 쪽이 없으면 SIGPIPE 와 EPIPE"
    },
    "file": "fs/pipe.c",
-   "lines": "448-465",
+   "lines": "427-461",
    "symbols": [
     "pipe_write",
     "send_sig"
@@ -70,14 +69,13 @@
     "ko": "dup2(2): 표준 입출력을 파이프 끝에 붙인다"
    },
    "file": "fs/file.c",
-   "lines": "1226-1250",
+   "lines": "1207-1250",
    "symbols": [
     "do_dup2",
-    "__do_sys_dup2",
-    "replace_fd"
+    "filp_close"
    ],
    "text": {
-    "ko": "<p><code>CMD1 | CMD2</code> 를 프로그램이 직접 만들 때 쓰는 호출이다. <code>do_dup2</code> 는 목표 fd 칸에 이미 있던 파일을 먼저 떼어 내고, 그 칸이 새 파일을 가리키게 한다. fd 표의 칸 하나를 바꾸는 것일 뿐 <code>struct file</code> 은 새로 생기지 않는다. 그 뒤 <code>exec</code> 로 돌아간 <code>ls</code> 는 표준 출력이 파이프라고 생각하고 쓴다.</p>"
+    "ko": "<p><code>CMD1 | CMD2</code> 를 프로그램이 직접 만들 때 쓰는 호출이다. <code>do_dup2</code> 는 목표 fd 칸에 이미 있던 파일을 <code>tofree</code> 에 적어 두고, 그 칸이 새 파일을 가리키게 한다. 잠금을 놓은 뒤 옛 파일을 <code>filp_close</code> 로 닫는다. fd 표의 칸 하나를 바꾸는 것일 뿐 <code>struct file</code> 은 새로 생기지 않는다. 그 뒤 <code>exec</code> 로 돌아간 <code>ls</code> 는 표준 출력이 파이프라고 생각하고 쓴다.</p>"
    }
   },
   {
@@ -85,7 +83,7 @@
     "ko": "FIFO: fifo_open — 상대가 열 때까지 기다린다"
    },
    "file": "fs/pipe.c",
-   "lines": "1150-1185",
+   "lines": "1107-1186",
    "symbols": [
     "fifo_open",
     "wait_for_partner"
